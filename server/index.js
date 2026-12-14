@@ -10,6 +10,8 @@ import {
   endSession, sessionCookie, readCookie, limiter,
 } from './auth.js';
 import { aiEnabled, askJson } from './ai.js';
+import { ssoConfig, startUrl as ssoStart, finish as ssoFinish } from './sso.js';
+import { existsSync, readdirSync, unlinkSync, mkdirSync } from 'node:fs';
 import { emailEnabled, sendEmail, emailLayout, checkHookUrl, hookKind, postHook, describeMove, isMajor, publicUrl, STATUS_NAMES } from './notify.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -23,7 +25,7 @@ const db = openDb(process.env.DB_FILE || join(ROOT, 'data', 'taskboard.db'));
 const COLS = new Set(['cards', 'moves', 'ideas', 'meta']);
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_DOC = { ideas: 1_500_000, default: 200_000 };
-const ROLES = { owner: 3, admin: 2, member: 1 };
+const ROLES = { owner: 3, admin: 2, member: 1, viewer: 0 };
 
 export const TEMPLATES = {
   team: [
@@ -117,16 +119,30 @@ function roleIn(wsId, userId) {
 function needRole(wsId, user, min = 'member') {
   const role = roleIn(wsId, user.id);
   if (!role) fail(404, 'Not found.');
-  if (ROLES[role] < ROLES[min]) fail(403, 'Only workspace admins can do that.');
+  if (ROLES[role] < ROLES[min]) fail(403, min === 'member' ? 'You can view this workspace but not change it.' : 'Only workspace admins can do that.');
   return role;
 }
-function boardFor(id, user) {
+function boardFor(id, user, min = 'viewer') {
   const b = q.board.get(id);
   if (!b) fail(404, 'Not found.');
-  const role = needRole(b.workspace_id, user);
+  const role = needRole(b.workspace_id, user, min);
   return { ...b, areas: JSON.parse(b.areas), role };
 }
 const boardOut = (b) => ({ id: b.id, name: b.name, areas: typeof b.areas === 'string' ? JSON.parse(b.areas) : b.areas, workspaceId: b.workspace_id });
+
+/* ---------- audit log: who did what, for workspace admins ---------- */
+const auditStmt = db.prepare('INSERT INTO audit(at,workspace_id,user_id,user_name,action,target,detail,ip) VALUES(?,?,?,?,?,?,?,?)');
+function audit(req, wsId, user, action, target = '', detail = null) {
+  const ip = req ? ipOf(req) : '';
+  const ids = wsId === '*' && user && user.id
+    ? db.prepare('SELECT workspace_id FROM members WHERE user_id=?').all(user.id).map((r) => r.workspace_id)
+    : [wsId];
+  for (const ws of ids) auditStmt.run(Date.now(), ws || null, user ? user.id : null, user ? user.name || user.email || '' : '', action, String(target || '').slice(0, 200), detail ? JSON.stringify(detail).slice(0, 2000) : null, ip);
+}
+const aiCap = (wsId) => {
+  const w = db.prepare('SELECT ai_limit FROM workspaces WHERE id=?').get(wsId);
+  return (w && w.ai_limit) || Number(process.env.AI_MONTHLY_LIMIT || 0);
+};
 
 function membersOf(wsId) {
   return db.prepare(`SELECT u.id,u.name,u.email,m.role FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=? ORDER BY u.name COLLATE NOCASE`).all(wsId);
@@ -176,6 +192,7 @@ route('GET', '/api/config', ({ user }) => ({
   firstRun: !db.prepare('SELECT 1 FROM users LIMIT 1').get(),
   ai: aiEnabled(),
   email: emailEnabled(),
+  sso: ssoConfig() ? { label: ssoConfig().label } : null,
 }), { public: true });
 
 route('POST', '/api/auth/signup', async ({ req, body }) => {
@@ -207,6 +224,9 @@ route('POST', '/api/auth/signup', async ({ req, body }) => {
       boardId = createBoard(wsId, userId, 'Team board', TEMPLATES.team);
     }
   });
+  const newUser = { id: userId, name, email };
+  if (invite) audit(req, invite.workspace_id, newUser, 'Joined with an invite link', email, { role: invite.role });
+  else audit(req, '*', newUser, 'Created the workspace', email);
   const raw = createSession(db, userId);
   return { status: 201, body: { ok: true, boardId }, headers: { 'set-cookie': sessionCookie(raw, secureReq(req)) } };
 }, { public: true });
@@ -215,12 +235,17 @@ route('POST', '/api/auth/login', ({ req, body }) => {
   if (!loginLimit(ipOf(req))) fail(429, 'Too many attempts. Wait a few minutes and try again.');
   const email = String(body.email || '').trim().toLowerCase();
   const u = q.userByEmail.get(email);
-  if (!u || !checkPassword(String(body.password || ''), u.pass)) fail(401, 'That email and password don\'t match.');
+  if (!u || !checkPassword(String(body.password || ''), u.pass)) {
+    if (u) audit(req, '*', u, 'Failed sign-in attempt', email);
+    fail(401, 'That email and password don\'t match.');
+  }
+  audit(req, '*', u, 'Signed in', email);
   const raw = createSession(db, u.id);
   return { body: { ok: true }, headers: { 'set-cookie': sessionCookie(raw, secureReq(req)) } };
 }, { public: true });
 
-route('POST', '/api/auth/logout', ({ req }) => {
+route('POST', '/api/auth/logout', ({ req, user }) => {
+  if (user) audit(req, '*', user, 'Signed out');
   endSession(db, readCookie(req, COOKIE));
   return { body: { ok: true }, headers: { 'set-cookie': sessionCookie('', secureReq(req), true) } };
 }, { public: true });
@@ -257,10 +282,11 @@ route('GET', '/api/invites/:token', ({ params }) => {
   return { workspace: r.ws_name };
 }, { public: true });
 
-route('POST', '/api/invites/:token/accept', ({ user, params }) => {
+route('POST', '/api/invites/:token/accept', ({ req, user, params }) => {
   const r = inviteRow(params.token);
   if (!roleIn(r.workspace_id, user.id)) {
     db.prepare('INSERT INTO members(workspace_id,user_id,role,joined_at) VALUES(?,?,?,?)').run(r.workspace_id, user.id, r.role, Date.now());
+    audit(req, r.workspace_id, user, 'Joined with an invite link', user.email, { role: r.role });
   }
   return { workspaceId: r.workspace_id };
 });
@@ -269,54 +295,65 @@ route('GET', '/api/workspaces/:ws/invites', ({ user, params }) => {
   needRole(params.ws, user, 'admin');
   return db.prepare('SELECT hint,role,created_at,expires_at FROM invites WHERE workspace_id=? AND expires_at>? ORDER BY created_at DESC').all(params.ws, Date.now());
 });
-route('POST', '/api/workspaces/:ws/invites', ({ user, params, body }) => {
+route('POST', '/api/workspaces/:ws/invites', ({ req, user, params, body }) => {
   needRole(params.ws, user, 'admin');
   const raw = token(18);
-  const role = body.role === 'admin' ? 'admin' : 'member';
+  const role = ['admin', 'viewer'].includes(body.role) ? body.role : 'member';
   const days = Math.min(30, Math.max(1, Number(body.days) || 7));
   db.prepare('INSERT INTO invites(token,hint,workspace_id,role,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?,?)')
     .run(sha256(raw), raw.slice(-6), params.ws, role, user.id, Date.now(), Date.now() + days * 864e5);
+  audit(req, params.ws, user, 'Created an invite link', `…${raw.slice(-6)}`, { role, days });
   return { token: raw, role, days };
 });
-route('DELETE', '/api/workspaces/:ws/invites/:hint', ({ user, params }) => {
+route('DELETE', '/api/workspaces/:ws/invites/:hint', ({ req, user, params }) => {
   needRole(params.ws, user, 'admin');
   db.prepare('DELETE FROM invites WHERE workspace_id=? AND hint=?').run(params.ws, params.hint);
+  audit(req, params.ws, user, 'Turned off an invite link', `…${params.hint}`);
   return { ok: true };
 });
 
 /* workspace and members */
-route('PATCH', '/api/workspaces/:ws', ({ user, params, body }) => {
+route('PATCH', '/api/workspaces/:ws', ({ req, user, params, body }) => {
   needRole(params.ws, user, 'admin');
   if (body.name !== undefined) db.prepare('UPDATE workspaces SET name=? WHERE id=?').run(str(body.name, 60, 'Workspace name'), params.ws);
+  if (body.aiLimit !== undefined) {
+    const n = Number(body.aiLimit);
+    if (!Number.isInteger(n) || n < 0 || n > 1_000_000) fail(400, 'Enter a whole number of AI requests, or 0 for no limit.');
+    db.prepare('UPDATE workspaces SET ai_limit=? WHERE id=?').run(n, params.ws);
+  }
   if (body.weekend !== undefined) {
     if (!['6,0', '5,6', '5', '0'].includes(body.weekend)) fail(400, 'Choose the weekend days from the list.');
     db.prepare('UPDATE workspaces SET weekend=? WHERE id=?').run(body.weekend, params.ws);
   }
+  audit(req, params.ws, user, 'Changed workspace settings', '', body);
   return { ok: true };
 });
-route('PATCH', '/api/workspaces/:ws/members/:uid', ({ user, params, body }) => {
+route('PATCH', '/api/workspaces/:ws/members/:uid', ({ req, user, params, body }) => {
   needRole(params.ws, user, 'admin');
   const target = roleIn(params.ws, params.uid);
   if (!target) fail(404, 'Not found.');
-  const role = ['admin', 'member'].includes(body.role) ? body.role : fail(400, 'Choose admin or member.');
+  const role = ['admin', 'member', 'viewer'].includes(body.role) ? body.role : fail(400, 'Choose admin, member or viewer.');
   if (target === 'owner') fail(400, 'The owner\'s role can\'t be changed.');
   db.prepare('UPDATE members SET role=? WHERE workspace_id=? AND user_id=?').run(role, params.ws, params.uid);
+  audit(req, params.ws, user, 'Changed a role', nameOf(params.uid), { role });
   return { ok: true };
 });
-route('DELETE', '/api/workspaces/:ws/members/:uid', ({ user, params }) => {
+route('DELETE', '/api/workspaces/:ws/members/:uid', ({ req, user, params }) => {
   const mine = needRole(params.ws, user, params.uid === user.id ? 'member' : 'admin');
   const target = roleIn(params.ws, params.uid);
   if (!target) fail(404, 'Not found.');
   if (target === 'owner') fail(400, mine === 'owner' && params.uid === user.id ? 'The owner can\'t leave the workspace.' : 'The owner can\'t be removed.');
   db.prepare('DELETE FROM members WHERE workspace_id=? AND user_id=?').run(params.ws, params.uid);
+  audit(req, params.ws, user, params.uid === user.id ? 'Left the workspace' : 'Removed a member', nameOf(params.uid));
   return { ok: true };
 });
 
 /* boards */
-route('POST', '/api/workspaces/:ws/boards', ({ user, params, body }) => {
+route('POST', '/api/workspaces/:ws/boards', ({ req, user, params, body }) => {
   needRole(params.ws, user);
   const areas = body.areas ? cleanAreas(body.areas) : TEMPLATES[body.template] || TEMPLATES.team;
   const id = createBoard(params.ws, user.id, str(body.name, 60, 'Board name'), areas);
+  audit(req, params.ws, user, 'Created a board', body.name);
   return { status: 201, body: { id } };
 });
 route('GET', '/api/boards/:id', ({ user, params }) => {
@@ -324,19 +361,21 @@ route('GET', '/api/boards/:id', ({ user, params }) => {
   const ws = db.prepare('SELECT id,name,weekend FROM workspaces WHERE id=?').get(b.workspace_id);
   return { board: boardOut(b), workspace: { ...ws, role: b.role }, members: membersOf(b.workspace_id), me: user, ai: aiEnabled(), email: emailEnabled(), appName: APP_NAME };
 });
-route('PATCH', '/api/boards/:id', ({ user, params, body }) => {
-  const b = boardFor(params.id, user);
+route('PATCH', '/api/boards/:id', ({ req, user, params, body }) => {
+  const b = boardFor(params.id, user, 'member');
   const name = body.name !== undefined ? str(body.name, 60, 'Board name') : b.name;
   const areas = body.areas !== undefined ? cleanAreas(body.areas) : b.areas;
   db.prepare('UPDATE boards SET name=?,areas=? WHERE id=?').run(name, JSON.stringify(areas), b.id);
   broadcast(b.id, { op: 'board', board: { id: b.id, name, areas } });
+  audit(req, b.workspace_id, user, 'Changed board settings', name);
   return { ok: true, areas };
 });
-route('DELETE', '/api/boards/:id', ({ user, params }) => {
+route('DELETE', '/api/boards/:id', ({ req, user, params }) => {
   const b = q.board.get(params.id);
   if (!b) fail(404, 'Not found.');
   needRole(b.workspace_id, user, 'admin');
   db.prepare('UPDATE boards SET archived=1 WHERE id=?').run(b.id);
+  audit(req, b.workspace_id, user, 'Deleted a board', b.name);
   broadcast(b.id, { op: 'gone' });
   return { ok: true };
 });
@@ -363,20 +402,20 @@ route('GET', '/api/boards/:id/docs', ({ user, params }) => {
   return out;
 });
 route('POST', '/api/boards/:id/docs/:col', ({ user, params, body, src }) => {
-  const b = boardFor(params.id, user);
+  const b = boardFor(params.id, user, 'member');
   docPath(params);
   const id = newId();
   saveDoc(b, params.col, id, body, user, src);
   return { status: 201, body: { id } };
 });
 route('PUT', '/api/boards/:id/docs/:col/:doc', ({ user, params, body, src }) => {
-  const b = boardFor(params.id, user);
+  const b = boardFor(params.id, user, 'member');
   docPath(params);
   saveDoc(b, params.col, params.doc, body, user, src);
   return { ok: true };
 });
 route('PATCH', '/api/boards/:id/docs/:col/:doc', ({ user, params, body, src }) => {
-  const b = boardFor(params.id, user);
+  const b = boardFor(params.id, user, 'member');
   docPath(params);
   if (!isObj(body)) fail(400, 'Expected an object.');
   const row = q.doc.get(b.id, params.col, params.doc);
@@ -385,7 +424,7 @@ route('PATCH', '/api/boards/:id/docs/:col/:doc', ({ user, params, body, src }) =
   return { ok: true };
 });
 route('DELETE', '/api/boards/:id/docs/:col/:doc', ({ user, params, src }) => {
-  const b = boardFor(params.id, user);
+  const b = boardFor(params.id, user, 'member');
   docPath(params);
   q.delDoc.run(b.id, params.col, params.doc);
   broadcast(b.id, { op: 'delete', col: params.col, id: params.doc, src });
@@ -405,7 +444,7 @@ route('GET', '/api/boards/:id/stream', ({ user, params, req, res }) => {
   return { stream: true };
 });
 
-route('GET', '/api/boards/:id/export', ({ user, params }) => {
+route('GET', '/api/boards/:id/export', ({ req, user, params }) => {
   const b = boardFor(params.id, user);
   const docs = { cards: [], moves: [], ideas: [], meta: [] };
   for (const r of q.docs.all(b.id)) {
@@ -413,13 +452,14 @@ route('GET', '/api/boards/:id/export', ({ user, params }) => {
     delete data._by;
     docs[r.col].push({ id: r.id, data });
   }
+  audit(req, b.workspace_id, user, 'Downloaded a board backup', b.name);
   return {
     body: { app: 'taskboard', version: 1, exportedAt: new Date().toISOString(), board: { name: b.name, areas: b.areas }, docs },
     headers: { 'content-disposition': `attachment; filename="${b.name.replace(/[^\w -]+/g, '').trim() || 'board'}.json"` },
   };
 });
-route('POST', '/api/boards/:id/import', ({ user, params, body }) => {
-  const b = boardFor(params.id, user);
+route('POST', '/api/boards/:id/import', ({ req, user, params, body }) => {
+  const b = boardFor(params.id, user, 'member');
   if (!isObj(body.docs)) fail(400, 'This file is not a board export.');
   let n = 0;
   tx(db, () => {
@@ -436,6 +476,7 @@ route('POST', '/api/boards/:id/import', ({ user, params, body }) => {
     if (Array.isArray(body.areas) && body.areas.length) db.prepare('UPDATE boards SET areas=? WHERE id=?').run(JSON.stringify(cleanAreas(body.areas)), b.id);
   });
   broadcast(b.id, { op: 'reload' });
+  audit(req, b.workspace_id, user, 'Imported into a board', b.name, { items: n });
   return { imported: n };
 }, { limit: 25_000_000 });
 
@@ -580,7 +621,7 @@ route('GET', '/api/boards/:id/integrations', ({ user, params }) => {
   const hooks = JSON.parse(b.hooks || '[]').map((h) => ({ id: h.id, url: maskUrl(h.url), kind: hookKind(h.url), events: h.events, last: h.last || '', lastAt: h.lastAt || 0 }));
   return { hooks, inbox: Boolean(b.inbox), email: emailEnabled() };
 });
-route('POST', '/api/boards/:id/hooks', ({ user, params, body }) => {
+route('POST', '/api/boards/:id/hooks', ({ req, user, params, body }) => {
   const b = boardFor(params.id, user);
   needRole(b.workspace_id, user, 'admin');
   const problem = checkHookUrl(body.url);
@@ -589,12 +630,14 @@ route('POST', '/api/boards/:id/hooks', ({ user, params, body }) => {
   if (hooks.length >= 5) fail(400, 'A board can send to at most 5 places.');
   hooks.push({ id: newId(), url: String(body.url).trim(), events: body.events === 'major' ? 'major' : 'all' });
   db.prepare('UPDATE boards SET hooks=? WHERE id=?').run(JSON.stringify(hooks), b.id);
+  audit(req, b.workspace_id, user, 'Connected a board to Teams, Slack or a webhook', `${b.name}: ${new URL(String(body.url).trim()).host}`);
   return { ok: true };
 });
-route('DELETE', '/api/boards/:id/hooks/:hid', ({ user, params }) => {
+route('DELETE', '/api/boards/:id/hooks/:hid', ({ req, user, params }) => {
   const b = boardFor(params.id, user);
   needRole(b.workspace_id, user, 'admin');
   db.prepare('UPDATE boards SET hooks=? WHERE id=?').run(JSON.stringify(JSON.parse(b.hooks || '[]').filter((h) => h.id !== params.hid)), b.id);
+  audit(req, b.workspace_id, user, 'Removed a board connection', b.name);
   return { ok: true };
 });
 route('POST', '/api/boards/:id/hooks/:hid/test', async ({ user, params }) => {
@@ -606,27 +649,142 @@ route('POST', '/api/boards/:id/hooks/:hid/test', async ({ user, params }) => {
   catch (e) { fail(502, `The test message didn't go through: ${e.message}`); }
   return { ok: true };
 });
-route('POST', '/api/boards/:id/inbox', ({ user, params }) => {
+route('POST', '/api/boards/:id/inbox', ({ req, user, params }) => {
   const b = boardFor(params.id, user);
   needRole(b.workspace_id, user, 'admin');
   const raw = token(24);
   db.prepare('UPDATE boards SET inbox=? WHERE id=?').run(sha256(raw), b.id);
+  audit(req, b.workspace_id, user, 'Created a card intake address', b.name);
   return { url: `${publicUrl()}/api/in/${raw}` };
 });
-route('DELETE', '/api/boards/:id/inbox', ({ user, params }) => {
+route('DELETE', '/api/boards/:id/inbox', ({ req, user, params }) => {
   const b = boardFor(params.id, user);
   needRole(b.workspace_id, user, 'admin');
   db.prepare("UPDATE boards SET inbox='' WHERE id=?").run(b.id);
+  audit(req, b.workspace_id, user, 'Turned off a card intake address', b.name);
   return { ok: true };
 });
 
 /* AI */
-route('POST', '/api/ai', async ({ user, body }) => {
+route('POST', '/api/ai', async ({ req, user, body }) => {
   if (!aiEnabled()) fail(503, 'AI is off. Add ANTHROPIC_API_KEY to turn it on.');
+  const b = boardFor(String(body.boardId || ''), user, 'member');
   if (!aiLimit(user.id)) fail(429, 'You have used the AI a lot in the last hour. Try again later.');
+  const month = new Date().toISOString().slice(0, 7);
+  const cap = aiCap(b.workspace_id);
+  const used = (db.prepare('SELECT count FROM ai_usage WHERE workspace_id=? AND month=?').get(b.workspace_id, month) || { count: 0 }).count;
+  if (cap && used >= cap) {
+    if (used === cap) audit(req, b.workspace_id, user, 'AI allowance used up', '', { cap });
+    db.prepare('INSERT INTO ai_usage(workspace_id,month,count) VALUES(?,?,1) ON CONFLICT(workspace_id,month) DO UPDATE SET count=count+0').run(b.workspace_id, month);
+    fail(429, `Your workspace has used its ${cap} AI requests for this month. A workspace admin can raise the allowance.`);
+  }
   const out = await askJson({ prompt: str(body.prompt, 40000, 'Prompt'), images: Array.isArray(body.images) ? body.images : [] });
+  db.prepare('INSERT INTO ai_usage(workspace_id,month,count) VALUES(?,?,1) ON CONFLICT(workspace_id,month) DO UPDATE SET count=count+1').run(b.workspace_id, month);
   return { result: out };
 }, { limit: 8_000_000 });
+
+/* ---------- admin: usage, invite links and the audit log ---------- */
+route('GET', '/api/workspaces/:ws/admin', ({ user, params }) => {
+  needRole(params.ws, user, 'admin');
+  const month = new Date().toISOString().slice(0, 7);
+  const roles = Object.fromEntries(db.prepare('SELECT role, COUNT(*) n FROM members WHERE workspace_id=? GROUP BY role').all(params.ws).map((r) => [r.role, r.n]));
+  const w = db.prepare('SELECT ai_limit FROM workspaces WHERE id=?').get(params.ws);
+  return {
+    roles,
+    boards: db.prepare('SELECT COUNT(*) n FROM boards WHERE workspace_id=? AND archived=0').get(params.ws).n,
+    ai: { enabled: aiEnabled(), used: (db.prepare('SELECT count FROM ai_usage WHERE workspace_id=? AND month=?').get(params.ws, month) || { count: 0 }).count, limit: w.ai_limit, serverDefault: Number(process.env.AI_MONTHLY_LIMIT || 0), month },
+    invites: db.prepare('SELECT hint,role,created_at,expires_at FROM invites WHERE workspace_id=? AND expires_at>? ORDER BY created_at DESC').all(params.ws, Date.now()),
+    sso: Boolean(ssoConfig()),
+    email: emailEnabled(),
+    backups: backupInfo(),
+  };
+});
+route('GET', '/api/workspaces/:ws/audit', ({ user, params, query, res }) => {
+  needRole(params.ws, user, 'admin');
+  const days = Math.min(3650, Math.max(1, Number(query.get('days')) || 90));
+  const rows = db.prepare('SELECT at,user_name,action,target,detail,ip FROM audit WHERE workspace_id=? AND at>? ORDER BY at DESC LIMIT 20000').all(params.ws, Date.now() - days * 864e5);
+  if (query.get('format') !== 'csv') return { rows: rows.slice(0, 300), total: rows.length };
+  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = ['Time (UTC),Person,Action,Target,Details,IP address', ...rows.map((r) => [new Date(r.at).toISOString(), r.user_name, r.action, r.target, r.detail || '', r.ip].map(cell).join(','))].join('\r\n');
+  res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="audit-log-${new Date().toISOString().slice(0, 10)}.csv"`, 'cache-control': 'no-store' });
+  res.end('﻿' + csv);
+  return { stream: true };
+});
+
+/* ---------- scheduled database backups ---------- */
+const DB_FILE = process.env.DB_FILE || join(ROOT, 'data', 'taskboard.db');
+const backupDir = () => process.env.BACKUP_DIR || (DB_FILE === ':memory:' ? '' : join(dirname(DB_FILE), 'backups'));
+export function runBackup() {
+  const dir = backupDir();
+  if (!dir) return '';
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `taskboard-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23)}.db`);
+  db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+  const keep = Math.max(1, Number(process.env.BACKUP_KEEP || 14));
+  const all = readdirSync(dir).filter((f) => /^taskboard-.*\.db$/.test(f)).sort();
+  for (const f of all.slice(0, Math.max(0, all.length - keep))) unlinkSync(join(dir, f));
+  return file;
+}
+function backupInfo() {
+  const dir = backupDir();
+  const every = Number(process.env.BACKUP_EVERY_HOURS ?? 24);
+  if (!dir || !every) return { on: false };
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^taskboard-.*\.db$/.test(f)).sort() : [];
+  return { on: true, every, keep: Number(process.env.BACKUP_KEEP || 14), count: files.length, latest: files.length ? files[files.length - 1] : '' };
+}
+
+/* ---------- sign in with a work account ---------- */
+const redirectUri = () => `${publicUrl()}/api/auth/sso/callback`;
+route('GET', '/api/auth/sso/start', async ({ query, res }) => {
+  const cfg = ssoConfig();
+  if (!cfg) fail(404, 'Not found.');
+  const next = String(query.get('next') || '');
+  const url = await ssoStart(cfg, redirectUri(), { invite: String(query.get('invite') || '').slice(0, 64), next: next.startsWith('/') && !next.startsWith('//') ? next : '/' });
+  res.writeHead(302, { location: url, 'cache-control': 'no-store' });
+  res.end();
+  return { stream: true };
+}, { public: true });
+route('GET', '/api/auth/sso/callback', async ({ req, query, res }) => {
+  const cfg = ssoConfig();
+  if (!cfg) fail(404, 'Not found.');
+  const back = (msg) => { res.writeHead(302, { location: `/?sso_error=${encodeURIComponent(msg)}` }); res.end(); return { stream: true }; };
+  if (query.get('error')) return back(`Sign-in was cancelled or refused (${String(query.get('error')).slice(0, 60)}).`);
+  let who;
+  try { who = await ssoFinish(cfg, redirectUri(), { code: query.get('code'), state: query.get('state') }); } catch (e) { return back(e.message); }
+  let u = db.prepare('SELECT * FROM users WHERE sso_sub=?').get(who.sub) || q.userByEmail.get(who.email);
+  const invite = who.extra.invite ? (() => { try { return inviteRow(who.extra.invite); } catch { return null; } })() : null;
+  const firstRun = !db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  if (!u) {
+    const autoWs = cfg.workspace && db.prepare('SELECT id FROM workspaces WHERE id=?').get(cfg.workspace) ? cfg.workspace : '';
+    if (!invite && !autoWs && !firstRun && signupMode() !== 'open') return back('There is no account for ' + who.email + ' yet. Ask a teammate for an invite link, then sign in from it.');
+    const id = newId();
+    const now = Date.now();
+    tx(db, () => {
+      db.prepare('INSERT INTO users(id,email,name,pass,created_at,sso_sub) VALUES(?,?,?,?,?,?)').run(id, who.email, who.name, '', now, who.sub);
+      if (invite) db.prepare('INSERT INTO members(workspace_id,user_id,role,joined_at) VALUES(?,?,?,?)').run(invite.workspace_id, id, invite.role, now);
+      else if (autoWs) db.prepare('INSERT INTO members(workspace_id,user_id,role,joined_at) VALUES(?,?,?,?)').run(autoWs, id, 'member', now);
+      else {
+        const wsId = newId();
+        db.prepare('INSERT INTO workspaces(id,name,created_at) VALUES(?,?,?)').run(wsId, `${who.name.split(' ')[0]}'s team`, now);
+        db.prepare('INSERT INTO members(workspace_id,user_id,role,joined_at) VALUES(?,?,?,?)').run(wsId, id, 'owner', now);
+        createBoard(wsId, id, 'Team board', TEMPLATES.team);
+      }
+    });
+    u = db.prepare('SELECT * FROM users WHERE id=?').get(id);
+    audit(req, '*', u, 'Joined with a work account', who.email);
+  } else {
+    if (!u.sso_sub) db.prepare('UPDATE users SET sso_sub=? WHERE id=?').run(who.sub, u.id);
+    if (invite && !roleIn(invite.workspace_id, u.id)) {
+      db.prepare('INSERT INTO members(workspace_id,user_id,role,joined_at) VALUES(?,?,?,?)').run(invite.workspace_id, u.id, invite.role, Date.now());
+      audit(req, invite.workspace_id, u, 'Joined with an invite link', u.email, { role: invite.role });
+    }
+  }
+  audit(req, '*', u, 'Signed in with a work account', who.email);
+  const raw = createSession(db, u.id);
+  res.writeHead(302, { location: who.extra.next || '/', 'set-cookie': sessionCookie(raw, secureReq(req)), 'cache-control': 'no-store' });
+  res.end();
+  return { stream: true };
+}, { public: true });
 
 /* ---------- static files ---------- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
@@ -695,5 +853,11 @@ export const server = http.createServer(async (req, res) => {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   setInterval(() => runDigests().catch(logErr), 60_000).unref();
+  const every = Number(process.env.BACKUP_EVERY_HOURS ?? 24);
+  if (every > 0 && backupDir()) {
+    const backup = () => { try { console.log('[backup]', runBackup()); } catch (e) { console.error('[backup] failed:', e.message); } };
+    setTimeout(backup, 60_000).unref();
+    setInterval(backup, every * 3600_000).unref();
+  }
   server.listen(PORT, () => console.log(`${APP_NAME} running on http://localhost:${PORT} (sign-up: ${signupMode()}, AI: ${aiEnabled() ? 'on' : 'off'}, email: ${emailEnabled() ? process.env.EMAIL_PROVIDER : 'off'})`));
 }

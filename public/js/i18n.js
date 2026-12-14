@@ -123,7 +123,11 @@
     'Loading connections…': 'جارٍ تحميل الاتصالات…', 'Webhook address': 'عنوان الـ Webhook', 'Which updates': 'أي التحديثات', 'Card intake address': 'عنوان استقبال البطاقات',
     "You're not in a workspace yet": 'لست في مساحة عمل بعد', 'Ask a teammate for an invite link.': 'اطلب رابط دعوة من أحد زملائك.', "This invite link doesn't work": 'رابط الدعوة هذا لا يعمل', 'Go to sign in': 'الذهاب إلى تسجيل الدخول',
     'Invite link copied': 'نُسخ رابط الدعوة', 'That board was deleted.': 'حُذفت تلك اللوحة.', 'Weekend days': 'أيام العطلة', 'Saturday and Sunday': 'السبت والأحد', 'Friday and Saturday': 'الجمعة والسبت', 'Friday only': 'الجمعة فقط', 'Sunday only': 'الأحد فقط',
-    'Workspace settings': 'إعدادات مساحة العمل', 'English': 'English', 'العربية': 'العربية',
+    'Workspace settings': 'إعدادات مساحة العمل', 'Admin': 'الإدارة', 'Can edit': 'يمكنه التعديل', 'Can only view': 'للعرض فقط', 'Owner': 'المالك', 'Role changed': 'تم تغيير الدور',
+    'people who can edit': 'أشخاص يمكنهم التعديل', 'view-only people': 'أشخاص للعرض فقط', 'boards': 'لوحات', 'AI requests this month': 'طلبات الذكاء الاصطناعي هذا الشهر', 'AI allowance': 'حصة الذكاء الاصطناعي',
+    'Invite links': 'روابط الدعوة', 'No invite links are active.': 'لا توجد روابط دعوة مفعّلة.', 'Set-up': 'الإعداد', 'Activity log': 'سجل النشاط', 'When': 'متى', 'Who': 'من', 'What': 'ماذا',
+    'Download the log (CSV)': 'تنزيل السجل (CSV)', 'AI allowance saved': 'حُفظت حصة الذكاء الاصطناعي', 'or': 'أو', 'View only': 'للعرض فقط',
+    'What invited people can do': 'ما يمكن للمدعوين فعله', 'English': 'English', 'العربية': 'العربية',
   };
 
   const PATTERNS = [
@@ -145,6 +149,8 @@
     [/^Created in (.+)$/, (m, a) => 'أُنشئت في ' + (AR[a.split(' · ')[0]] || a.split(' · ')[0]) + (a.includes(' · ') ? ' · ' + a.split(' · ').slice(1).join(' · ') : '')],
     [/^(.+) → (.+)$/, (m, a, b) => (AR[a] || a) + ' ← ' + (AR[b] || b)],
     [/^Join (.+)$/, 'انضم إلى $1'],
+    [/^Continue with (.+)$/, 'المتابعة باستخدام $1'],
+    [/^Admin: (.*)$/, 'الإدارة: $1'],
     [/^Remove (.+)\?$/, 'إزالة $1؟'],
     [/^Leave (.+)\?$/, 'مغادرة $1؟'],
     [/^Restore (\d+) items$/, 'استعادة $1 عنصر'],

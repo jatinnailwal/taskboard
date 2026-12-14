@@ -91,6 +91,9 @@ input[type=text],input:not([type]),input[type=search],textarea{unicode-bidi:plai
 .mrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .mrow .fld{flex:1 1 240px;width:auto}
 #mmsg .btn{margin-top:8px}
+.tb-view .qrow,.tb-view .qhint,.tb-view #add,.tb-view #dump{display:none!important}
+.tb-view header .brand::after{content:'View only';display:inline-block;margin-top:6px;font-size:13px;font-weight:700;background:#13295c;color:#c9d3ea;border-radius:8px;padding:2px 8px;align-self:flex-start}
+html[lang=ar].tb-view header .brand::after{content:'للعرض فقط'}
 .tb-offline header::after{content:"Reconnecting. Your changes will sync when the connection is back.";display:block;background:#7a4b00;color:#fff;font-size:14px;padding:6px 16px;text-align:center}
 @media (max-width:600px){.qrow input{flex-basis:100%}.qrow .btn{flex:1}#wkup,#copy,#setb{display:none}.qhint.tip{display:none}.brand h1{font-size:26px}}
 </style>
@@ -1597,6 +1600,7 @@ const av=(id,big)=>{const m=member(id);if(!m)return"";return `<span class="av${b
 const whoName=id=>!id?"nobody":id===ME.id?"you":(member(id)||{}).name||"a former member";
 const whoOpts=cur=>'<option value="">Nobody yet</option>'+MEMBERS.map(m=>`<option value="${esc(m.id)}"${m.id===cur?" selected":""}>${esc(m.name)}${m.id===ME.id?" (you)":""}</option>`).join("");
 const isAdmin=()=>WS.role==="owner"||WS.role==="admin";
+if(WS.role==="viewer"){readOnly=true;document.documentElement.classList.add("tb-view")}
 function setBoardName(){const n=(window.__BOARD||{}).name||"Board";$("bname").textContent=n;document.title=n+" · "+(window.__APP||"Taskboard")}
 setBoardName();window.addEventListener("tb:board",setBoardName);
 $("me").innerHTML=av(ME.id,true)||esc(initials(ME.name));

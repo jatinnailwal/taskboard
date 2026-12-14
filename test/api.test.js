@@ -160,7 +160,7 @@ test('live updates reach other members, tagged with the writer', async () => {
 });
 
 test('AI endpoint answers in mock mode', async () => {
-  const r = await owner.call('POST', '/api/ai', { prompt: 'TASK: braindump\nTEXT START\n- Call the bank\n- Chase Legal on the contract\nTEXT END' });
+  const r = await owner.call('POST', '/api/ai', { boardId, prompt: 'TASK: braindump\nTEXT START\n- Call the bank\n- Chase Legal on the contract\nTEXT END' });
   assert.equal(r.status, 200);
   assert.equal(r.data.result.cards.length, 2);
 });

@@ -195,7 +195,7 @@
           credentials: 'same-origin',
           signal: ctl.signal,
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ prompt, images }),
+          body: JSON.stringify({ prompt, images, boardId }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw Object.assign(new Error(data.error || 'The AI request failed.'), { code: res.status === 503 ? 'sampling_disabled' : 'failed' });

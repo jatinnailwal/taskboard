@@ -211,6 +211,24 @@ try:
         ana.click('#dok')
         ana.wait_for_function('document.documentElement.dir!=="rtl"')
 
+        # admin page and view-only role
+        ana.goto(BASE + '/')
+        ana.click('[data-admin]')
+        expect(ana.locator('table.log')).to_contain_text('Created an invite link')
+        ana.wait_for_timeout(200)
+        shot(ana, '18_admin')
+        ana.click('dialog [data-close]')
+        ben_sel = ana.locator('select.rolesel')
+        ben_sel.select_option('viewer')
+        expect(ana.locator('#toast')).to_contain_text('Role changed')
+        ben.reload()
+        expect(ben.locator('header .brand')).to_be_visible()
+        ben.wait_for_function('document.documentElement.classList.contains("tb-view")')
+        assert not ben.locator('#qa').is_visible()
+        shot(ben, '19_viewer_phone')
+        ben_sel.select_option('member')
+        expect(ana.locator('#toast')).to_contain_text('Role changed')
+
         # signed-out users are sent to sign in
         anon = b.new_context().new_page()
         anon.goto(ana.url.split('#')[0])

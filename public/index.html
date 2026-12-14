@@ -48,6 +48,8 @@ label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
 .formside{display:grid;place-items:center;padding:40px 24px}
 .form{width:min(420px,100%)}
 .form h2{font-size:30px}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px;margin:14px 0}
+.or::before,.or::after{content:'';flex:1;border-top:1px solid var(--line)}
 .tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin:18px 0 6px}
 .tabs button{flex:1;border:0;border-radius:9px;background:transparent;min-height:40px;font-weight:700;color:var(--mute)}
 .tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
@@ -96,6 +98,16 @@ dialog h2{font-size:23px}
 .hl li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .hl .r{margin-left:auto;display:flex;gap:4px}
 dialog{max-height:calc(100vh - 32px);overflow:auto}
+dialog.wide{width:min(900px,calc(100% - 24px))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--mute);font-size:14px}
+.tile b{display:block;font:800 26px "Red Hat Display",sans-serif;color:var(--ink)}
+.plain{margin:6px 0;padding-inline-start:20px;display:grid;gap:4px}
+.logwrap{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.log{width:100%;border-collapse:collapse;font-size:14px}
+.log th,.log td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.log th{position:sticky;top:0;background:var(--card)}
+.rolesel{min-height:40px;width:auto;padding:0 8px;font-size:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 </style>
 </head>
@@ -151,8 +163,9 @@ function authPage(mode,invite){
       <label for="ap">Password</label><input class="fld" id="ap" type="password" autocomplete="${mode==='up'?'new-password':'current-password'}" required minlength="8">
       ${mode==='up'?'<p class="note">At least 8 characters.</p>':''}
       ${mode==='up'&&!invite?'<label for="aw">Team or company name <span class="note">(optional)</span></label><input class="fld" id="aw" maxlength="60" placeholder="e.g. Data & Analytics">':''}
-      <p class="err" id="aerr" role="alert"></p>
+      <p class="err" id="aerr" role="alert">${esc(params.get('sso_error')||'')}</p>
       <button class="btn pri" style="width:100%" id="ago">${mode==='up'?(invite?'Create account and join':'Create account'):'Sign in'}</button>
+      ${CFG.sso?`<div class="or"><span>or</span></div><a class="btn line" style="width:100%" id="sso" href="/api/auth/sso/start?${new URLSearchParams({invite:joinToken||'',next:nextUrl()||'/'})}">Continue with ${esc(CFG.sso.label)}</a>`:''}
       ${!canSignup?'<p class="note" style="margin-top:14px">New here? Ask a teammate for an invite link.</p>':''}
       ${mode==='in'?'<p class="note" style="margin-top:14px">Forgot your password? Ask the person who runs this app to reset it.</p>':''}
     </form></section></div>`;
@@ -188,14 +201,14 @@ const isAdm=w=>w.role==='owner'||w.role==='admin';
 function wsHtml(w,one){
   return `<section class="ws" aria-labelledby="wh-${esc(w.id)}">
     <div class="wshead"><div><p class="note" style="margin:0">${one?'Your workspace':'Workspace'}</p><h1 id="wh-${esc(w.id)}" translate="no" dir="auto">${esc(w.name)}</h1></div>
-    ${isAdm(w)?`<button class="btn ghost" data-wsren="${esc(w.id)}">Workspace settings</button>`:''}</div>
+    ${isAdm(w)?`<div><button class="btn ghost" data-admin="${esc(w.id)}">Admin</button><button class="btn ghost" data-wsren="${esc(w.id)}">Workspace settings</button></div>`:''}</div>
     <div class="grid">
       ${w.boards.map(b=>`<a class="bcard" href="/b/${esc(b.id)}"><h3 translate="no" dir="auto">${esc(b.name)}</h3><div class="chips" translate="no">${b.areas.slice(0,6).map(a=>`<span class="chip"><i style="background:${esc(a.c)}"></i>${esc(a.s||a.n)}</span>`).join('')}</div><button class="more" data-bmore="${esc(b.id)}" aria-label="Board options for ${esc(b.name)}">⋯</button></a>`).join('')}
       <button class="bcard newb" data-newb="${esc(w.id)}">+ New board</button>
     </div>
     <div class="people"><h3>People · ${w.members.length}</h3>
-      <ul class="plist">${w.members.map(m=>`<li>${av(m)}<span><b translate="no">${esc(m.name)}</b>${m.id===ME.id?' <span>(you)</span>':''}<br><span class="note" translate="no">${esc(m.email)}</span></span><span class="r"><span class="note">${esc(m.role)}</span>${isAdm(w)&&m.role!=='owner'&&m.id!==ME.id?`<button class="btn ghost" data-role="${esc(m.id)}" data-to="${m.role==='admin'?'member':'admin'}">Make ${m.role==='admin'?'member':'admin'}</button><button class="btn ghost" data-rm="${esc(m.id)}" data-name="${esc(m.name)}">Remove</button>`:''}${m.id===ME.id&&m.role!=='owner'?'<button class="btn ghost" data-leave="1">Leave</button>':''}</span></li>`).join('')}</ul>
-      ${isAdm(w)?`<div class="invrow"><button class="btn pri" data-inv="${esc(w.id)}">Invite people</button></div><div data-invout="${esc(w.id)}"></div>`:''}
+      <ul class="plist">${w.members.map(m=>`<li>${av(m)}<span><b translate="no">${esc(m.name)}</b>${m.id===ME.id?' <span>(you)</span>':''}<br><span class="note" translate="no">${esc(m.email)}</span></span><span class="r">${isAdm(w)&&m.role!=='owner'&&m.id!==ME.id?'':`<span class="note">${esc(ROLE_N[m.role]||m.role)}</span>`}${isAdm(w)&&m.role!=='owner'&&m.id!==ME.id?`<select class="fld rolesel" data-role="${esc(m.id)}" aria-label="Role for ${esc(m.name)}">${['admin','member','viewer'].map(r=>`<option value="${r}"${m.role===r?' selected':''}>${ROLE_N[r]}</option>`).join('')}</select><button class="btn ghost" data-rm="${esc(m.id)}" data-name="${esc(m.name)}">Remove</button>`:''}${m.id===ME.id&&m.role!=='owner'?'<button class="btn ghost" data-leave="1">Leave</button>':''}</span></li>`).join('')}</ul>
+      ${isAdm(w)?`<div class="invrow"><select class="fld" style="flex:0 1 220px" data-invrole="${esc(w.id)}" aria-label="What invited people can do"><option value="member">Can edit</option><option value="viewer">Can only view</option><option value="admin">Admin</option></select><button class="btn pri" data-inv="${esc(w.id)}">Invite people</button></div><div data-invout="${esc(w.id)}"></div>`:''}
     </div>
   </section>`;
 }
@@ -208,14 +221,16 @@ function wireWs(w){
     <label for="wwk">Weekend days</label><select class="fld" id="wwk">${[['6,0','Saturday and Sunday'],['5,6','Friday and Saturday'],['5','Friday only'],['0','Sunday only']].map(([v,n])=>`<option value="${v}"${(w.weekend||'6,0')===v?' selected':''}>${n}</option>`).join('')}</select>
     <p class="note">No morning emails go out on these days, and "next week" in quick add means the first work day after them.</p>
     <p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Save</button></div>`,async()=>{await api('PATCH',`/api/workspaces/${w.id}`,{name:$('wn').value,weekend:$('wwk').value});home()});
+  const adm=scope.querySelector('[data-admin]');
+  if(adm)adm.onclick=()=>adminDialog(w);
   const inv=scope.querySelector('[data-inv]');
   if(inv)inv.onclick=async()=>{
-    try{const r=await api('POST',`/api/workspaces/${w.id}/invites`,{});const link=location.origin+'/join/'+r.token;
-      scope.querySelector('[data-invout]').innerHTML=`<p class="note">Send this link to your teammates. It lets anyone who has it join ${esc(w.name)} for the next ${r.days} days.</p><div class="invrow"><input class="fld" readonly value="${esc(link)}" aria-label="Invite link" id="il-${esc(w.id)}"><button class="btn line" id="ic-${esc(w.id)}">Copy link</button></div>`;
+    try{const r=await api('POST',`/api/workspaces/${w.id}/invites`,{role:scope.querySelector('[data-invrole]').value});const link=location.origin+'/join/'+r.token;
+      scope.querySelector('[data-invout]').innerHTML=`<p class="note">Send this link to your teammates. It lets anyone who has it join ${esc(w.name)} as ${esc(ROLE_N[r.role].toLowerCase())} for the next ${r.days} days.</p><div class="invrow"><input class="fld" readonly value="${esc(link)}" aria-label="Invite link" id="il-${esc(w.id)}"><button class="btn line" id="ic-${esc(w.id)}">Copy link</button></div>`;
       $('ic-'+w.id).onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(_){$('il-'+w.id).select()}};
     }catch(e){toast(e.message)}
   };
-  for(const b of scope.querySelectorAll('[data-role]'))b.onclick=async()=>{try{await api('PATCH',`/api/workspaces/${w.id}/members/${b.dataset.role}`,{role:b.dataset.to});home()}catch(e){toast(e.message)}};
+  for(const b of scope.querySelectorAll('[data-role]'))b.onchange=async()=>{try{await api('PATCH',`/api/workspaces/${w.id}/members/${b.dataset.role}`,{role:b.value});toast('Role changed')}catch(e){toast(e.message);home()}};
   for(const b of scope.querySelectorAll('[data-rm]'))b.onclick=()=>dialog(`<h2>Remove ${esc(b.dataset.name)}?</h2><p>They'll lose access to every board in ${esc(w.name)}. Their cards stay on the boards.</p><p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Remove</button></div>`,async()=>{await api('DELETE',`/api/workspaces/${w.id}/members/${b.dataset.rm}`,{});home()});
   const lv=scope.querySelector('[data-leave]');
   if(lv)lv.onclick=()=>dialog(`<h2>Leave ${esc(w.name)}?</h2><p>You'll lose access to its boards until someone invites you again.</p><p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Leave</button></div>`,async()=>{await api('DELETE',`/api/workspaces/${w.id}/members/${ME.id}`,{});home()});
@@ -273,6 +288,42 @@ function boardDialog(w,b){
 }
 
 const myTz=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(_){return ''}};
+const ROLE_N={owner:'Owner',admin:'Admin',member:'Can edit',viewer:'Can only view'};
+async function adminDialog(w){
+  const d=$('dlg');d.classList.add('wide');
+  d.innerHTML='<p class="note">Loading…</p>';d.showModal();
+  let a,log;
+  try{[a,log]=await Promise.all([api('GET',`/api/workspaces/${w.id}/admin`),api('GET',`/api/workspaces/${w.id}/audit`)])}catch(e){d.innerHTML=`<p class="err">${esc(e.message)}</p><div class="acts"><button class="btn line" data-close>Close</button></div>`;d.querySelector('[data-close]').onclick=()=>d.close();return}
+  const fmt=t=>new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const n=k=>a.roles[k]||0;
+  d.innerHTML=`<h2>Admin: <span translate="no">${esc(w.name)}</span></h2>
+  <div class="tiles">
+    <div class="tile"><b>${n('owner')+n('admin')+n('member')}</b>people who can edit</div>
+    <div class="tile"><b>${n('viewer')}</b>view-only people</div>
+    <div class="tile"><b>${a.boards}</b>boards</div>
+    <div class="tile"><b>${a.ai.enabled?a.ai.used+(a.ai.limit||a.ai.serverDefault?' / '+(a.ai.limit||a.ai.serverDefault):''):'Off'}</b>AI requests this month</div>
+  </div>
+  <h3 class="dh">AI allowance</h3>
+  <p class="note">How many AI requests this workspace can make each month. 0 means no limit${a.ai.serverDefault?` beyond the server default of ${a.ai.serverDefault}`:''}.</p>
+  <div class="invrow"><input class="fld" type="number" min="0" step="1" id="ailim" value="${a.ai.limit}" style="flex:0 1 180px" aria-label="AI requests per month"><button type="button" class="btn line" id="aisave">Save</button></div>
+  <h3 class="dh">Invite links</h3>
+  ${a.invites.length?`<ul class="hl">${a.invites.map(i=>`<li><span>Link ending …${esc(i.hint)} · ${esc(ROLE_N[i.role])}<br><span class="note">Works until ${fmt(i.expires_at)}</span></span><span class="r"><button type="button" class="btn ghost" data-ioff="${esc(i.hint)}">Turn off</button></span></li>`).join('')}</ul>`:'<p class="note">No invite links are active.</p>'}
+  <h3 class="dh">Set-up</h3>
+  <ul class="plain">
+    <li>Sign in with a work account: <b>${a.sso?'on':'off'}</b></li>
+    <li>Email (morning email and alerts): <b>${a.email?'on':'off'}</b></li>
+    <li>Automatic backups: <b>${a.backups.on?`every ${a.backups.every} hours, keeping ${a.backups.keep}${a.backups.latest?`, latest ${esc(a.backups.latest)}`:''}`:'off'}</b></li>
+  </ul>
+  <h3 class="dh">Activity log</h3>
+  <p class="note">Sign-ins, invites, role changes, board changes and backups for the last 90 days. ${log.total>log.rows.length?`Showing the latest ${log.rows.length} of ${log.total}.`:''}</p>
+  <div class="logwrap"><table class="log"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead><tbody>${log.rows.map(r=>`<tr><td>${fmt(r.at)}</td><td translate="no">${esc(r.user_name)}</td><td>${esc(r.action)}</td><td translate="no">${esc(r.target)}</td></tr>`).join('')||'<tr><td colspan="4">Nothing yet.</td></tr>'}</tbody></table></div>
+  <p class="err" id="derr"></p>
+  <div class="acts"><a class="btn line" href="/api/workspaces/${esc(w.id)}/audit?format=csv&days=365" download>Download the log (CSV)</a><button class="btn pri" data-close>Done</button></div>`;
+  d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close());
+  d.addEventListener('close',()=>d.classList.remove('wide'),{once:true});
+  $('aisave').onclick=async()=>{try{await api('PATCH',`/api/workspaces/${w.id}`,{aiLimit:Number($('ailim').value)});toast('AI allowance saved')}catch(e){$('derr').textContent=e.message}};
+  d.querySelectorAll('[data-ioff]').forEach(b=>b.onclick=async()=>{try{await api('DELETE',`/api/workspaces/${w.id}/invites/${b.dataset.ioff}`,{});adminDialog(w)}catch(e){$('derr').textContent=e.message}});
+}
 const KIND={teams:'Microsoft Teams',slack:'Slack',json:'Webhook'};
 async function connections(b){
   const box=$('conn');if(!box)return;

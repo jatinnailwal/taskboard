@@ -223,6 +223,10 @@
       info = await api('GET', `/api/boards/${boardId}`);
     } catch (e) {
       if (e.code === 'signed_out') return;
+      if (!navigator.onLine || e instanceof TypeError) {
+        document.body.innerHTML = '<main style="font:16px system-ui;padding:48px;max-width:560px;margin:auto"><h1>You\'re offline</h1><p>Reconnect to the internet to see this board. Nothing you did is lost.</p><p><a href="">Try again</a></p></main>';
+        return;
+      }
       document.body.innerHTML = '<main style="font:16px system-ui;padding:48px;max-width:560px;margin:auto"><h1>Board not found</h1><p>It may have been deleted, or you are not a member of its workspace.</p><p><a href="/">Go to your boards</a></p></main>';
       return;
     }

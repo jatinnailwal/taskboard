@@ -62,11 +62,40 @@ CREATE INDEX IF NOT EXISTS boards_ws ON boards(workspace_id);
 CREATE INDEX IF NOT EXISTS members_user ON members(user_id);
 `;
 
+// Columns added after the first release. Each is added once, on start-up, if missing.
+const COLUMNS = {
+  users: { lang: "TEXT NOT NULL DEFAULT 'en'", tz: "TEXT NOT NULL DEFAULT ''", digest: 'INTEGER NOT NULL DEFAULT 1', digest_time: "TEXT NOT NULL DEFAULT '07:30'", alerts: 'INTEGER NOT NULL DEFAULT 1', sso_sub: "TEXT NOT NULL DEFAULT ''" },
+  boards: { hooks: "TEXT NOT NULL DEFAULT '[]'", inbox: "TEXT NOT NULL DEFAULT ''" },
+  workspaces: { weekend: "TEXT NOT NULL DEFAULT '6,0'", ai_limit: 'INTEGER NOT NULL DEFAULT 0' },
+};
+const EXTRA = `
+CREATE TABLE IF NOT EXISTS digests (user_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (user_id, day));
+CREATE TABLE IF NOT EXISTS ai_usage (workspace_id TEXT NOT NULL, month TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (workspace_id, month));
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  workspace_id TEXT,
+  user_id TEXT,
+  user_name TEXT,
+  action TEXT NOT NULL,
+  target TEXT,
+  detail TEXT,
+  ip TEXT
+);
+CREATE INDEX IF NOT EXISTS audit_ws ON audit(workspace_id, at);
+CREATE INDEX IF NOT EXISTS boards_inbox ON boards(inbox);
+`;
+
 export function openDb(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   if (file !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  for (const [table, cols] of Object.entries(COLUMNS)) {
+    const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+    for (const [name, type] of Object.entries(cols)) if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+  }
+  db.exec(EXTRA);
   return db;
 }
 

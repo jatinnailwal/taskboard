@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Board</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b1f4b">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -1271,7 +1276,8 @@ function openCard(id,focusId,preset){
       <div><label for="f-who">Owner</label><select class="fld" id="f-who"${ro?" disabled":""}>${whoOpts(c.assignee!==undefined?c.assignee:(isNew?ME.id:""))}</select></div>
       <div><label for="f-rep">Repeat</label><select class="fld" id="f-rep"${ro||E?" disabled":""}>${repOpts(c.repeat)}</select><p class="note" id="repn">${E?"Epics don't repeat.":"Completing it creates the next one."}</p></div>
       <div><label for="f-start">Start date</label><input class="fld" type="date" id="f-start" value="${esc(c.start||"")}"${ro?" readonly":""}></div>
-      <div><label for="f-wait">Waiting on</label><input class="fld" id="f-wait" value="${esc(c.waiting||"")}" placeholder="Who or what, if anything"${ro?" readonly":""}></div>
+      <div><label for="f-wait">Waiting on</label><input class="fld" id="f-wait" value="${esc(c.waiting||"")}" placeholder="Who or what, if anything"${ro?" readonly":""}>${c.waiting&&!isNew?'<button type="button" class="lnk" id="f-nudge">Draft a reminder to them</button>':""}</div>
+      <div class="s2" id="nudgebox" hidden><label for="f-nudge-t">Reminder <span>edit it, then copy it into email or chat</span></label><textarea class="fld" id="f-nudge-t" rows="4" dir="auto"></textarea><div class="row" style="justify-content:flex-start;margin-top:6px"><button type="button" class="btn line" id="f-nudge-c">Copy</button><span class="w" id="f-nudge-m" role="status"></span></div></div>
       <div class="s2"><label for="f-rem">Remind me on <span>listed in that day's reminders</span></label><div class="dueline"><input class="fld" type="date" id="f-rem" value="${esc(c.remind||"")}"${ro?" readonly":""}>${ro?"":rchips("f-rem","f-due")}</div></div>
     </div>
     ${!isNew&&dl&&c.due?`<button class="lnk" type="button" id="dics">Add this due date to your calendar (.ics)</button>`:""}
@@ -1289,6 +1295,12 @@ function openCard(id,focusId,preset){
   if(ro)return;
   const dirty=()=>{drawer.dirty=true;$("dnote").textContent="Unsaved changes"};
   for(const k of["f-title","f-status","f-pri","f-type","f-parent","f-area","f-who","f-rep","f-start","f-due","f-rem","f-next","f-wait","f-com"]){const el=$(k);if(el){el.addEventListener("input",dirty);el.addEventListener("change",dirty)}}
+  if($("f-nudge"))$("f-nudge").onclick=()=>{
+    const since=moves.filter(m=>m.card===c.id&&m.to==="waiting"&&m.from!=="waiting").map(m=>String(m.at||"").slice(0,10)).sort().pop();
+    $("f-nudge-t").value=`Hi ${firstName(c.waiting)||"there"}, a quick check on “${c.title}”. Is there an update you can share?${since?` I've been waiting on this since ${fmtD(since)}.`:""}\n\nThanks,\n${firstName(ME.name)}`;
+    $("nudgebox").hidden=false;$("f-nudge-t").focus();
+  };
+  if($("f-nudge-c"))$("f-nudge-c").onclick=async()=>{try{await navigator.clipboard.writeText($("f-nudge-t").value);$("f-nudge-m").textContent="Copied."}catch(_){$("f-nudge-t").select()}};
   $("f-type").addEventListener("change",e=>{const ep2=e.target.value==="epic";$("pp").hidden=ep2;$("f-rep").disabled=ep2;$("repn").textContent=ep2?"Epics don't repeat.":"Completing it creates the next one."});
   const di=$("dics");if(di)di.onclick=()=>{const cu=cards.find(x=>x.id===c.id)||c;saveIcs([cu],"due-"+String(cu.title).replace(/[^A-Za-z0-9 ]+/g,"").trim().replace(/\s+/g,"-").slice(0,40)+".ics")};
   $("dcancel").onclick=()=>closeDrawer(true);

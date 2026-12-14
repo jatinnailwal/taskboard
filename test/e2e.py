@@ -11,7 +11,7 @@ SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else No
 PORT = 3917
 BASE = f'http://localhost:{PORT}'
 tmp = tempfile.mkdtemp()
-env = dict(os.environ, PORT=str(PORT), DB_FILE=f'{tmp}/t.db', AI_MOCK='1', APP_NAME='Taskboard')
+env = dict(os.environ, PORT=str(PORT), DB_FILE=f'{tmp}/t.db', AI_MOCK='1', APP_NAME='Taskboard', EMAIL_PROVIDER='log', NODE_ENV='test', PUBLIC_URL=BASE)
 srv = subprocess.Popen(['node', '--disable-warning=ExperimentalWarning', 'server/index.js'], cwd=ROOT, env=env)
 for _ in range(50):
     try:
@@ -125,6 +125,13 @@ try:
         ben.locator('.dwp button', has_text='Save').first.click()
         expect(ana.locator('[data-col="doing"] .card, .col[data-k="doing"] .card', has_text='Draft the hiring plan').first).to_be_visible(timeout=5000)
 
+        # reminder draft for a card that is waiting on someone
+        ana.locator('.card', has_text='Book venue').click()
+        ana.click('#f-nudge')
+        assert ana.input_value('#f-nudge-t').startswith('Hi Facilities, a quick check on “Book venue”'), ana.input_value('#f-nudge-t')
+        shot(ana, '14_nudge')
+        ana.keyboard.press('Escape')
+
         # table and timeline still render
         for v in ['table', 'timeline', 'focus', 'insights', 'ideas']:
             ana.goto(BASE + ana.url.split('#')[0].replace(BASE, '') + '#' + v)
@@ -143,6 +150,20 @@ try:
         expect(ana.locator('.chip', has_text='Finance')).to_be_visible()
         expect(ben.locator('#bname')).to_have_text('Delivery board', timeout=8000)
         ben.wait_for_function('[...document.querySelectorAll("#fa option")].some(o=>o.textContent==="Finance")', timeout=8000)
+
+        # board connections: create a card intake address, post to it, the card appears live for Ben
+        ana.click('[data-bmore]')
+        expect(ana.locator('#inew')).to_be_visible()
+        ana.click('#inew')
+        url = ana.input_value('#iurl')
+        shot(ana, '15_connections')
+        req = urllib.request.Request(url, data=json.dumps({'title': 'Fwd: Sign the vendor contract p1', 'from': 'ben@example.com'}).encode(), headers={'content-type': 'application/json'}, method='POST')
+        assert urllib.request.urlopen(req).status == 201
+        expect(ben.locator('.card', has_text='Sign the vendor contract')).to_be_visible(timeout=5000)
+        ana.click('[data-close]')
+        ana.click('#acct')
+        expect(ana.locator('#udg')).to_be_checked()
+        ana.click('[data-close]')
 
         # import a Trello board from the New board dialog
         trello = {'name': 'Launch plan', 'lists': [{'id': 'L1', 'name': 'To Do'}, {'id': 'L2', 'name': 'Doing'}],

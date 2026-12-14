@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Taskboard</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b1f4b">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -79,6 +84,13 @@ dialog h2{font-size:23px}
 .tpl label{margin:0;border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:600;display:flex;gap:8px;align-items:flex-start;cursor:pointer}
 .tpl label span{display:block;font-weight:400;color:var(--mute);font-size:13px}
 .tpl label.wide{grid-column:1/-1}
+.dh{font-size:17px;margin:22px 0 4px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:500;margin:12px 0 0}
+.chk input{width:20px;height:20px}
+.hl{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+.hl li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.hl .r{margin-left:auto;display:flex;gap:4px}
+dialog{max-height:calc(100vh - 32px);overflow:auto}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 </style>
 </head>
@@ -155,6 +167,7 @@ function authPage(mode,invite){
 /* ---------- home ---------- */
 async function home(){
   const data=await api('GET','/api/me');ME=data.user;
+  const tz=myTz();if(tz&&ME.tz!==tz)api('PATCH','/api/me',{tz}).then(()=>{ME.tz=tz}).catch(()=>{});
   document.title=CFG.appName;
   const one=data.workspaces.length===1;
   $('app').innerHTML=`<header class="top"><div class="topin"><a class="logo" href="/" style="text-decoration:none;color:#fff">${LOGO}${esc(CFG.appName)}</a>
@@ -209,6 +222,7 @@ function boardDialog(w,b){
       :`<label>Start with</label><div class="tpl"><label><input type="radio" name="tpl" value="team" checked><span>Team areas<span>Planning, Delivery, Ops, People, Admin</span></span></label><label><input type="radio" name="tpl" value="personal"><span>Personal areas<span>Work, Personal, Learning, Home, Admin</span></span></label><label class="wide"><input type="radio" name="tpl" value="import"><span>Import from Trello or Jira<span>Trello: board menu, Print, export and share, Export as JSON. Jira: search, Export, CSV (all fields).</span></span></label></div>
       <div id="impbox" hidden><label for="impf">Export file</label><input class="fld" type="file" id="impf" accept=".json,.csv,application/json,text/csv" style="padding-top:10px"><p class="note" id="impsum" role="status"></p></div>
       <p class="note">You can rename areas later.</p>`}
+    ${b&&isAdm(w)?'<div id="conn"><p class="note">Loading connections…</p></div>':''}
     <p class="err" id="derr"></p>
     <div class="acts">${b&&isAdm(w)?'<button class="btn ghost" id="bdel" style="margin-right:auto;color:#c0123f">Delete board</button>':''}<button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">${b?'Save':'Create board'}</button></div>`,
   async()=>{
@@ -244,16 +258,44 @@ function boardDialog(w,b){
     document.querySelectorAll('[data-ad]').forEach(el=>el.onclick=()=>{read();if(areas.length<2){$('derr').textContent='A board needs at least one area.';return}areas.splice(+el.dataset.ad,1);$('arows').innerHTML=areaRows(areas);wire()});
   }
   if(areas){wire();$('aadd').onclick=()=>{read();if(areas.length>=12){$('derr').textContent='Twelve areas is the limit.';return}areas.push({n:'New area',c:COLORS[areas.length%COLORS.length]});$('arows').innerHTML=areaRows(areas);wire();const last=document.querySelector(`[data-an="${areas.length-1}"]`);last.focus();last.select()}}
+  if(b&&isAdm(w))connections(b);
   const del=$('bdel');
   if(del)del.onclick=()=>{if(del.dataset.armed){api('DELETE',`/api/boards/${b.id}`,{}).then(()=>{$('dlg').close();home();toast('Board deleted')}).catch(e=>$('derr').textContent=e.message);return}del.dataset.armed='1';del.textContent='Click again to delete';$('derr').textContent='This removes the board and its cards for everyone.'};
 }
 
+const myTz=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(_){return ''}};
+const KIND={teams:'Microsoft Teams',slack:'Slack',json:'Webhook'};
+async function connections(b){
+  const box=$('conn');if(!box)return;
+  let info;try{info=await api('GET',`/api/boards/${b.id}/integrations`)}catch(e){box.innerHTML=`<p class="note">${esc(e.message)}</p>`;return}
+  box.innerHTML=`<h3 class="dh">Send updates to Teams or Slack</h3>
+  <p class="note">Paste a webhook address. In Teams, open the channel's Workflows and choose "Post to a channel when a webhook request is received". In Slack, add an incoming webhook to the channel.</p>
+  <ul class="hl">${info.hooks.map(h=>`<li><span><b>${esc(KIND[h.kind])}</b> · ${esc(h.url)}<br><span class="note">${h.events==='major'?'New and finished cards only':'Every change'}${h.lastAt?` · last message ${h.last==='ok'?'delivered':'failed: '+esc(h.last)}`:''}</span></span><span class="r"><button type="button" class="btn ghost" data-ht="${esc(h.id)}">Send a test</button><button type="button" class="btn ghost" data-hd="${esc(h.id)}">Remove</button></span></li>`).join('')}</ul>
+  <div class="invrow"><input class="fld" id="hurl" placeholder="https://…" aria-label="Webhook address"><select class="fld" id="hev" style="flex:0 1 220px" aria-label="Which updates"><option value="all">Every change</option><option value="major">New and finished cards only</option></select><button type="button" class="btn line" id="hadd">Add</button></div>
+  <h3 class="dh">Add cards from email or other apps</h3>
+  <p class="note">A private address that turns messages into cards in To sort. Use it with Power Automate or Zapier (for example, flagged Outlook emails), or with an inbound email service so forwarded emails become cards. Cards from a teammate's email address are given to them.</p>
+  <div id="inbx">${info.inbox?'<p class="note">An address is active.</p><div class="invrow"><button type="button" class="btn line" id="inew">Make a new address</button><button type="button" class="btn ghost" id="ioff">Turn off</button></div>':'<button type="button" class="btn line" id="inew">Create an address</button>'}</div>
+  <p class="note" id="cmsg" role="status"></p>`;
+  const msg=t=>{$('cmsg').textContent=t};
+  $('hadd').onclick=async()=>{try{await api('POST',`/api/boards/${b.id}/hooks`,{url:$('hurl').value,events:$('hev').value});connections(b)}catch(e){msg(e.message)}};
+  box.querySelectorAll('[data-ht]').forEach(x=>x.onclick=async()=>{msg('Sending…');try{await api('POST',`/api/boards/${b.id}/hooks/${x.dataset.ht}/test`,{});msg('Test message sent. Check the channel.')}catch(e){msg(e.message)}});
+  box.querySelectorAll('[data-hd]').forEach(x=>x.onclick=async()=>{try{await api('DELETE',`/api/boards/${b.id}/hooks/${x.dataset.hd}`,{});connections(b)}catch(e){msg(e.message)}});
+  $('inew').onclick=async()=>{try{const r=await api('POST',`/api/boards/${b.id}/inbox`,{});$('inbx').innerHTML=`<p class="note">Copy it now: it won't be shown again. Anyone with this address can add cards to this board. Making a new one stops the old one.</p><div class="invrow"><input class="fld" readonly id="iurl" value="${esc(r.url)}" aria-label="Card intake address"><button type="button" class="btn line" id="icp">Copy</button></div><p class="note">Send JSON such as {"title": "Renew the lease p1", "text": "details", "from": "name@company.com", "due": "2026-12-31"}.</p>`;$('icp').onclick=async()=>{try{await navigator.clipboard.writeText(r.url);msg('Copied.')}catch(_){$('iurl').select()}}}catch(e){msg(e.message)}};
+  const off=$('ioff');if(off)off.onclick=async()=>{try{await api('DELETE',`/api/boards/${b.id}/inbox`,{});connections(b)}catch(e){msg(e.message)}};
+}
 function account(){
+  const tz=ME.tz||myTz();
   dialog(`<h2>Your account</h2><label for="un">Name</label><input class="fld" id="un" maxlength="60" value="${esc(ME.name)}">
+  <h3 class="dh">Email</h3>
+  ${CFG.email?`<label class="chk"><input type="checkbox" id="udg" ${ME.digest?'checked':''}> Morning email on work days, when cards need me</label>
+  <label for="udt">Send it at</label><input class="fld" type="time" id="udt" value="${esc(ME.digestTime||'07:30')}" style="max-width:170px">
+  <label class="chk"><input type="checkbox" id="ual" ${ME.alerts?'checked':''}> Email me when someone gives me a card</label>
+  <p class="note">Times are in your time zone, ${esc(tz)}.</p>`:`<p class="note">Email isn't set up on this server yet, so morning emails and alerts are off. Whoever runs the app can turn them on by adding an email service.</p>`}
+  <h3 class="dh">Password</h3>
   <label for="up1">Current password <span class="note">(only to change it)</span></label><input class="fld" id="up1" type="password" autocomplete="current-password">
   <label for="up2">New password</label><input class="fld" id="up2" type="password" autocomplete="new-password" minlength="8">
   <p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Save</button></div>`,
-  async()=>{const body={name:$('un').value};if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);toast('Saved');home()});
+  async()=>{const body={name:$('un').value};if($('udg')){body.digest=$('udg').checked;body.digestTime=$('udt').value||'07:30';body.alerts=$('ual').checked}if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);toast('Saved');home()});
 }
 
 function dialog(html,onOk){

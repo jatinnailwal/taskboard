@@ -10,6 +10,7 @@ import {
   endSession, sessionCookie, readCookie, limiter,
 } from './auth.js';
 import { aiEnabled, askJson } from './ai.js';
+import { emailEnabled, sendEmail, emailLayout, checkHookUrl, hookKind, postHook, describeMove, isMajor, publicUrl, STATUS_NAMES } from './notify.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = join(ROOT, 'public');
@@ -53,7 +54,7 @@ function send(res, status, body, headers = {}) {
   res.end(json);
 }
 
-async function readBody(req, limit) {
+async function readBody(req, limit, loose = false) {
   let size = 0;
   const chunks = [];
   for await (const c of req) {
@@ -62,7 +63,11 @@ async function readBody(req, limit) {
     chunks.push(c);
   }
   if (!size) return {};
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { fail(400, 'The request was not valid JSON.'); }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  const ct = String(req.headers['content-type'] || '');
+  if (loose && ct.includes('application/x-www-form-urlencoded')) return Object.fromEntries(new URLSearchParams(raw));
+  if (loose && !ct.includes('json')) return { text: raw };
+  try { return JSON.parse(raw); } catch { fail(400, 'The request was not valid JSON.'); }
 }
 
 const str = (v, max, name) => {
@@ -170,6 +175,7 @@ route('GET', '/api/config', ({ user }) => ({
   signup: signupMode(),
   firstRun: !db.prepare('SELECT 1 FROM users LIMIT 1').get(),
   ai: aiEnabled(),
+  email: emailEnabled(),
 }), { public: true });
 
 route('POST', '/api/auth/signup', async ({ req, body }) => {
@@ -223,6 +229,14 @@ route('GET', '/api/me', ({ user }) => meData(user));
 
 route('PATCH', '/api/me', ({ user, body }) => {
   if (body.name !== undefined) db.prepare('UPDATE users SET name=? WHERE id=?').run(str(body.name, 60, 'Name'), user.id);
+  if (typeof body.tz === 'string' && validTz(body.tz)) db.prepare('UPDATE users SET tz=? WHERE id=?').run(body.tz, user.id);
+  if (body.lang === 'en' || body.lang === 'ar') db.prepare('UPDATE users SET lang=? WHERE id=?').run(body.lang, user.id);
+  if (typeof body.digest === 'boolean') db.prepare('UPDATE users SET digest=? WHERE id=?').run(body.digest ? 1 : 0, user.id);
+  if (typeof body.alerts === 'boolean') db.prepare('UPDATE users SET alerts=? WHERE id=?').run(body.alerts ? 1 : 0, user.id);
+  if (typeof body.digestTime === 'string') {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(body.digestTime)) fail(400, 'Choose a time like 07:30.');
+    db.prepare('UPDATE users SET digest_time=? WHERE id=?').run(body.digestTime, user.id);
+  }
   if (body.newPassword !== undefined) {
     const u = db.prepare('SELECT pass FROM users WHERE id=?').get(user.id);
     if (!checkPassword(String(body.password || ''), u.pass)) fail(401, 'Your current password is not right.');
@@ -304,7 +318,7 @@ route('POST', '/api/workspaces/:ws/boards', ({ user, params, body }) => {
 route('GET', '/api/boards/:id', ({ user, params }) => {
   const b = boardFor(params.id, user);
   const ws = db.prepare('SELECT id,name FROM workspaces WHERE id=?').get(b.workspace_id);
-  return { board: boardOut(b), workspace: { ...ws, role: b.role }, members: membersOf(b.workspace_id), me: user, ai: aiEnabled(), appName: APP_NAME };
+  return { board: boardOut(b), workspace: { ...ws, role: b.role }, members: membersOf(b.workspace_id), me: user, ai: aiEnabled(), email: emailEnabled(), appName: APP_NAME };
 });
 route('PATCH', '/api/boards/:id', ({ user, params, body }) => {
   const b = boardFor(params.id, user);
@@ -333,8 +347,10 @@ function saveDoc(b, col, id, data, user, src) {
   data._by = user.id;
   const json = JSON.stringify(data);
   if (json.length > (MAX_DOC[col] || MAX_DOC.default)) fail(413, 'That is too large to save.');
+  const before = q.doc.get(b.id, col, id);
   q.putDoc.run(b.id, col, id, json, Date.now(), user.id);
   broadcast(b.id, { op: 'set', col, id, data, src });
+  afterSave(b, col, data, before ? JSON.parse(before.data) : null, user);
 }
 route('GET', '/api/boards/:id/docs', ({ user, params }) => {
   const b = boardFor(params.id, user);
@@ -419,6 +435,187 @@ route('POST', '/api/boards/:id/import', ({ user, params, body }) => {
   return { imported: n };
 }, { limit: 25_000_000 });
 
+/* ---------- messages that leave the app ---------- */
+const logErr = (e) => console.error('[notify]', e.message || e);
+const userRow = db.prepare('SELECT id,email,name,tz,lang,digest,digest_time,alerts FROM users WHERE id=?');
+const nameOf = (id) => (id === 'inbox' ? 'Email' : (userRow.get(id) || {}).name || 'Someone');
+const boardLink = (b) => `${publicUrl()}/b/${b.id}`;
+export function validTz(tz) {
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }); return Boolean(tz); } catch { return false; }
+}
+
+function afterSave(b, col, data, before, user) {
+  if (col === 'cards' && data.assignee && data.assignee !== user.id && (!before || before.assignee !== data.assignee) && !['done', 'dropped'].includes(data.status)) {
+    alertAssigned(b, data, user).catch(logErr);
+  }
+  if (col === 'moves' && !before) fireHooks(b.id, data, user).catch(logErr);
+}
+
+async function alertAssigned(b, card, by) {
+  if (!emailEnabled()) return;
+  const u = userRow.get(card.assignee);
+  if (!u || !u.alerts || !roleIn(b.workspace_id, u.id)) return;
+  const meta = [b.name, card.due ? `due ${card.due}` : '', card.priority].filter(Boolean).join(' · ');
+  const { html, text } = emailLayout(`${by.name} assigned you a card`, [{ h: 'Card', items: [{ text: card.title || 'Untitled', link: boardLink(b), meta }] }],
+    'You get this email when someone gives you a card. Turn it off under your name on the home page.');
+  await sendEmail({ to: u.email, subject: `${by.name} assigned you: ${String(card.title || '').slice(0, 80)}`, text, html });
+}
+
+async function fireHooks(boardId, move, user) {
+  const row = db.prepare('SELECT id,name,hooks FROM boards WHERE id=?').get(boardId);
+  const hooks = JSON.parse(row.hooks || '[]');
+  if (!hooks.length) return;
+  const line = describeMove(move, user.name || nameOf(user.id));
+  if (!line) return;
+  let changed = false;
+  for (const h of hooks) {
+    if (h.events === 'major' && !isMajor(move)) continue;
+    try { await postHook(h.url, { text: `${line} · ${row.name}`, link: `${publicUrl()}/b/${row.id}`, event: move.kind }); h.last = 'ok'; }
+    catch (e) { h.last = String(e.message || e).slice(0, 120); }
+    h.lastAt = Date.now();
+    changed = true;
+  }
+  if (changed) db.prepare('UPDATE boards SET hooks=? WHERE id=?').run(JSON.stringify(hooks), boardId);
+}
+
+/* morning email: one per person per work day, only when something needs them */
+function localParts(now, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(now).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour}:${p.minute}`, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) };
+}
+const addDays = (day, n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const LIVE = ['sort', 'todo', 'doing', 'waiting', 'hold'];
+
+export function buildDigest(u, day) {
+  const rows = db.prepare(`SELECT d.data, b.id AS board_id, b.name AS board FROM docs d JOIN boards b ON b.id=d.board_id JOIN members m ON m.workspace_id=b.workspace_id AND m.user_id=?
+    WHERE b.archived=0 AND d.col='cards' AND json_extract(d.data,'$.assignee')=?`).all(u.id, u.id);
+  const week = addDays(day, 7);
+  const groups = { late: [], today: [], doing: [], waiting: [], soon: [] };
+  for (const r of rows) {
+    const c = JSON.parse(r.data);
+    if (!LIVE.includes(c.status) || c.type === 'epic') continue;
+    const item = { text: c.title || 'Untitled', link: `${publicUrl()}/b/${r.board_id}`, meta: [r.board, c.priority, c.due ? `due ${c.due}` : '', c.status === 'waiting' && c.waiting ? `waiting on ${c.waiting}` : ''].filter(Boolean).join(' · '), pri: c.priority || 'P9', due: c.due || '9999' };
+    if (c.due && c.due < day) groups.late.push(item);
+    else if (c.due === day) groups.today.push(item);
+    else if (c.status === 'doing') groups.doing.push(item);
+    else if (c.status === 'waiting') groups.waiting.push(item);
+    else if (c.due && c.due <= week) groups.soon.push(item);
+  }
+  const by = (a, b) => (a.pri + a.due < b.pri + b.due ? -1 : 1);
+  const sections = [
+    ['Overdue', groups.late], ['Due today', groups.today], ['In progress', groups.doing],
+    ['Waiting on others', groups.waiting], ['Due in the next 7 days', groups.soon],
+  ].filter(([, l]) => l.length).map(([h, l]) => ({ h, items: l.sort(by).slice(0, 10) }));
+  if (!sections.length) return null;
+  const n = (k) => groups[k].length;
+  const subject = [n('late') && `${n('late')} overdue`, n('today') && `${n('today')} due today`, n('doing') && `${n('doing')} in progress`].filter(Boolean).join(', ') || 'what is coming up';
+  const { html, text } = emailLayout(`Good morning, ${String(u.name).split(' ')[0]}`, sections,
+    'You get this email on work days when cards need you. Change the time or turn it off under your name on the home page.');
+  return { subject: `Your cards today: ${subject}`, html, text };
+}
+
+export async function runDigests(now = new Date()) {
+  if (!emailEnabled()) return 0;
+  let sent = 0;
+  for (const u of db.prepare('SELECT id,email,name,tz,digest_time FROM users WHERE digest=1').all()) {
+    const tz = validTz(u.tz) ? u.tz : process.env.DEFAULT_TZ || 'UTC';
+    const t = localParts(now, tz);
+    if (t.hm < (u.digest_time || '07:30')) continue;
+    const ws = db.prepare('SELECT w.weekend FROM members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? ORDER BY m.joined_at LIMIT 1').get(u.id);
+    if (String(ws ? ws.weekend : '6,0').split(',').map(Number).includes(t.dow)) continue;
+    const marked = db.prepare('INSERT OR IGNORE INTO digests(user_id,day) VALUES(?,?)').run(u.id, t.day);
+    if (!marked.changes) continue;
+    const mail = buildDigest(u, t.day);
+    if (!mail) continue;
+    try { await sendEmail({ to: u.email, ...mail }); sent++; } catch (e) { logErr(e); }
+  }
+  return sent;
+}
+
+/* adding cards from email or other apps (Power Automate, Zapier, an inbound email service) */
+const inboxLimit = limiter(120, 60 * 60_000);
+route('POST', '/api/in/:token', ({ params, body }) => {
+  const b = db.prepare('SELECT * FROM boards WHERE inbox=? AND archived=0').get(sha256(String(params.token)));
+  if (!b) fail(404, 'Not found.');
+  if (!inboxLimit(b.id)) fail(429, 'Too many cards in the last hour.');
+  const pick = (...keys) => { for (const k of keys) { const v = k.split('.').reduce((o, x) => (o && typeof o === 'object' ? o[x] : undefined), body); if (typeof v === 'string' && v.trim()) return v.trim(); } return ''; };
+  let title = pick('title', 'subject', 'Subject');
+  const text = pick('text', 'TextBody', 'stripped-text', 'body-plain', 'body', 'description');
+  const fromRaw = pick('from_email', 'FromFull.Email', 'sender', 'from', 'From');
+  const from = ((fromRaw.match(/<([^>]+)>/) || [])[1] || fromRaw).toLowerCase();
+  while (/^(re|fw|fwd|aw|tr)\s*:\s*/i.test(title)) title = title.replace(/^(re|fw|fwd|aw|tr)\s*:\s*/i, '');
+  if (!title) title = text.split('\n').map((l) => l.trim()).find(Boolean) || '';
+  if (!title) fail(400, 'Send a title or subject for the card.');
+  let priority = '';
+  const pm = title.match(/(^|\s)p([0-3])(?=\s|$)/i);
+  if (pm) { priority = 'P' + pm[2]; title = title.replace(pm[0], ' ').replace(/\s+/g, ' ').trim(); }
+  const members = membersOf(b.workspace_id);
+  const owner = members.find((m) => m.email === (pick('assignee_email') || from).toLowerCase());
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(pick('due')) ? pick('due') : '';
+  const areas = JSON.parse(b.areas);
+  const area = areas.find((a) => a.k === pick('area')) ? pick('area') : areas[0].k;
+  const now = new Date().toISOString();
+  const card = {
+    title: title.slice(0, 200), area, assignee: owner ? owner.id : '', status: 'sort', priority, due, start: '', remind: '', repeat: '',
+    type: 'task', parent: '', next: '', waiting: '', checklist: [], note: text.slice(0, 8000), asOf: '', order: -Date.now(),
+    createdAt: now, updatedAt: now, source: from ? 'email' : 'webhook', idea: '',
+  };
+  const writer = owner ? { id: owner.id, name: owner.name } : { id: 'inbox', name: 'Email' };
+  const board = { ...b, areas };
+  const id = newId();
+  saveDoc(board, 'cards', id, card, writer, '');
+  saveDoc(board, 'moves', newId(), { card: id, title: card.title, from: '', to: 'sort', pTo: priority, comment: '', changes: from ? `Added by email from ${from}` : 'Added from another app', at: now, kind: 'created' }, writer, '');
+  return { status: 201, body: { ok: true, id } };
+}, { public: true, anyBody: true, limit: 2_000_000 });
+
+/* board connections: Teams / Slack webhooks and the card intake address (workspace admins) */
+const maskUrl = (u) => { try { const x = new URL(u); return `${x.protocol}//${x.host}/…${x.pathname.length > 16 ? x.pathname.slice(-4) : ''}`; } catch { return '…'; } };
+route('GET', '/api/boards/:id/integrations', ({ user, params }) => {
+  const b = boardFor(params.id, user);
+  needRole(b.workspace_id, user, 'admin');
+  const hooks = JSON.parse(b.hooks || '[]').map((h) => ({ id: h.id, url: maskUrl(h.url), kind: hookKind(h.url), events: h.events, last: h.last || '', lastAt: h.lastAt || 0 }));
+  return { hooks, inbox: Boolean(b.inbox), email: emailEnabled() };
+});
+route('POST', '/api/boards/:id/hooks', ({ user, params, body }) => {
+  const b = boardFor(params.id, user);
+  needRole(b.workspace_id, user, 'admin');
+  const problem = checkHookUrl(body.url);
+  if (problem) fail(400, problem);
+  const hooks = JSON.parse(b.hooks || '[]');
+  if (hooks.length >= 5) fail(400, 'A board can send to at most 5 places.');
+  hooks.push({ id: newId(), url: String(body.url).trim(), events: body.events === 'major' ? 'major' : 'all' });
+  db.prepare('UPDATE boards SET hooks=? WHERE id=?').run(JSON.stringify(hooks), b.id);
+  return { ok: true };
+});
+route('DELETE', '/api/boards/:id/hooks/:hid', ({ user, params }) => {
+  const b = boardFor(params.id, user);
+  needRole(b.workspace_id, user, 'admin');
+  db.prepare('UPDATE boards SET hooks=? WHERE id=?').run(JSON.stringify(JSON.parse(b.hooks || '[]').filter((h) => h.id !== params.hid)), b.id);
+  return { ok: true };
+});
+route('POST', '/api/boards/:id/hooks/:hid/test', async ({ user, params }) => {
+  const b = boardFor(params.id, user);
+  needRole(b.workspace_id, user, 'admin');
+  const h = JSON.parse(b.hooks || '[]').find((x) => x.id === params.hid);
+  if (!h) fail(404, 'Not found.');
+  try { await postHook(h.url, { text: `Test message from ${APP_NAME}: updates from “${b.name}” will appear here.`, link: boardLink(b), event: 'test' }); }
+  catch (e) { fail(502, `The test message didn't go through: ${e.message}`); }
+  return { ok: true };
+});
+route('POST', '/api/boards/:id/inbox', ({ user, params }) => {
+  const b = boardFor(params.id, user);
+  needRole(b.workspace_id, user, 'admin');
+  const raw = token(24);
+  db.prepare('UPDATE boards SET inbox=? WHERE id=?').run(sha256(raw), b.id);
+  return { url: `${publicUrl()}/api/in/${raw}` };
+});
+route('DELETE', '/api/boards/:id/inbox', ({ user, params }) => {
+  const b = boardFor(params.id, user);
+  needRole(b.workspace_id, user, 'admin');
+  db.prepare("UPDATE boards SET inbox='' WHERE id=?").run(b.id);
+  return { ok: true };
+});
+
 /* AI */
 route('POST', '/api/ai', async ({ user, body }) => {
   if (!aiEnabled()) fail(503, 'AI is off. Add ANTHROPIC_API_KEY to turn it on.');
@@ -441,7 +638,7 @@ async function serveStatic(req, res, path) {
     const data = await readFile(full);
     res.writeHead(200, {
       'content-type': TYPES[extname(full)] || 'application/octet-stream',
-      'cache-control': extname(full) === '.html' ? 'no-cache' : 'public, max-age=300',
+      'cache-control': extname(full) === '.html' || file === '/sw.js' ? 'no-cache' : 'public, max-age=300',
     });
     res.end(data);
     return true;
@@ -471,14 +668,14 @@ export const server = http.createServer(async (req, res) => {
     r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
 
     // Writes must be same-origin JSON requests, which blocks cross-site form posts.
-    if (req.method !== 'GET') {
+    if (req.method !== 'GET' && !r.opts.anyBody) {
       if (!String(req.headers['content-type'] || '').startsWith('application/json')) fail(415, 'Send JSON.');
       const origin = req.headers.origin;
       if (origin && new URL(origin).host !== req.headers.host) fail(403, 'Cross-site request blocked.');
     }
     const user = sessionUser(db, readCookie(req, COOKIE));
     if (!r.opts.public && !user) fail(401, 'Please sign in.');
-    const body = req.method === 'GET' ? {} : await readBody(req, r.opts.limit || 2_000_000);
+    const body = req.method === 'GET' ? {} : await readBody(req, r.opts.limit || 2_000_000, Boolean(r.opts.anyBody));
     const src = String(req.headers['x-client-id'] || '').slice(0, 40);
     const out = await r.handler({ req, res, user, params, body, src, query: url.searchParams });
     if (out && out.stream) return;
@@ -493,5 +690,6 @@ export const server = http.createServer(async (req, res) => {
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  server.listen(PORT, () => console.log(`${APP_NAME} running on http://localhost:${PORT} (sign-up: ${signupMode()}, AI: ${aiEnabled() ? 'on' : 'off'})`));
+  setInterval(() => runDigests().catch(logErr), 60_000).unref();
+  server.listen(PORT, () => console.log(`${APP_NAME} running on http://localhost:${PORT} (sign-up: ${signupMode()}, AI: ${aiEnabled() ? 'on' : 'off'}, email: ${emailEnabled() ? process.env.EMAIL_PROVIDER : 'off'})`));
 }

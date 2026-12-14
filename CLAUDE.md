@@ -4,7 +4,7 @@ Taskboard: a team task board. Plain Node (22.13+) with no dependencies, SQLite v
 
 ## Commands
 - `npm start`: run on http://localhost:3000 (reads `.env` if present)
-- `npm run dev`: run with auto-restart, open sign-up and mock AI (`AI_MOCK=1`)
+- `npm run dev`: run with auto-restart, using `dev.env` (open sign-up, mock AI, emails printed) then `.env`; works on Windows too
 - `npm test`: API tests in `test/*.test.js` (in-memory database, mock AI, email in log mode)
 - `python3 test/e2e.py --shots /tmp/shots`: browser test with screenshots (Playwright)
 

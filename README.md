@@ -46,10 +46,10 @@ npm start
 
 Open http://localhost:3000. The first account you create becomes the owner. Invite teammates from the home page.
 
-To try it with sample AI answers and emails printed to the console instead of sent:
+To try it with sample AI answers, open sign-up, and emails printed in the terminal instead of sent (works on Windows, Mac and Linux):
 
 ```bash
-EMAIL_PROVIDER=log npm run dev
+npm run dev
 ```
 
 ## A preview without a server

@@ -27,6 +27,7 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 **Outside the app**
 - A morning email on work days, sent only when cards need you.
 - An email when someone gives you a card.
+- Slack direct messages for everything in your bell: a card given to you, comments and moves on your cards, and @mentions.
 - Teams and Slack updates for each board.
 - A private address for adding cards from Power Automate, Zapier or forwarded email.
 - It can be installed on a phone or desktop like an app.
@@ -98,6 +99,7 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 | `EMAIL_PROVIDER` | `resend`, `postmark`, or `log` (print instead of sending) | off |
 | `EMAIL_FROM` | Sender, e.g. `Taskboard <tasks@yourcompany.com>` | |
 | `RESEND_API_KEY` / `POSTMARK_TOKEN` | Key for the email service you chose | |
+| `SLACK_BOT_TOKEN` | Turns on Slack direct messages (see below). The bot token of your Slack app, starting `xoxb-` | off |
 | `DEFAULT_TZ` | Time zone for people who haven't opened the app yet | `UTC` |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Turn on sign-in with a work account (see below) | off |
 | `OIDC_LABEL` | Name on the sign-in button, e.g. `Microsoft` | `your work account` |
@@ -121,6 +123,14 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 - **Slack:** add an incoming webhook to the channel.
 
 Choose whether to send every change or only new and finished cards. **Send a test** checks the connection.
+
+**Slack direct messages.** Each person gets a private Slack message for everything that reaches their bell: a card given to them, a comment on or move of one of their cards, and @mentions. Never for things they did themselves. This is separate from the channel webhooks above.
+1. Go to [api.slack.com/apps](https://api.slack.com/apps), **Create New App**, **From scratch**, and pick your Slack workspace.
+2. Under **OAuth & Permissions**, add the bot scopes `chat:write`, `users:read` and `users:read.email`.
+3. **Install to Workspace** (a Slack admin may need to approve it), then copy the **Bot User OAuth Token** (`xoxb-…`).
+4. Set `SLACK_BOT_TOKEN` to it and restart the app. Also set `PUBLIC_URL`, so the "Open the card" button in each message leads to your app.
+
+People are found in Slack by email, so their Slack email must be the one they sign in with here. Each person can turn the messages off, or **Send me a test message**, under their name on the home page. Messages appear in the app's **Messages** tab in Slack.
 
 **Adding cards from other apps.** In the same board settings, **Create an address**. Anything that can send a web request can then add cards, by posting JSON such as `{"title": "Renew the lease p1", "text": "details", "from": "name@company.com", "due": "2026-12-31"}`. Examples:
 - a Power Automate flow, such as "when I flag an email in Outlook"
@@ -198,7 +208,7 @@ When email is set up, people can also reset their own password from the sign-in 
 ```bash
 npm test             # API tests: sign-up, roles, permissions between workspaces, live updates, import,
                      # email, webhooks, card intake, morning email, AI allowance, audit log, backups, work-account sign-in, attachments,
-                     # forgotten passwords, the bell and @mentions, "My cards", the example board
+                     # forgotten passwords, the bell and @mentions, "My cards", the example board, Slack messages
 python3 test/e2e.py  # browser walk-through in English and Arabic (needs: pip install playwright && playwright install chromium)
 ```
 
@@ -211,6 +221,7 @@ server/auth.js      passwords (scrypt), sessions, rate limiting
 server/sso.js       sign-in with a work account (OpenID Connect)
 server/notify.js    email and Teams / Slack / webhook messages
 server/example.js   the cards on the example board
+server/slack.js     Slack direct messages
 server/files.js     storing card attachments on disk
 server/ai.js        optional Anthropic API calls, with a mock mode for tests
 server/admin.js     command-line admin tasks

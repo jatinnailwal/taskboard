@@ -432,6 +432,7 @@ async function adminDialog(w){
   <ul class="plain">
     <li>Sign in with a work account: <b>${a.sso?'on':'off'}</b></li>
     <li>Email (morning email and alerts): <b>${a.email?'on':'off'}</b></li>
+    <li>Slack direct messages: <b>${a.slack?'on':'off'}</b></li>
     <li>Files on cards: <b>up to ${a.storage.maxFileMb} MB each${a.storage.limitMb?`, ${a.storage.limitMb} MB in total`:''}</b></li>
     <li>Automatic backups: <b>${a.backups.on?`every ${a.backups.every} hours, keeping ${a.backups.keep}${a.backups.latest?`, latest ${esc(a.backups.latest)}`:''}`:'off'}</b></li>
   </ul>
@@ -474,13 +475,18 @@ function account(){
   <label for="udt">Send it at</label><input class="fld" type="time" id="udt" value="${esc(ME.digestTime||'07:30')}" style="max-width:170px">
   <label class="chk"><input type="checkbox" id="ual" ${ME.alerts?'checked':''}> Email me when someone gives me a card</label>
   <p class="note">Times are in your time zone, ${esc(tz)}.</p>`:`<p class="note">Email isn't set up on this server yet, so morning emails and alerts are off. Whoever runs the app can turn them on by adding an email service.</p>`}
+  ${CFG.slack?`<h3 class="dh">Slack</h3>
+  <label class="chk"><input type="checkbox" id="usl" ${ME.slack?'checked':''}> Send me a Slack message for everything in my bell</label>
+  <p class="note">Messages come from your team's app in Slack and go to the Slack account with the same email as here.</p>
+  <button type="button" class="btn line" id="uslt">Send me a test message</button><p class="note" id="uslm" role="status"></p>`:''}
   <h3 class="dh">Password</h3>
   <label for="up1">Current password <span class="note">(only to change it)</span></label><input class="fld" id="up1" type="password" autocomplete="current-password">
   <label for="up2">New password</label><input class="fld" id="up2" type="password" autocomplete="new-password" minlength="8">
   <p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Save</button></div>`,
   async()=>{const th=$('uth').value;try{th?localStorage.setItem('tb_theme',th):localStorage.removeItem('tb_theme')}catch(_){}if(th)document.documentElement.dataset.theme=th;else delete document.documentElement.dataset.theme;
-    const body={name:$('un').value,lang:$('ulang').value};if($('udg')){body.digest=$('udg').checked;body.digestTime=$('udt').value||'07:30';body.alerts=$('ual').checked}if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);if(window.TB_I18N&&body.lang!==TB_I18N.lang){TB_I18N.set(body.lang);return}toast('Saved');home()});
+    const body={name:$('un').value,lang:$('ulang').value};if($('udg')){body.digest=$('udg').checked;body.digestTime=$('udt').value||'07:30';body.alerts=$('ual').checked}if($('usl'))body.slack=$('usl').checked;if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);if(window.TB_I18N&&body.lang!==TB_I18N.lang){TB_I18N.set(body.lang);return}toast('Saved');home()});
   $('uth').value=document.documentElement.dataset.theme||'';
+  if($('uslt'))$('uslt').onclick=async()=>{const b=$('uslt');b.disabled=true;$('uslm').textContent='Sending…';try{await api('POST','/api/me/slack-test',{});$('uslm').textContent='Sent. Check Slack.'}catch(e){$('uslm').textContent=e.message}b.disabled=false};
 }
 
 function dialog(html,onOk){

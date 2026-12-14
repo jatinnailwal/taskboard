@@ -156,6 +156,10 @@
     "This link doesn't work": 'هذا الرابط لا يعمل', 'Choose a new password': 'اختر كلمة مرور جديدة', 'Type it again': 'اكتبها مرة أخرى',
     'At least 8 characters. This signs you out on your other devices.': '8 أحرف على الأقل. سيؤدي هذا إلى تسجيل خروجك من أجهزتك الأخرى.', 'Save and sign in': 'الحفظ وتسجيل الدخول',
     "The two passwords don't match.": 'كلمتا المرور غير متطابقتين.',
+    // Slack direct messages
+    'Slack': 'Slack', 'Send me a Slack message for everything in my bell': 'أرسل لي رسالة في Slack عن كل ما يظهر في الجرس',
+    "Messages come from your team's app in Slack and go to the Slack account with the same email as here.": 'تصل الرسائل من تطبيق فريقك في Slack إلى حساب Slack الذي يحمل البريد نفسه المستخدم هنا.',
+    'Send me a test message': 'أرسل لي رسالة تجريبية', 'Sent. Check Slack.': 'أُرسلت. تحقق من Slack.', 'Sending…': 'جارٍ الإرسال…', 'Slack direct messages:': 'رسائل Slack المباشرة:',
   };
 
   const PATTERNS = [

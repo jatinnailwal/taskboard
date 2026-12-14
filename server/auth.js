@@ -32,9 +32,9 @@ export function createSession(db, userId) {
 
 export function sessionUser(db, raw) {
   if (!raw) return null;
-  const row = db.prepare(`SELECT u.id,u.email,u.name,u.lang,u.tz,u.digest,u.digest_time,u.alerts,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`).get(sha256(raw));
+  const row = db.prepare(`SELECT u.id,u.email,u.name,u.lang,u.tz,u.digest,u.digest_time,u.alerts,u.slack,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`).get(sha256(raw));
   if (!row || row.expires_at < Date.now()) return null;
-  return { id: row.id, email: row.email, name: row.name, lang: row.lang, tz: row.tz, digest: Boolean(row.digest), digestTime: row.digest_time, alerts: Boolean(row.alerts) };
+  return { id: row.id, email: row.email, name: row.name, lang: row.lang, tz: row.tz, digest: Boolean(row.digest), digestTime: row.digest_time, alerts: Boolean(row.alerts), slack: Boolean(row.slack) };
 }
 
 export function endSession(db, raw) {

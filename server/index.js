@@ -16,6 +16,7 @@ import { ssoConfig, startUrl as ssoStart, finish as ssoFinish } from './sso.js';
 import { existsSync, readdirSync, unlinkSync, mkdirSync } from 'node:fs';
 import { emailEnabled, sendEmail, emailLayout, checkHookUrl, hookKind, postHook, describeMove, isMajor, publicUrl, STATUS_NAMES } from './notify.js';
 import { exampleDocs } from './example.js';
+import { slackEnabled, sendSlack } from './slack.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = join(ROOT, 'public');
@@ -232,6 +233,7 @@ route('GET', '/api/config', ({ user }) => ({
   firstRun: !db.prepare('SELECT 1 FROM users LIMIT 1').get(),
   ai: aiEnabled(),
   email: emailEnabled(),
+  slack: slackEnabled(),
   sso: ssoConfig() ? { label: ssoConfig().label } : null,
 }), { public: true });
 
@@ -338,6 +340,7 @@ route('PATCH', '/api/me', ({ req, user, body }) => {
   if (typeof body.tz === 'string' && validTz(body.tz)) db.prepare('UPDATE users SET tz=? WHERE id=?').run(body.tz, user.id);
   if (body.lang === 'en' || body.lang === 'ar') db.prepare('UPDATE users SET lang=? WHERE id=?').run(body.lang, user.id);
   if (typeof body.digest === 'boolean') db.prepare('UPDATE users SET digest=? WHERE id=?').run(body.digest ? 1 : 0, user.id);
+  if (typeof body.slack === 'boolean') db.prepare('UPDATE users SET slack=? WHERE id=?').run(body.slack ? 1 : 0, user.id);
   if (typeof body.alerts === 'boolean') db.prepare('UPDATE users SET alerts=? WHERE id=?').run(body.alerts ? 1 : 0, user.id);
   if (typeof body.digestTime === 'string') {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(body.digestTime)) fail(400, 'Choose a time like 07:30.');
@@ -580,7 +583,7 @@ route('POST', '/api/boards/:id/import', ({ req, user, params, body }) => {
 
 /* ---------- messages that leave the app ---------- */
 const logErr = (e) => console.error('[notify]', e.message || e);
-const userRow = db.prepare('SELECT id,email,name,tz,lang,digest,digest_time,alerts FROM users WHERE id=?');
+const userRow = db.prepare('SELECT id,email,name,tz,lang,digest,digest_time,alerts,slack FROM users WHERE id=?');
 const nameOf = (id) => (id === 'inbox' ? 'Email' : (userRow.get(id) || {}).name || 'Someone');
 const boardLink = (b) => `${publicUrl()}/b/${b.id}`;
 // A link that opens the board with one card open.
@@ -650,6 +653,24 @@ function notifyMove(b, m, user) {
   const line = describeMove(m, who);
   if (line) notify(b, owner, m.card, kind, who, line);
 }
+// Slack: everything that reaches the bell also goes to the person in Slack, unless they turned it off.
+notifyHooks.push(async ({ board, userId, text, link }) => {
+  if (!slackEnabled()) return;
+  const u = userRow.get(userId);
+  if (u && u.slack) await sendSlack(u.email, { text, boardName: board.name, link, appName: APP_NAME });
+});
+const slackTestLimit = limiter(5, 10 * 60_000);
+route('POST', '/api/me/slack-test', async ({ user }) => {
+  if (!slackEnabled()) fail(503, "Slack isn't set up on this server.");
+  if (!slackTestLimit(user.id)) fail(429, 'Too many test messages. Wait a few minutes and try again.');
+  let sent;
+  try {
+    // Look the person up again, in case they just changed the email on their Slack account.
+    sent = await sendSlack(user.email, { text: `This is a test from ${APP_NAME}. You'll get a message here when someone gives you a card, comments on or moves one of your cards, or mentions you.`, appName: APP_NAME }, { fresh: true });
+  } catch (e) { fail(502, e.message); }
+  if (!sent) fail(404, `There's no Slack account with the email ${user.email}. Your Slack email needs to be the one you sign in with here.`);
+  return { ok: true };
+});
 route('GET', '/api/notifications', ({ user }) => {
   const rows = db.prepare(`SELECT n.*, b.name AS board FROM notifications n JOIN boards b ON b.id=n.board_id AND b.archived=0
     JOIN members m ON m.workspace_id=n.workspace_id AND m.user_id=n.user_id WHERE n.user_id=? ORDER BY n.id DESC LIMIT 40`).all(user.id);
@@ -958,6 +979,7 @@ route('GET', '/api/workspaces/:ws/admin', ({ user, params }) => {
     invites: db.prepare('SELECT hint,role,created_at,expires_at FROM invites WHERE workspace_id=? AND expires_at>? ORDER BY created_at DESC').all(params.ws, Date.now()),
     sso: Boolean(ssoConfig()),
     email: emailEnabled(),
+    slack: slackEnabled(),
     backups: backupInfo(),
     storage: { used: db.prepare('SELECT COALESCE(SUM(size),0) n FROM files WHERE workspace_id=?').get(params.ws).n, limitMb: storageLimitMb(), maxFileMb: maxFileMb() },
   };

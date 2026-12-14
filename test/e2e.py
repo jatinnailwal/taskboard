@@ -144,6 +144,27 @@ try:
         expect(ben.locator('#bname')).to_have_text('Delivery board', timeout=8000)
         ben.wait_for_function('[...document.querySelectorAll("#fa option")].some(o=>o.textContent==="Finance")', timeout=8000)
 
+        # import a Trello board from the New board dialog
+        trello = {'name': 'Launch plan', 'lists': [{'id': 'L1', 'name': 'To Do'}, {'id': 'L2', 'name': 'Doing'}],
+                  'labels': [{'id': 'x', 'name': 'Design', 'color': 'purple'}], 'members': [{'id': 'm', 'fullName': 'Ben Mate'}],
+                  'cards': [{'id': '5f1a2b3c4d5e6f7a8b9c0d1e', 'name': 'Imported landing page', 'idList': 'L2', 'idLabels': ['x'], 'idMembers': ['m'], 'due': '2026-12-30T09:00:00.000Z'},
+                            {'id': '5f1a2b3c4d5e6f7a8b9c0d1f', 'name': 'Imported email copy', 'idList': 'L1'}],
+                  'checklists': [], 'actions': []}
+        tf = f'{tmp}/trello.json'
+        open(tf, 'w').write(json.dumps(trello))
+        ana.goto(BASE + '/')
+        ana.click('[data-newb]')
+        ana.check('[name=tpl][value=import]')
+        ana.set_input_files('#impf', tf)
+        expect(ana.locator('#impsum')).to_contain_text('Found 2 cards from Trello')
+        expect(ana.locator('#bn')).to_have_value('Launch plan')
+        shot(ana, '13_import')
+        ana.click('#dok')
+        imp = ana.locator('.card', has_text='Imported landing page')
+        expect(imp).to_be_visible()
+        expect(imp.locator('.av')).to_have_text('BM')
+        expect(ana.locator('.card', has_text='Imported email copy')).to_be_visible()
+
         # signed-out users are sent to sign in
         anon = b.new_context().new_page()
         anon.goto(ana.url.split('#')[0])

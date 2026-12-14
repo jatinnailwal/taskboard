@@ -417,7 +417,7 @@ route('POST', '/api/boards/:id/import', ({ user, params, body }) => {
   });
   broadcast(b.id, { op: 'reload' });
   return { imported: n };
-});
+}, { limit: 25_000_000 });
 
 /* AI */
 route('POST', '/api/ai', async ({ user, body }) => {

@@ -78,6 +78,7 @@ dialog h2{font-size:23px}
 .tpl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tpl label{margin:0;border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:600;display:flex;gap:8px;align-items:flex-start;cursor:pointer}
 .tpl label span{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.tpl label.wide{grid-column:1/-1}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 </style>
 </head>
@@ -205,13 +206,38 @@ function boardDialog(w,b){
   dialog(`<h2>${b?'Board settings':'New board'}</h2>
     <label for="bn">Board name</label><input class="fld" id="bn" maxlength="60" value="${esc(b?b.name:'')}" placeholder="e.g. Q1 delivery">
     ${b?`<label>Areas <span class="note">(the colour tags on cards)</span></label><div id="arows">${areaRows(areas)}</div><button type="button" class="btn ghost" id="aadd">+ Add an area</button>`
-      :`<label>Start with</label><div class="tpl"><label><input type="radio" name="tpl" value="team" checked><span>Team areas<span>Planning, Delivery, Ops, People, Admin</span></span></label><label><input type="radio" name="tpl" value="personal"><span>Personal areas<span>Work, Personal, Learning, Home, Admin</span></span></label></div><p class="note">You can rename areas later.</p>`}
+      :`<label>Start with</label><div class="tpl"><label><input type="radio" name="tpl" value="team" checked><span>Team areas<span>Planning, Delivery, Ops, People, Admin</span></span></label><label><input type="radio" name="tpl" value="personal"><span>Personal areas<span>Work, Personal, Learning, Home, Admin</span></span></label><label class="wide"><input type="radio" name="tpl" value="import"><span>Import from Trello or Jira<span>Trello: board menu, Print, export and share, Export as JSON. Jira: search, Export, CSV (all fields).</span></span></label></div>
+      <div id="impbox" hidden><label for="impf">Export file</label><input class="fld" type="file" id="impf" accept=".json,.csv,application/json,text/csv" style="padding-top:10px"><p class="note" id="impsum" role="status"></p></div>
+      <p class="note">You can rename areas later.</p>`}
     <p class="err" id="derr"></p>
     <div class="acts">${b&&isAdm(w)?'<button class="btn ghost" id="bdel" style="margin-right:auto;color:#c0123f">Delete board</button>':''}<button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">${b?'Save':'Create board'}</button></div>`,
   async()=>{
-    if(!b){const r=await api('POST',`/api/workspaces/${w.id}/boards`,{name:$('bn').value,template:document.querySelector('[name=tpl]:checked').value});location.href='/b/'+r.id;return}
+    if(!b){
+      const tpl=document.querySelector('[name=tpl]:checked').value;
+      if(tpl==='import'){
+        if(!imported)throw new Error('Choose an export file first.');
+        const r=await api('POST',`/api/workspaces/${w.id}/boards`,{name:$('bn').value.trim()||imported.name,areas:imported.areas});
+        const CHUNK=400,all=[...imported.docs.cards.map(x=>['cards',x]),...imported.docs.moves.map(x=>['moves',x])];
+        for(let i=0;i<all.length;i+=CHUNK){const part={cards:[],moves:[]};for(const [col,x] of all.slice(i,i+CHUNK))part[col].push(x);await api('POST',`/api/boards/${r.id}/import`,{docs:part})}
+        location.href='/b/'+r.id;return;
+      }
+      const r=await api('POST',`/api/workspaces/${w.id}/boards`,{name:$('bn').value,template:tpl});location.href='/b/'+r.id;return}
     read();await api('PATCH',`/api/boards/${b.id}`,{name:$('bn').value,areas});home();
   });
+  let imported=null;
+  if(!b){
+    document.querySelectorAll('[name=tpl]').forEach(r=>r.onchange=()=>{$('impbox').hidden=document.querySelector('[name=tpl]:checked').value!=='import'});
+    $('impf').onchange=async()=>{
+      imported=null;const f=$('impf').files[0];if(!f)return;$('impsum').textContent='Reading the file…';
+      try{
+        const {convert}=await import('/js/importers.js');
+        imported=convert(f.name,await f.text(),{members:w.members});
+        const st=imported.stats;
+        $('impsum').innerHTML=`Found <b>${st.cards} card${st.cards===1?'':'s'}</b> from ${esc(imported.source)}${st.comments?`, with ${st.comments} comment${st.comments===1?'':'s'}`:''}, in ${imported.areas.length} area${imported.areas.length===1?'':'s'}.${st.skipped?` ${st.skipped} archived or empty item${st.skipped===1?' is':'s are'} left out.`:''}${st.unmatched.length?` These people aren't in this workspace yet, so their cards have no owner: ${esc(st.unmatched.slice(0,6).join(', '))}${st.unmatched.length>6?' and others':''}.`:''}`;
+        if(!$('bn').value.trim())$('bn').value=imported.name;
+      }catch(e){$('impsum').textContent=e.message}
+    };
+  }
   function read(){if(!areas)return;document.querySelectorAll('[data-an]').forEach(el=>areas[+el.dataset.an].n=el.value);document.querySelectorAll('[data-ac]').forEach(el=>areas[+el.dataset.ac].c=el.value)}
   function wire(){
     if(!areas)return;

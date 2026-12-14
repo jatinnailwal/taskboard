@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Board</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#121a2e,#e8ecf6);--mute:light-dark(#566075,#9aa5bd);--navy:#0b1f4b;--col:light-dark(#f2f4f9,#0e1a38);--card:light-dark(#ffffff,#15244a);--line:light-dark(#d9dfec,#2a3d6e);--acc:#e0115f;--accs:light-dark(#fde7ef,#3a0e24);--rbg:light-dark(#fde8e7,#4a1512);--rtx:light-dark(#b42318,#ffb4ab);--abg:light-dark(#fff4d6,#3d2e05);--atx:light-dark(#8a5a00,#f5c95c);--epic:light-dark(#0b1f4b,#c9d3ea);--epict:light-dark(#ffffff,#0b1f4b);--ebg:light-dark(#edf0fa,#16264d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1640px;margin:0 auto;padding-inline:16px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--navy);color:#fff;padding-top:18px}
+.hrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(28px,4vw,40px);line-height:1.05}
+.hact{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:8px;padding:10px 16px;min-height:44px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.pri:disabled{opacity:.6}
+.btn.line{background:transparent;border:1px solid var(--line);color:var(--ink)}
+header .btn.line{border-color:#3a5290;color:#fff}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.st{background:#13295c;border:0;border-radius:10px;padding:8px 14px;font-size:14px;color:#c9d3ea;min-width:128px;text-align:start}
+.st:hover{background:#1b3676}
+.st b{display:block;font:700 26px/1.1 "Red Hat Display",sans-serif;color:#fff}
+.st.bad b{color:#ff8fa3}
+.tabs{display:flex;gap:2px;margin-top:14px;overflow-x:auto}
+.tabs a{color:#c9d3ea;text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;font-weight:600;white-space:nowrap;flex:none}
+.tabs a:hover{color:#fff}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.tabs .gap{width:14px;flex:none}
+@media (max-width:600px){header h1{font-size:26px}.hact .btn{min-height:40px;padding:6px 12px;font-size:14px}.stats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.st{flex:none;min-width:0;padding:6px 12px}.st b{font-size:22px}}
+#msg{padding:10px 16px 0;font-size:14px;color:var(--acc);font-weight:600;max-width:1640px;margin:0 auto}
+#msg:empty{display:none}
+</style>
+<style>
+.brand{display:flex;flex-direction:column;gap:2px}
+.brand .home{color:#c9d3ea;text-decoration:none;font-size:14px;font-weight:600;align-self:flex-start;padding:2px 0}
+.brand .home:hover{color:#fff}
+.hact{align-items:center}
+.mebtn{border:0;background:transparent;padding:0;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700}
+.av{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font:700 11px/1 "Red Hat Text",system-ui,sans-serif;flex:none;letter-spacing:.02em}
+.av.lg{width:40px;height:40px;font-size:15px}
+.tr{display:inline-flex;align-items:center;gap:6px}
+.qrow{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.qrow input{flex:1 1 320px;min-height:46px;border-radius:10px;border:1px solid #3a5290;background:#13295c;color:#fff;padding:0 14px;font-size:16px}
+.qrow input::placeholder{color:#a9b8dc}
+.qrow input:focus{border-color:#fff}
+.qhint{min-height:26px;margin-top:6px;font-size:14px;color:#c9d3ea;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.qhint b{color:#fff;font-weight:600}
+.qc{display:inline-flex;align-items:center;gap:5px;background:#13295c;border-radius:8px;padding:2px 8px;color:#fff}
+.qc .av{width:18px;height:18px;font-size:9px}
+.qc.warn{background:#6b1d30;color:#ffe1e7}
+.by{color:var(--mute)}
+.dlist{display:flex;flex-direction:column;gap:10px;max-height:56vh;overflow:auto;margin-top:8px;padding-right:4px}
+.drow{display:grid;grid-template-columns:24px minmax(180px,1fr) 104px 150px 150px 140px;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
+.drow input[type=checkbox]{width:20px;height:20px}
+.drow .dmeta{grid-column:2/-1;margin:0}
+@media (max-width:820px){.drow{grid-template-columns:24px 1fr 1fr}.drow [id^=dk-t]{grid-column:2/-1}.drow select,.drow input[type=date]{grid-column:auto}}
+.mhead{display:flex;gap:12px;align-items:center}
+.mhead .w{margin:0}
+.panel h3.mh{font-size:16px;margin:20px 0 8px}
+.mlist{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px}
+.mlist li{display:flex;align-items:center;gap:8px}
+.mlist li .w{margin-left:auto}
+.mrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.mrow .fld{flex:1 1 240px;width:auto}
+#mmsg .btn{margin-top:8px}
+.tb-offline header::after{content:"Reconnecting. Your changes will sync when the connection is back.";display:block;background:#7a4b00;color:#fff;font-size:14px;padding:6px 16px;text-align:center}
+@media (max-width:600px){.qrow input{flex-basis:100%}.qrow .btn{flex:1}#wkup,#copy,#setb{display:none}.qhint.tip{display:none}.brand h1{font-size:26px}}
+</style>
+<header><div class="wrap">
+  <div class="hrow">
+    <div class="brand"><a class="home" href="/" aria-label="All boards">‹ All boards</a><h1 id="bname">Board</h1></div>
+    <div class="hact">
+      <button class="btn line" id="wkup">Weekly update</button>
+      <button class="btn line" id="copy">Copy summary</button>
+      <button class="btn line" id="setb">Settings</button>
+      <button class="btn pri" id="add">New card</button>
+      <button class="mebtn" id="me" aria-label="Your account, people and backups"></button>
+    </div>
+  </div>
+  <div class="qrow">
+    <input id="qa" type="text" autocomplete="off" placeholder="Add a card: chase Legal on the contract fri p1 @me" aria-label="Quick add a card" aria-describedby="qap">
+    <button class="btn pri" id="qadd">Add</button>
+    <button class="btn line" id="dump">Paste notes</button>
+  </div>
+  <div class="qhint" id="qap"></div>
+  <div class="stats" id="stats"></div>
+  <nav class="tabs" aria-label="Views">
+    <a href="#board" data-v="board">Board</a>
+    <a href="#table" data-v="table">Table</a>
+    <a href="#timeline" data-v="timeline">Timeline</a>
+    <span class="gap" aria-hidden="true"></span>
+    <a href="#focus" data-v="focus">Focus</a>
+    <a href="#ideas" data-v="ideas">Ideas</a>
+    <a href="#insights" data-v="insights">Insights</a>
+  </nav>
+</div></header>
+<div id="msg" role="status"></div>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:14px}
+.tools input,.tools select,.ctl select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--col);padding:0 10px;font-size:16px}
+#q{width:220px}
+.tg{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px;font-weight:600;color:var(--ink)}
+.tg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hint{font-size:13px;color:var(--mute);margin-left:auto}
+@media (max-width:760px){.hint{display:none}#q{width:100%}}
+.banner{margin:12px auto 0;width:calc(100% - 32px);max-width:1608px;background:var(--accs);border-radius:10px;padding:10px 14px;font-size:14px}
+.banner:empty{display:none}
+</style>
+<div class="wrap tools" id="tools">
+  <input id="q" type="search" placeholder="Search cards" aria-label="Search cards">
+  <select id="fa" aria-label="Filter by area"></select>
+  <select id="fp" aria-label="Filter by priority"></select>
+  <select id="fe" aria-label="Filter by epic"></select>
+  <select id="fw" aria-label="Filter by owner"></select>
+  <button class="tg" data-f="overdue" aria-pressed="false">Overdue</button>
+  <button class="tg" data-f="stale" aria-pressed="false">Idle</button>
+  <button class="tg" data-f="nonext" aria-pressed="false">No next action</button>
+  <button class="tg" id="freset" hidden>Clear filters</button>
+  <span class="hint">/ to search · N for a new card</span>
+</div>
+
+<style>
+#bd{display:flex;gap:12px;overflow-x:auto;padding:14px 16px 32px;scroll-snap-type:x proximity;align-items:flex-start;max-width:1640px;margin:0 auto}
+.col{flex:0 0 272px;background:var(--col);border-radius:12px;display:flex;flex-direction:column;max-height:calc(100vh - 24px);scroll-snap-align:start;border:2px solid transparent}
+.col.over{border-color:var(--acc);background:var(--accs)}
+.col.min{flex-basis:56px;cursor:pointer;align-items:center;padding:10px 0}
+.col.min .vt{writing-mode:vertical-rl;font-weight:600;font-size:15px;margin-top:8px}
+.ch{display:flex;align-items:center;gap:8px;padding:10px 8px 6px 12px;font-weight:600;font-size:15px}
+.ch i{width:10px;height:10px;border-radius:50%;flex:none}
+.ch .n{margin-left:auto;font-weight:600;color:var(--mute);font-size:14px}
+.ch .n.over{color:var(--rtx);background:var(--rbg);border-radius:6px;padding:0 6px}
+.ic{border:0;background:transparent;border-radius:8px;min-width:36px;min-height:36px;color:var(--mute);font-size:18px;line-height:1}
+.ic:hover{background:var(--line)}
+.list{display:flex;flex-direction:column;gap:8px;padding:4px 8px 6px;overflow-y:auto;min-height:60px}
+.qa{margin:2px 8px 10px;border:1px dashed var(--line);background:transparent;border-radius:8px;min-height:40px;color:var(--mute);font-size:14px;font-weight:600}
+.qa:hover{border-color:var(--mute);color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:grab;display:block}
+.card:hover{border-color:var(--mute)}
+.card.drag{opacity:.4}
+.card.epic{background:var(--ebg)}
+.card.p0{border:2px solid #d92d20}
+.card.late{background:var(--rbg)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
+.tag i{width:8px;height:8px;border-radius:2px;flex:none}
+.etag{display:inline-block;background:var(--epic);color:var(--epict);font-size:13px;font-weight:700;border-radius:6px;padding:0 7px;line-height:1.6;flex:none}
+.flag{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:1px 7px;font-size:13px;font-weight:700;flex:none;line-height:1.5;vertical-align:1px}
+.flag svg{width:11px;height:11px}
+.par{font-size:13px;color:var(--mute);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.par::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--epic);margin-right:6px;vertical-align:0}
+.card h3{font-size:15px;line-height:1.3;margin:5px 0 4px;font-weight:700}
+.card p{margin:0;font-size:13px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card p.nx{color:var(--ink)}
+.nx b{color:var(--acc)}
+.eprog{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:8px}
+.eprog .bar{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.eprog .bar i{display:block;height:100%;background:#178a4a}
+.badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.b{font-size:13px;padding:1px 7px;border-radius:6px;background:var(--col);color:var(--mute);font-weight:600}
+.card .b{background:light-dark(#eef1f7,#0e1a38)}
+.b.red,.card .b.red{background:var(--rbg);color:var(--rtx)}
+.b.amb,.card .b.amb{background:var(--abg);color:var(--atx)}
+.b.acc,.card .b.acc{color:var(--acc);background:transparent;padding-inline:0}
+.empty{font-size:13px;color:var(--mute);padding:8px 4px}
+</style>
+<section id="v-board">
+  <div class="banner" id="wip"></div>
+  <main id="bd" aria-label="Board columns"></main>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:14px}
+.ctl label{font-size:14px;font-weight:600;color:var(--mute)}
+.bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--navy);color:#fff;border-radius:10px;padding:8px 12px;margin-top:12px;font-size:14px;font-weight:600}
+.bulk select,.bulk input{min-height:40px;border-radius:8px;border:1px solid #3a5290;background:#13295c;color:#fff;padding:0 8px;font-size:15px}
+.bulk button{background:transparent;border:1px solid #3a5290;color:#fff;border-radius:8px;min-height:40px;padding:0 12px;margin-left:auto}
+.tw{margin:12px 0 40px;border:1px solid var(--line);border-radius:12px}
+table.tb{border-collapse:collapse;width:100%;min-width:1440px;font-size:14px;table-layout:fixed}
+.tb th{text-align:start;background:var(--col);font-weight:600;padding:0;border-bottom:1px solid var(--line);white-space:nowrap}
+.tb th button{background:transparent;border:0;padding:10px 8px;font-weight:600;width:100%;text-align:start;min-height:40px}
+.tb td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tb tr:last-child td{border-bottom:0}
+.tb tr.gr td{background:var(--col);padding:10px 12px;font:700 15px "Red Hat Display",sans-serif}
+.tb tr.gr .w{font-family:"Red Hat Text",sans-serif;font-weight:400;margin-left:6px}
+.tb select,.tb input{width:100%;min-height:36px;border:1px solid transparent;border-radius:6px;background:transparent;padding:0 6px;font-size:14px}
+.tb select:hover,.tb input:hover,.tb select:focus,.tb input:focus{border-color:var(--line);background:var(--bg)}
+.tb input.late{color:var(--rtx);font-weight:600}
+.tb .tt button{overflow:hidden;text-overflow:ellipsis}
+.tb td{position:relative}
+.tb td.dc.e::before{content:"—";position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}
+.tb input[type=date]:invalid:not(:focus){color:transparent}
+.tb input[type=date]::-webkit-calendar-picker-indicator{opacity:0}
+.tb tr:hover input[type=date]::-webkit-calendar-picker-indicator,.tb input[type=date]:focus::-webkit-calendar-picker-indicator{opacity:.6}
+.tb .tt button{background:transparent;border:0;padding:6px 4px;text-align:start;font-weight:600;min-height:36px}
+.tb .tt button:hover{color:var(--acc)}
+.tb .tt .kid{padding-left:20px}
+.tb .ck{width:44px;text-align:center}
+.tb .ck input{width:18px;height:18px;min-height:0;accent-color:var(--acc)}
+.tb tr.sel td{background:var(--accs)}
+.tb .w{white-space:nowrap}
+</style>
+<section id="v-table" hidden><div class="wrap">
+  <div class="ctl">
+    <label for="tgp">Group by</label>
+    <select id="tgp"><option value="none">Nothing</option><option value="epic">Epic</option><option value="status">Column</option><option value="priority">Priority</option><option value="area">Area</option></select>
+    <button class="tg" id="tfin" aria-pressed="false">Show completed and dropped</button>
+    <span class="w" id="tcount" style="margin-left:auto"></span>
+  </div>
+  <div id="bulk"></div>
+  <div class="tw scroll" id="tbl"></div>
+</div></section>
+
+<style>
+.vw{padding-top:20px;padding-bottom:40px}
+.vw h2{font-size:clamp(26px,3vw,34px);line-height:1.12}
+.lead{color:var(--mute);margin:6px 0 18px;max-width:72ch}
+.tlc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 10px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin-left:auto}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.tlg{position:relative;min-width:860px;--lab:260px}
+.tlh,.tlr{display:grid;grid-template-columns:var(--lab) minmax(0,1fr)}
+.tlh{font-size:13px;color:var(--mute)}
+.tlh .trk{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.tlh .trk span{padding:4px 6px;border-left:1px solid var(--line);white-space:nowrap}
+.tlh .lab{padding:4px 10px 4px 0;font-weight:600}
+.ld{text-align:center;font-weight:700;color:var(--ink);background:rgba(224,17,95,calc(var(--a) * .32))}
+.tlr{min-height:40px;border-top:1px solid var(--line)}
+.tlr .lab{padding:6px 10px 6px 0;display:flex;align-items:center;gap:6px;font-size:14px}
+.tlr .lab button{background:transparent;border:0;text-align:start;padding:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:32px}
+.tlr .lab button:hover{color:var(--acc)}
+.tlr.kid .lab{padding-left:18px}
+.tlr.kid .lab button{font-weight:400}
+.trk{position:relative;background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:calc(100% / var(--n)) 100%}
+.tbar{position:absolute;top:7px;height:26px;border-radius:6px;border:0;padding:0 8px;font-size:13px;font-weight:600;color:#fff;text-align:start;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.p-P0{background:#d92d20}.p-P1{background:#e8590c}.p-P2{background:#f2b705;color:#1f1a00}.p-P3{background:#64748b}.p-n{background:#5b7fd6}
+.tbar.open{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 6px,transparent 6px 12px)}
+.tbar.late{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #d92d20}
+.tbar.eb{background:var(--epic);color:var(--epict)}
+.tbar.eb .pf{position:absolute;left:0;bottom:0;height:4px;background:#2fbf71}
+.ms{position:absolute;top:13px;width:15px;height:15px;transform:translateX(-7px) rotate(45deg);border:0;border-radius:3px;padding:0}
+@media (max-width:700px){.tlg{--lab:150px;min-width:720px}.tlr .lab{font-size:13px}}
+.tdl{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);pointer-events:none;z-index:0}
+.tbar,.ms{z-index:1}
+.uns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.uns button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;min-height:36px;font-size:14px}
+.uns button:hover{border-color:var(--acc);color:var(--acc)}
+.fl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.agl{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.agl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.agl li:first-child{border-top:0}
+.agl .t{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.agl .t button{background:transparent;border:0;padding:0;font-weight:700;font-size:15px;text-align:start;min-height:32px}
+.agl .t button:hover{color:var(--acc)}
+.agl .nx{grid-column:1/-1;font-size:14px;margin-top:-4px}
+.agl .acts{display:flex;gap:6px;flex-wrap:wrap}
+.agl .acts .btn{min-height:40px;padding:6px 12px;font-size:14px}
+@media (max-width:600px){.agl li{grid-template-columns:minmax(0,1fr)}}
+.fi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;background:var(--col);border-radius:12px;padding:14px 16px}
+.fi.p0{box-shadow:inset 0 0 0 2px #d92d20}
+.fi h3{font-size:18px;line-height:1.25}
+.why{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.fnext{grid-column:1/-1;font-size:15px}
+.fnext b{color:var(--acc)}
+.fnext.none{color:var(--mute)}
+.fbtn{display:flex;gap:6px;flex-wrap:wrap}
+.fbtn .btn{min-height:40px;padding:8px 12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px;margin-top:24px}
+.box{background:var(--col);border-radius:12px;padding:16px}
+.box h3{font-size:18px;margin-bottom:8px}
+.sl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.sl li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sl button{background:transparent;border:0;padding:4px 0;text-align:start;font-weight:600;min-height:32px}
+.sl button:hover{color:var(--acc)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.gh{font-size:19px;margin:26px 0 10px;display:flex;gap:8px;align-items:baseline}
+.gh .w{font-size:14px}
+.rem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center}
+.rem p{margin:0}
+@media (max-width:600px){.rem{grid-template-columns:minmax(0,1fr)}}
+.rvcta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
+</style>
+<section id="v-timeline" hidden><div class="wrap vw">
+  <h2 id="tlh"></h2>
+  <p class="lead">Each bar runs from a card's start date to its due date. A diamond means a due date without a start. Striped bars have a start but no due date. The top row counts cards scheduled in each week, so busy weeks stand out.</p>
+  <div class="tlc" id="tlc"></div>
+  <div class="scroll"><div class="tlg" id="tl"></div></div>
+  <div id="uns"></div>
+  <div id="agenda"></div>
+</div></section>
+<section id="v-focus" hidden><div class="wrap vw" id="fc"></div></section>
+
+<style>
+.rv{max-width:780px}
+.prog{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mute);margin-bottom:14px}
+.track{flex:1;height:8px;border-radius:4px;background:var(--col);overflow:hidden}
+.fill{height:100%;background:var(--acc)}
+.rcard{background:var(--col);border-radius:14px;padding:18px}
+.rcard h3{font-size:22px;line-height:1.2;margin:6px 0}
+.ctx{font-size:14px;color:var(--mute);margin:4px 0}
+.ctx b{color:var(--ink)}
+</style>
+<section id="v-review" hidden><div class="wrap vw rv" id="rvw"></div></section>
+
+<style>
+.pad{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.pad{grid-template-columns:minmax(0,1fr)}}
+.ptools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.tl{min-width:40px;min-height:40px;border:1px solid var(--line);background:transparent;border-radius:8px;font-weight:600;font-size:14px;padding:0 10px}
+.tl[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tl.sw{width:40px;padding:0;display:inline-grid;place-items:center}
+.tl.sw i{width:20px;height:20px;border-radius:50%;display:block}
+.tl.sw[aria-pressed=true]{background:transparent;box-shadow:inset 0 0 0 2px var(--ink)}
+.sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+#cv{width:100%;aspect-ratio:12/7;background:#fff radial-gradient(#d3d9e6 1px,transparent 1.3px) 0 0/24px 24px;border:1px solid var(--line);border-radius:12px;touch-action:none;cursor:crosshair;display:block}
+.pnote label{display:block;font-size:14px;font-weight:600;margin:0 0 4px}
+.pnote label span{font-weight:400;color:var(--mute)}
+.pnote textarea.fld{min-height:200px}
+.wallbar{display:flex;flex-wrap:wrap;gap:8px;margin:32px 0 12px;align-items:center}
+.wallbar h3{font-size:20px;margin-right:8px}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px}
+.idea{background:light-dark(#fff4cc,#2b2812);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.idea .th{width:100%;aspect-ratio:12/7;background:#fff;border-radius:8px;cursor:zoom-in;display:block}
+.idea h3{font-size:17px;line-height:1.25}
+.idea p{margin:0;font-size:14px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.iact{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+.iact .btn{min-height:40px;padding:6px 12px;font-size:14px}
+.idea .btn.line{border-color:light-dark(#d8c98f,#4a4420)}
+.sg{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.sg li{background:var(--col);border-radius:10px;padding:10px 12px}
+.sgc{display:flex!important;gap:8px;align-items:center;margin:0 0 6px!important}
+.sgc input{width:20px;height:20px;accent-color:var(--acc)}
+.big{width:100%;aspect-ratio:12/7;background:#fff;border-radius:10px;border:1px solid var(--line);display:block}
+</style>
+<section id="v-ideas" hidden><div class="wrap vw">
+  <h2>Ideas</h2>
+  <p class="lead">Sketch or jot an idea the moment it comes, then post it to the wall. Turn it into a task or an epic yourself, or ask Claude to suggest the tasks.</p>
+  <div class="pad">
+    <div>
+      <div class="ptools" id="ptools"></div>
+      <canvas id="cv" width="1200" height="700" aria-label="Sketch pad. Draw with a mouse, finger or stylus."></canvas>
+    </div>
+    <div class="pnote">
+      <label for="it">Title <span>optional</span></label>
+      <input class="fld" id="it" placeholder="A few words for the idea">
+      <label for="ix" style="margin-top:12px">Notes</label>
+      <textarea class="fld" id="ix" placeholder="What's the idea, what problem does it solve, first thoughts…"></textarea>
+      <div class="row"><button class="btn line" id="iclear">Clear pad</button><button class="btn pri" id="ipost">Post idea</button></div>
+      <p class="w" style="margin-top:8px">Your sketch and notes stay here until you post them.</p>
+    </div>
+  </div>
+  <div class="wallbar"><h3>Idea wall</h3><span id="ifil" style="display:contents"></span></div>
+  <div class="wall" id="wall"></div>
+</div></section>
+
+<style>
+.kf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin:18px 0 8px}
+.kf div{background:var(--col);border-radius:12px;padding:14px 16px}
+.kf b{display:block;font:700 34px/1.1 "Red Hat Display",sans-serif}
+.kf b.bad{color:var(--rtx)}
+.kf span{font-size:14px;color:var(--mute)}
+.wk{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;height:220px;margin-top:12px}
+.wkc{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.wkb{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px;border-bottom:1px solid var(--line)}
+.wkb i{width:min(22px,40%);border-radius:4px 4px 0 0;min-height:2px}
+.sa{background:#1f6feb}.fi2{background:#178a4a}
+.wkv{font-size:13px;font-weight:600;white-space:nowrap}
+.wkl{font-size:13px;color:var(--mute);white-space:nowrap}
+.hb{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:14px;padding:3px 0}
+.hb>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .tr{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}
+.hb .tr i{display:block;height:100%;border-radius:6px}
+.hb b{text-align:end}
+.hb button{background:transparent;border:0;padding:0;text-align:start;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:32px}
+.hb button:hover{color:var(--acc)}
+.af{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 6px}
+.af select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--col);padding:0 10px;font-size:16px}
+.day{font:700 16px "Red Hat Display",sans-serif;margin:20px 0 8px;color:var(--mute)}
+.ai{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 12px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.ai time{color:var(--mute);font-size:13px;padding-top:2px}
+.ai button{background:transparent;border:0;padding:0;font-weight:700;text-align:start}
+.ai button:hover{color:var(--acc)}
+.ai .w{display:block}
+.ai q{display:block;quotes:none;margin-top:2px;white-space:pre-wrap}
+</style>
+<section id="v-insights" hidden><div class="wrap vw">
+  <div id="ins"></div>
+  <h3 class="gh" style="margin-top:36px">Activity</h3>
+  <div class="af"><select id="akind" aria-label="Show">
+    <option value="all">Everything</option><option value="move">Column moves</option><option value="comment">Comments only</option><option value="priority">Priority changes</option><option value="rule">Automation rules</option><option value="review">Reviews</option>
+  </select></div>
+  <div id="alist"></div>
+</div></section>
+
+<style>
+.dw{position:fixed;inset:0;background:rgba(5,10,25,.45);display:none;z-index:10;justify-content:flex-end}
+.dw.on{display:flex}
+.dwp{width:min(680px,100%);height:100%;overflow-y:auto;background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.dwb{padding:16px 20px 24px;flex:1}
+.dwh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}
+.ttl{display:block;width:calc(100% + 8px);font:700 22px/1.25 "Red Hat Display",sans-serif;border:1px solid transparent;border-radius:8px;padding:6px 8px;margin:6px 0 4px -8px;background:transparent;resize:none;overflow:hidden}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dueline{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.dueline .fld{width:auto;flex:0 1 210px}
+.dueline .qds{margin:0}
+.ttl:hover,.ttl:focus{border-color:var(--line);background:var(--col)}
+.props{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.props .s2{grid-column:1/-1}
+@media (max-width:360px){.props{grid-template-columns:minmax(0,1fr)}}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:0 12px}
+.dwp label,.panel label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+.dwp label span,.panel label span{font-weight:400;color:var(--mute)}
+.fld{width:100%;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--col);min-height:44px}
+textarea.fld{min-height:88px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin-top:16px}
+.row .left{margin-right:auto}
+.dwf{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.dwf .left{margin-right:auto}
+.dnote{font-size:13px;color:var(--acc);font-weight:600}
+.danger{background:transparent;border:1px solid var(--acc);color:var(--acc)}
+.dwp h3,.panel h3{font-size:17px;margin-top:24px;display:flex;gap:8px;align-items:baseline}
+.ck{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.ck li{display:flex;align-items:center;gap:8px}
+.ck label{flex:1;display:flex;gap:10px;align-items:center;margin:0;font-weight:400;font-size:15px;min-height:40px}
+.ck input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+.ck .dn span{text-decoration:line-through;color:var(--mute)}
+.qds{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.qd{border:1px solid var(--line);background:transparent;border-radius:999px;padding:2px 10px;min-height:32px;font-size:13px;font-weight:600;color:var(--mute)}
+.qd:hover{color:var(--ink);border-color:var(--mute)}
+.lnk{background:transparent;border:0;color:var(--acc);font-weight:600;padding:6px 0;min-height:36px}
+.cka{display:flex;gap:8px;margin-top:6px}
+.cka .btn{min-height:44px}
+.known{background:var(--col);border-radius:8px;padding:10px 12px;font-size:14px;margin-top:16px}
+.known summary{cursor:pointer;font-weight:600;color:var(--mute)}
+.hist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.hist li{padding:8px 10px;background:var(--col);border-radius:8px;font-size:14px;white-space:pre-wrap}
+.w{color:var(--mute);font-size:13px;white-space:normal}
+.chg{color:var(--ink);font-size:13px;white-space:normal;margin-top:2px}
+.note{font-size:13px;color:var(--mute);margin:4px 0 0}
+.ov{position:fixed;inset:0;background:rgba(5,10,25,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:12}
+.ov.on{display:flex}
+.panel{background:var(--bg);color:var(--ink);border-radius:14px;width:min(540px,100%);max-height:calc(100vh - 32px);overflow-y:auto;padding:20px;border:1px solid var(--line)}
+.panel.wide{width:min(920px,100%)}
+.panel h2{font-size:22px;line-height:1.2;margin-bottom:6px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 8px}
+.sub b{color:var(--ink)}
+.rl{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rl label{display:grid!important;grid-template-columns:22px minmax(0,1fr);gap:4px 10px;margin:0!important;font-weight:400!important;background:var(--col);border-radius:8px;padding:10px 12px}
+.rl input{width:20px;height:20px;accent-color:var(--acc);margin-top:2px}
+.rl b{font-weight:600}
+.rl span{grid-column:2;font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;border-radius:10px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;z-index:20;max-width:calc(100% - 32px);font-size:14px}
+.toast.on{display:flex}
+.toast button{background:transparent;border:1px solid #5b74b5;color:#fff;border-radius:8px;min-height:40px;padding:0 14px}
+</style>
+<div class="dw" id="dw"><div class="dwp" id="dwp" role="dialog" aria-modal="true" aria-label="Card details"></div></div>
+<div class="ov" id="ov"><div class="panel" id="pn" role="dialog" aria-modal="true" aria-label="Dialog"></div></div>
+<div class="toast" id="toast" role="status"><span id="tt"></span><button id="tu">Undo</button></div>
+
+<script src="/js/store.js"></script>
+<script>
+window.__startBoard=function(){
+/* ================= constants ================= */
+const COLS=[
+  {k:"sort",n:"To sort",c:"#8a93a8"},
+  {k:"todo",n:"Not started",c:"#5b7fd6"},
+  {k:"doing",n:"In progress",c:"#1f6feb"},
+  {k:"waiting",n:"Pending / waiting",c:"#c77d00"},
+  {k:"hold",n:"On hold",c:"#7a5bc4"},
+  {k:"done",n:"Completed",c:"#178a4a"},
+  {k:"dropped",n:"Dropped",c:"#9b2c2c"}
+];
+const AREAS=(window.__BOARD&&window.__BOARD.areas&&window.__BOARD.areas.length)?window.__BOARD.areas:[{k:"general",n:"General",s:"General",c:"#64748b"}];
+const PRI=[
+  {k:"P0",n:"Critical",c:"#d92d20",t:"#fff",w:100},
+  {k:"P1",n:"High",c:"#e8590c",t:"#fff",w:60},
+  {k:"P2",n:"Medium",c:"#f2b705",t:"#1f1a00",w:30},
+  {k:"P3",n:"Low",c:"#64748b",t:"#fff",w:10}
+];
+const REPEATS=[{k:"",n:"Doesn't repeat",s:""},{k:"daily",n:"Every day",s:"Daily"},{k:"weekdays",n:"Every weekday (Mon–Fri)",s:"Weekdays"},{k:"weekly",n:"Every week",s:"Weekly"},{k:"monthly",n:"Every month",s:"Monthly"}];
+const RULES=[
+  {k:"tidy",d:true,n:"Tidy finished cards",t:"When a card is completed or dropped, clear its reminder and waiting-on."},
+  {k:"chase",d:true,n:"Chase what you're waiting on",t:"When a card moves to Pending / waiting without a reminder, set one 3 days out."},
+  {k:"autodue",d:false,n:"Give started work a deadline",t:"When a card moves to In progress without a due date, set it 7 days out."},
+  {k:"epicstart",d:true,n:"Start epics with their sub-tasks",t:"When a sub-task moves to In progress, move its epic there too."},
+  {k:"epicdone",d:true,n:"Complete finished epics",t:"When every sub-task is completed or dropped, complete the epic."}
+];
+const ACTIVE=["sort","todo","doing","waiting"],LIVE=["sort","todo","doing","waiting","hold"],FIN=["done","dropped"];
+const VIEWS=["board","table","timeline","focus","ideas","insights","review"];
+const ALIAS={schedule:"timeline",activity:"insights"},TAB_OF={review:"focus"};
+const TOOLV=["board","table","timeline"];
+const BOARD_URL=location.origin+location.pathname;
+const FLAG='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 15V1.5M3 2h9.5l-2.2 3.2 2.2 3.3H3" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+/* ================= helpers ================= */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const col=k=>COLS.find(c=>c.k===k)||{k:k,n:k||"—",c:"#8a93a8"};
+const colName=k=>col(k).n;
+const area=k=>AREAS.find(a=>a.k===k)||{k:k,n:k||"Other",c:"#8a93a8"};
+const pri=k=>PRI.find(p=>p.k===k)||null;
+const rank=k=>{const i=PRI.findIndex(p=>p.k===k);return i<0?PRI.length:i};
+const rep=k=>REPEATS.find(r=>r.k===k)||REPEATS[0];
+const pill=k=>{const p=pri(k);return p?`<span class="flag" style="background:${p.c};color:${p.t}" title="${p.k} ${p.n}">${FLAG}${p.k}</span>`:""};
+const tag=k=>{const a=area(k);return `<span class="tag"><i style="background:${a.c}"></i>${esc(a.n)}</span>`};
+const priOpts=cur=>`<option value=""${!cur?" selected":""}>No priority</option>`+PRI.map(p=>`<option value="${p.k}"${p.k===cur?" selected":""}>${p.k} · ${p.n}</option>`).join("");
+const colOpts=cur=>COLS.map(k=>`<option value="${k.k}"${k.k===cur?" selected":""}>${esc(k.n)}</option>`).join("");
+const areaOpts=cur=>AREAS.map(a=>`<option value="${a.k}"${a.k===cur?" selected":""}>${esc(a.n)}</option>`).join("");
+const repOpts=cur=>REPEATS.map(r=>`<option value="${r.k}"${r.k===(cur||"")?" selected":""}>${esc(r.n)}</option>`).join("");
+const now=()=>new Date().toISOString();
+const pad=n=>String(n).padStart(2,"0");
+const pd=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+const today=()=>{const t=new Date();t.setHours(0,0,0,0);return t};
+const toStr=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const plus=(base,n)=>{const d=new Date(base);d.setDate(d.getDate()+n);return toStr(d)};
+const days=(a,b)=>Math.round((b-a)/86400000);
+const fmtD=s=>{const d=pd(s);return d?d.toLocaleDateString(undefined,{day:"numeric",month:"short"}):""};
+const fmtDd=d=>d.toLocaleDateString(undefined,{day:"numeric",month:"short"});
+const fmtDT=iso=>{const d=new Date(iso);return isNaN(d)?"":d.toLocaleString(undefined,{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})};
+const fmtT=iso=>{const d=new Date(iso);return isNaN(d)?"":d.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})};
+const dayKey=iso=>{const d=new Date(iso);return isNaN(d)?"":toStr(d)};
+const weekStart=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const nextMon=()=>{const t=today();const add=((8-t.getDay())%7)||7;return plus(t,add)};
+const ago=ms=>{if(!ms)return"";const d=Math.floor((Date.now()-ms)/86400000);return d<=0?"Today":d===1?"Yesterday":d+" days ago"};
+const dchips=t=>`<div class="qds"><button type="button" class="qd" data-t="${t}" data-d="today">Today</button><button type="button" class="qd" data-t="${t}" data-d="tom">Tomorrow</button><button type="button" class="qd" data-t="${t}" data-d="mon">Next Monday</button><button type="button" class="qd" data-t="${t}" data-d="week">In a week</button><button type="button" class="qd" data-t="${t}" data-d="clear">Clear</button></div>`;
+const rchips=(t,due)=>`<div class="qds"><button type="button" class="qd" data-t="${t}" data-d="before" data-due="${due}">Day before due</button><button type="button" class="qd" data-t="${t}" data-d="ondue" data-due="${due}">On due date</button><button type="button" class="qd" data-t="${t}" data-d="tom">Tomorrow</button><button type="button" class="qd" data-t="${t}" data-d="clear">Clear</button></div>`;
+
+/* ================= state ================= */
+let db=null,dl=null,sampler=null,canImg=false,reminders=null;
+let cards=[],moves=[],ideas=[],meta={};
+let settings={wip:3,stale:14,rules:{}};
+let view="board",readOnly=false,loaded=false,dragId=null,pend=false,tt=null;
+let F={area:"all",pri:"all",epic:"all",who:"all",q:"",overdue:false,stale:false,nonext:false};
+let T={sort:"col",dir:1,group:"none",fin:false,sel:new Set(),pend:false};
+let TL={weeks:8},actLimit=40;
+let drawer={id:null,isNew:false,dirty:false,lastFocus:null};
+let rv={on:false,queue:[],i:0,saved:0,changed:0};
+let collapsed=new Set(["dropped"]);
+try{const s=JSON.parse(localStorage.getItem("oib-collapsed")||"null");if(Array.isArray(s))collapsed=new Set(s)}catch(_){}
+const saveCollapsed=()=>{try{localStorage.setItem("oib-collapsed",JSON.stringify([...collapsed]))}catch(_){}};
+try{const s=JSON.parse(localStorage.getItem("oib-table")||"null");if(s){T.group=s.group||"none";T.fin=!!s.fin;T.sort=s.sort||"col";T.dir=s.dir||1}if(localStorage.getItem("oib-weeks"))TL.weeks=+localStorage.getItem("oib-weeks")||8}catch(_){}
+const saveT=()=>{try{localStorage.setItem("oib-table",JSON.stringify({group:T.group,fin:T.fin,sort:T.sort,dir:T.dir}));localStorage.setItem("oib-weeks",String(TL.weeks))}catch(_){}};
+const rule=k=>{const r=settings.rules||{};return k in r?!!r[k]:!!(RULES.find(x=>x.k===k)||{}).d};
+
+function say(t){$("msg").textContent=t}
+function fail(e){
+  if(e&&e.code==="invalid_argument"){readOnly=true;say("You can view this board but can't change it.");draw();return}
+  if(e&&e.code==="quota_exceeded"){say("The board's storage is full. Delete some old cards or ideas.");return}
+  say("Couldn't save that change. Please try again.");
+}
+let wq=Promise.resolve();
+const enqueue=fn=>(wq=wq.then(fn,fn));
+
+/* ================= derived ================= */
+const isEpic=c=>!!c&&c.type==="epic";
+const epicOf=c=>c&&c.parent?cards.find(x=>x.id===c.parent&&isEpic(x))||null:null;
+const kids=id=>cards.filter(c=>c.parent===id&&!isEpic(c));
+const prog=id=>{const k=kids(id).filter(c=>c.status!=="dropped");return{done:k.filter(c=>c.status==="done").length,total:k.length}};
+const epics=()=>cards.filter(isEpic).sort((a,b)=>rank(a.priority)-rank(b.priority)||String(a.title).localeCompare(String(b.title)));
+const epicOpts=(cur,self)=>'<option value="">No epic</option>'+epics().filter(e=>e.id!==self).map(e=>`<option value="${esc(e.id)}"${e.id===cur?" selected":""}>${esc(e.title)}</option>`).join("");
+function derive(){
+  meta={};
+  for(const m of moves){
+    const x=meta[m.card]||(meta[m.card]={comments:0,lastAt:"",lastComment:"",lastCommentAt:"",inCol:{}});
+    if(m.comment){x.comments++;if(String(m.at)>x.lastCommentAt){x.lastCommentAt=String(m.at);x.lastComment=m.comment}}
+    if(String(m.at)>x.lastAt)x.lastAt=String(m.at);
+    if(m.to&&(m.from!==m.to||m.kind==="created")&&String(m.at)>(x.inCol[m.to]||""))x.inCol[m.to]=String(m.at);
+  }
+}
+function lastTouch(c){
+  const t=[c.updatedAt,c.reviewedAt,(meta[c.id]||{}).lastAt,c.createdAt].filter(Boolean).map(s=>new Date(s).getTime()).filter(n=>!isNaN(n));
+  return t.length?Math.max(...t):0;
+}
+const idleDays=c=>{const t=lastTouch(c);return t?Math.floor((Date.now()-t)/86400000):0};
+const staleDays=c=>{if(!ACTIVE.includes(c.status)||isEpic(c))return 0;const d=idleDays(c);return d>=settings.stale?d:0};
+const inColDays=c=>{const s=(meta[c.id]||{}).inCol||{};const t=s[c.status]?new Date(s[c.status]).getTime():lastTouch(c);return t?Math.floor((Date.now()-t)/86400000):0};
+function dueInfo(c){
+  const d=pd(c.due);if(!d||FIN.includes(c.status))return null;
+  const n=days(today(),d);
+  if(n<0)return{n:n,cls:"red",label:"Overdue "+(-n)+"d"};
+  if(n===0)return{n:n,cls:"red",label:"Due today"};
+  if(n<=3)return{n:n,cls:"amb",label:"Due "+fmtD(c.due)};
+  return{n:n,cls:"",label:"Due "+fmtD(c.due)};
+}
+const nextOrder=s=>Math.max(0,...cards.filter(x=>x.status===s).map(x=>Number(x.order)||0))+1;
+const byPri=(a,b)=>rank(a.priority)-rank(b.priority)||(Number(a.order)||0)-(Number(b.order)||0)||String(a.title).localeCompare(String(b.title));
+const tasks=()=>cards.filter(c=>!isEpic(c));
+
+/* ================= header stats ================= */
+function stats(){
+  const T0=tasks(),doing=T0.filter(c=>c.status==="doing").length;
+  const overdue=cards.filter(c=>{const d=dueInfo(c);return d&&d.n<0}).length;
+  const week=cards.filter(c=>{const d=dueInfo(c);return d&&d.n>=0&&d.n<=7&&LIVE.includes(c.status)}).length;
+  const idle=cards.filter(c=>staleDays(c)).length;
+  const mk=dayKey(now()).slice(0,7);
+  const doneMonth=new Set(moves.filter(m=>m.to==="done"&&m.from!=="done"&&dayKey(m.at).slice(0,7)===mk).map(m=>m.card)).size;
+  const S=[
+    {n:"In progress · limit "+settings.wip,v:doing,bad:doing>settings.wip,go:"doing"},
+    {n:"Overdue",v:overdue,bad:overdue>0,go:"overdue"},
+    {n:"Due in 7 days",v:week,go:"timeline"},
+    {n:"Idle "+settings.stale+"+ days",v:idle,bad:idle>0,go:"idle"},
+    {n:"Completed this month",v:doneMonth,go:"insights"}
+  ];
+  $("stats").innerHTML=loaded?S.map(s=>`<button class="st${s.bad?" bad":""}" data-go="${s.go}"><b>${s.v}</b>${esc(s.n)}</button>`).join(""):'<div class="st"><b>…</b>Loading</div>';
+}
+$("stats").addEventListener("click",e=>{
+  const b=e.target.closest("[data-go]");if(!b)return;const g=b.dataset.go;
+  if(g==="overdue"||g==="idle"){F.overdue=g==="overdue";F.stale=g==="idle";F.nonext=false;syncTools();location.hash="board";draw()}
+  else if(g==="doing"){location.hash="board"}
+  else location.hash=g;
+});
+
+/* ================= shared filters ================= */
+function visible(c){
+  if(F.area!=="all"&&c.area!==F.area)return false;
+  if(F.pri==="none"&&c.priority)return false;
+  if(F.pri!=="all"&&F.pri!=="none"&&c.priority!==F.pri)return false;
+  if(F.epic==="none"&&(c.parent||isEpic(c)))return false;
+  if(F.epic!=="all"&&F.epic!=="none"&&c.id!==F.epic&&c.parent!==F.epic)return false;
+  if(F.who==="me"&&c.assignee!==ME.id)return false;
+  if(F.who==="none"&&c.assignee)return false;
+  if(F.who!=="all"&&F.who!=="me"&&F.who!=="none"&&c.assignee!==F.who)return false;
+  if(F.overdue){const d=dueInfo(c);if(!d||d.n>=0)return false}
+  if(F.stale&&!staleDays(c))return false;
+  if(F.nonext&&(c.next||!LIVE.includes(c.status)||isEpic(c)))return false;
+  if(F.q){const q=F.q.toLowerCase();if(!(String(c.title||"")+" "+String(c.next||"")+" "+String(c.note||"")+" "+String(c.waiting||"")).toLowerCase().includes(q))return false}
+  return true;
+}
+const filtering=()=>F.who!=="all"||F.area!=="all"||F.pri!=="all"||F.epic!=="all"||F.q||F.overdue||F.stale||F.nonext;
+function syncTools(){
+  $("fa").value=F.area;$("fp").value=F.pri;$("fw").value=F.who;
+  const cur=F.epic,sig=epics().map(e=>e.id+"\u0001"+e.title).join("\u0002");
+  if(sig!==syncTools.sig||!$("fe").options.length){syncTools.sig=sig;$("fe").innerHTML='<option value="all">All epics</option><option value="none">Not in an epic</option>'+epics().map(e=>`<option value="${esc(e.id)}">${esc(e.title)}</option>`).join("")}
+  $("fe").value=[...$("fe").options].some(o=>o.value===cur)?cur:"all";if($("fe").value!==cur)F.epic="all";
+  for(const b of document.querySelectorAll("#tools .tg[data-f]"))b.setAttribute("aria-pressed",String(!!F[b.dataset.f]));
+  $("freset").hidden=!filtering();
+}
+
+/* ================= board ================= */
+function cardHtml(c){
+  const x=meta[c.id]||{},du=dueInfo(c),st=staleDays(c),ck=Array.isArray(c.checklist)?c.checklist:[],E=isEpic(c),ep=epicOf(c);
+  let line="";
+  if(c.next)line=`<p class="nx"><b>Next:</b> ${esc(c.next)}</p>`;
+  else if(x.lastComment)line=`<p>${esc(x.lastComment)}</p>`;
+  else if(c.note)line=`<p>${esc(c.note)}</p>`;
+  const b=[];
+  if(du)b.push(`<span class="b ${du.cls}">${esc(du.label)}</span>`);
+  if(c.repeat)b.push(`<span class="b" title="${esc(rep(c.repeat).n)}">↻ ${esc(rep(c.repeat).s)}</span>`);
+  if(c.remind&&LIVE.includes(c.status)){const rn=pd(c.remind);if(rn&&rn>=today())b.push(`<span class="b${toStr(rn)===toStr(today())?" amb":""}">Reminder ${esc(fmtD(c.remind))}</span>`)}
+  if(!E&&ck.length)b.push(`<span class="b">${ck.filter(i=>i.d).length}/${ck.length} steps</span>`);
+  if(c.waiting&&LIVE.includes(c.status))b.push(`<span class="b amb">Waiting on ${esc(c.waiting)}</span>`);
+  if(st)b.push(`<span class="b amb">${st}d idle</span>`);
+  if(x.comments)b.push(`<span class="b acc">${x.comments} comment${x.comments>1?"s":""}</span>`);
+  const pr=E?prog(c.id):null;
+  return `<div class="card${E?" epic":""}${c.priority==="P0"&&!FIN.includes(c.status)?" p0":""}${du&&du.n<0?" late":""}" draggable="${readOnly?"false":"true"}" tabindex="0" role="button" data-id="${esc(c.id)}">
+    <div class="top">${E?'<span class="etag">Epic</span>':tag(c.area)}<span class="tr">${pill(c.priority)}${av(c.assignee)}</span></div>
+    ${ep?`<div class="par">${esc(ep.title)}</div>`:""}
+    <h3>${esc(c.title)}</h3>${line}
+    ${E?`<div class="eprog"><div class="bar"><i style="width:${pr.total?pr.done/pr.total*100:0}%"></i></div><span>${pr.total?pr.done+" of "+pr.total+" done":"No sub-tasks yet"}</span></div>`:""}
+    ${b.length?`<div class="badges">${b.join("")}</div>`:""}
+  </div>`;
+}
+function renderBoard(){
+  const doing=tasks().filter(c=>c.status==="doing").length;
+  $("wip").textContent=doing>settings.wip?`${doing} cards are in progress against your limit of ${settings.wip}. Finish or pause one before starting another.`:"";
+  $("bd").innerHTML=COLS.map(cl=>{
+    const list=cards.filter(c=>c.status===cl.k&&visible(c)).sort(byPri);
+    const over=cl.k==="doing"&&doing>settings.wip;
+    if(collapsed.has(cl.k))return `<section class="col min" data-col="${cl.k}" aria-label="${esc(cl.n)}, collapsed">
+      <button class="ic" data-exp="${cl.k}" aria-label="Expand ${esc(cl.n)}" aria-expanded="false">›</button>
+      <span class="ch" style="padding:0"><i style="background:${cl.c}"></i></span><span class="vt">${esc(cl.n)} · ${list.length}</span></section>`;
+    return `<section class="col" data-col="${cl.k}" aria-label="${esc(cl.n)}">
+      <div class="ch"><i style="background:${cl.c}"></i>${esc(cl.n)}<span class="n${over?" over":""}"${cl.k==="doing"?` title="${doing} tasks in progress, limit ${settings.wip}${list.length>doing?"; epics don't count":""}"`:""}>${cl.k==="doing"?doing+" / "+settings.wip:list.length}</span>
+        <button class="ic" data-col-min="${cl.k}" aria-label="Collapse ${esc(cl.n)}" aria-expanded="true">‹</button></div>
+      <div class="list">${list.map(cardHtml).join("")||'<div class="empty">Drop cards here</div>'}</div>
+      ${readOnly||!db?"":`<button class="qa" data-qa="${cl.k}">Add card</button>`}
+    </section>`;
+  }).join("");
+}
+
+/* ================= table ================= */
+const TCOLS=[{k:"title",n:"Card"},{k:"col",n:"Column"},{k:"pri",n:"Priority"},{k:"area",n:"Area"},{k:"epic",n:"Epic"},{k:"start",n:"Start"},{k:"due",n:"Due"},{k:"next",n:"Next action"},{k:"upd",n:"Updated"}];
+function sortVal(c,k){
+  switch(k){
+    case "title":return String(c.title||"").toLowerCase();
+    case "col":return COLS.findIndex(x=>x.k===c.status)*10+rank(c.priority);
+    case "pri":return rank(c.priority);
+    case "area":return area(c.area).n;
+    case "epic":return(epicOf(c)||{title:"~~"}).title.toLowerCase();
+    case "start":return c.start||"9999";
+    case "due":return c.due||"9999";
+    case "next":return(c.next||"~~").toLowerCase();
+    case "upd":return -lastTouch(c);
+  }
+  return 0;
+}
+const tbusy=()=>{const a=document.activeElement;return!!a&&$("tbl").contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)&&a.type!=="checkbox"};
+function renderTable(){
+  if(tbusy()){T.pend=true;return}
+  T.pend=false;
+  const ro=readOnly||!db;
+  let list=cards.filter(c=>visible(c)&&(T.fin||!FIN.includes(c.status)));
+  list.sort((a,b)=>{const x=sortVal(a,T.sort),y=sortVal(b,T.sort);return(x<y?-1:x>y?1:0)*T.dir||byPri(a,b)});
+  for(const id of[...T.sel])if(!cards.some(c=>c.id===id))T.sel.delete(id);
+  let groups=[{k:"",n:"",list:list}];
+  if(T.group!=="none"){
+    const key=c=>T.group==="epic"?(isEpic(c)?c.id:(epicOf(c)?c.parent:"")):T.group==="status"?c.status:T.group==="priority"?(c.priority||""):c.area;
+    const name=k=>T.group==="epic"?(k?(cards.find(x=>x.id===k)||{}).title||"Epic":"Not in an epic"):T.group==="status"?colName(k):T.group==="priority"?(k?k+" · "+pri(k).n:"No priority"):area(k).n;
+    const order=k=>T.group==="epic"?(k?0:1):T.group==="status"?COLS.findIndex(x=>x.k===k):T.group==="priority"?rank(k):AREAS.findIndex(a=>a.k===k);
+    const m=new Map();for(const c of list){const k=key(c);if(!m.has(k))m.set(k,[]);m.get(k).push(c)}
+    groups=[...m.entries()].map(([k,l])=>({k:k,n:name(k),list:T.group==="epic"&&k?l.sort((a,b)=>(isEpic(b)?1:0)-(isEpic(a)?1:0)):l})).sort((a,b)=>order(a.k)-order(b.k)||a.n.localeCompare(b.n));
+  }
+  $("tcount").textContent=list.length+" card"+(list.length===1?"":"s");
+  const dis=ro?" disabled":"";
+  const row=c=>{
+    const E=isEpic(c),du=dueInfo(c),pr=E?prog(c.id):null,ep=epicOf(c);
+    return `<tr data-id="${esc(c.id)}"${T.sel.has(c.id)?' class="sel"':""}>
+      <td class="ck"><input type="checkbox" data-tsel="${esc(c.id)}"${T.sel.has(c.id)?" checked":""}${dis} aria-label="Select ${esc(c.title)}"></td>
+      <td class="tt"><button data-open="${esc(c.id)}" class="${T.group==="epic"&&!E&&ep?"kid":""}">${E?'<span class="etag">Epic</span> ':""}${esc(c.title)}</button>${E?` <span class="w">${pr.done}/${pr.total} done</span>`:""}</td>
+      <td><select data-tf="status" aria-label="Column"${dis}>${colOpts(c.status)}</select></td>
+      <td><select data-tf="priority" aria-label="Priority"${dis}><option value=""${c.priority?"":" selected"}>None</option>${PRI.map(p=>`<option value="${p.k}"${p.k===c.priority?" selected":""}>${p.k} ${p.n}</option>`).join("")}</select></td>
+      <td><select data-tf="area" aria-label="Area"${dis}>${AREAS.map(a=>`<option value="${a.k}"${a.k===c.area?" selected":""}>${esc(a.s)}</option>`).join("")}</select></td>
+      <td>${E?'<span class="w">—</span>':`<select data-tf="parent" aria-label="Epic"${dis}>${epicOpts(c.parent||"",c.id)}</select>`}</td>
+      <td class="dc${c.start?"":" e"}"><input type="date" required data-tf="start" value="${esc(c.start||"")}" aria-label="Start date"${dis}></td>
+      <td class="dc${c.due?"":" e"}"><input type="date" required data-tf="due" value="${esc(c.due||"")}" aria-label="Due date"${du&&du.n<0?' class="late"':""}${dis}></td>
+      <td><input data-tf="next" value="${esc(c.next||"")}" placeholder="Add next action" aria-label="Next action"${dis}></td>
+      <td class="w">${esc(ago(lastTouch(c)))}</td>
+    </tr>`;
+  };
+  const allSel=list.length&&list.every(c=>T.sel.has(c.id));
+  $("tbl").innerHTML=list.length?`<table class="tb"><colgroup><col style="width:44px"><col><col style="width:140px"><col style="width:128px"><col style="width:116px"><col style="width:160px"><col style="width:140px"><col style="width:140px"><col style="width:210px"><col style="width:96px"></colgroup><thead><tr>
+      <th class="ck"><input type="checkbox" id="tselall"${allSel?" checked":""}${dis} aria-label="Select all shown cards"></th>
+      ${TCOLS.map(h=>`<th${h.k==="title"?' class="tt"':""} aria-sort="${T.sort===h.k?(T.dir>0?"ascending":"descending"):"none"}"><button data-tsort="${h.k}">${h.n}${T.sort===h.k?(T.dir>0?" ↑":" ↓"):""}</button></th>`).join("")}
+    </tr></thead><tbody>${groups.map(g=>(g.n?`<tr class="gr"><td colspan="10">${esc(g.n)}<span class="w">${g.list.length}</span></td></tr>`:"")+g.list.map(row).join("")).join("")}</tbody></table>`
+    :`<p class="w" style="padding:16px">No cards match. ${filtering()?"Try clearing the filters.":""}</p>`;
+  renderBulk();
+}
+function renderBulk(){
+  const n=T.sel.size;
+  $("bulk").innerHTML=n&&!readOnly&&db?`<div class="bulk" role="region" aria-label="Bulk edit">${n} selected
+    <select data-bulk="status" aria-label="Move selected to"><option value="">Move to…</option>${COLS.map(k=>`<option value="${k.k}">${esc(k.n)}</option>`).join("")}</select>
+    <select data-bulk="priority" aria-label="Set priority of selected"><option value="__">Priority…</option><option value="">No priority</option>${PRI.map(p=>`<option value="${p.k}">${p.k} · ${p.n}</option>`).join("")}</select>
+    <select data-bulk="parent" aria-label="Move selected into epic"><option value="__">Epic…</option>${epicOpts("","")}</select>
+    <select data-bulk="due" aria-label="Set due date of selected"><option value="__">Due date…</option><option value="today">Today</option><option value="tom">Tomorrow</option><option value="mon">Next Monday</option><option value="week">In a week</option><option value="">Clear due date</option></select>
+    <button id="bclr">Clear selection</button></div>`:"";
+}
+async function bulk(field,val){
+  const ids=[...T.sel];if(!ids.length)return;
+  let n=0;
+  for(const id of ids){const c=cards.find(x=>x.id===id);if(!c)continue;if(field==="parent"&&isEpic(c))continue;const ok=await saveCard(c,{[field]:val},{silent:true});if(ok)n++}
+  toast(n?n+" card"+(n>1?"s":"")+" updated":"Nothing to change");
+}
+$("tbl").addEventListener("change",async e=>{
+  const el=e.target;
+  if(el.id==="tselall"){const shown=[...$("tbl").querySelectorAll("tr[data-id]")].map(r=>r.dataset.id);if(el.checked)shown.forEach(id=>T.sel.add(id));else shown.forEach(id=>T.sel.delete(id));renderTable();return}
+  if(el.dataset.tsel){if(el.checked)T.sel.add(el.dataset.tsel);else T.sel.delete(el.dataset.tsel);el.closest("tr").classList.toggle("sel",el.checked);renderBulk();return}
+  const f=el.dataset.tf;if(!f)return;
+  const c=cards.find(x=>x.id===el.closest("tr").dataset.id);if(!c)return;
+  const v=f==="next"?el.value.trim():el.value;
+  el.blur();
+  await saveCard(c,{[f]:v});
+});
+$("tbl").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.tf==="next")e.target.blur()});
+$("tbl").addEventListener("focusout",()=>setTimeout(()=>{if(T.pend&&!tbusy())renderTable()},0));
+$("tbl").addEventListener("click",e=>{const s=e.target.closest("[data-tsort]");if(!s)return;const k=s.dataset.tsort;if(T.sort===k)T.dir=-T.dir;else{T.sort=k;T.dir=1}saveT();renderTable()});
+$("bulk").addEventListener("change",e=>{
+  const el=e.target,f=el.dataset.bulk;if(!f)return;let v=el.value;if(v==="__"||(f==="status"&&!v))return;
+  if(f==="due"&&v){const t=today();v=v==="today"?toStr(t):v==="tom"?plus(t,1):v==="mon"?nextMon():plus(t,7)}
+  bulk(f,v);
+});
+$("bulk").addEventListener("click",e=>{if(e.target.id==="bclr"){T.sel.clear();renderTable()}});
+$("tgp").addEventListener("change",e=>{T.group=e.target.value;saveT();renderTable()});
+$("tfin").addEventListener("click",()=>{T.fin=!T.fin;saveT();renderTable()});
+
+/* ================= timeline ================= */
+function renderTimeline(){
+  const t=today(),ws=weekStart(plus(t,-7)),N=TL.weeks,span=N*7,we=pd(plus(ws,span));
+  const pct=d=>days(ws,d)/span*100;
+  const live=cards.filter(c=>LIVE.includes(c.status)&&visible(c));
+  const spanOf=c=>{
+    if(isEpic(c)){
+      const k=kids(c.id).filter(x=>LIVE.includes(x.status)).map(spanOf).filter(Boolean);
+      const own=(c.start||c.due)?[{a:pd(c.start)||pd(c.due),b:pd(c.due)||pd(c.start)}]:[];
+      const all=[...k,...own];if(!all.length)return null;
+      return{a:new Date(Math.min(...all.map(s=>s.a))),b:new Date(Math.max(...all.map(s=>s.b))),kind:"epic"};
+    }
+    const s=pd(c.start),d=pd(c.due);
+    if(s&&d)return{a:s<=d?s:d,b:d>=s?d:s,kind:"bar"};
+    if(d)return{a:d,b:d,kind:"ms"};
+    if(s)return{a:s,b:new Date(Math.max(s,t)),kind:"open"};
+    return null;
+  };
+  const inWin=sp=>sp&&sp.b>=ws&&sp.a<we;
+  const rows=[];
+  const ep=epics().filter(e=>LIVE.includes(e.status)&&(visible(e)||kids(e.id).some(visible)));
+  for(const e of ep){
+    const ks=kids(e.id).filter(k=>LIVE.includes(k.status)&&visible(k)).map(k=>({c:k,sp:spanOf(k)})).filter(x=>inWin(x.sp)).sort((a,b)=>a.sp.a-b.sp.a);
+    const esp=spanOf(e);
+    if(!ks.length&&!inWin(esp))continue;
+    rows.push({c:e,sp:esp,lv:0});for(const k of ks)rows.push({c:k.c,sp:k.sp,lv:1});
+  }
+  const loose=live.filter(c=>!isEpic(c)&&!epicOf(c)).map(c=>({c:c,sp:spanOf(c)})).filter(x=>inWin(x.sp)).sort((a,b)=>a.sp.a-b.sp.a||byPri(a.c,b.c));
+  for(const x of loose)rows.push({c:x.c,sp:x.sp,lv:0});
+  const weeks=[...Array(N)].map((_,i)=>pd(plus(ws,i*7)));
+  const scheduled=rows.filter(r=>!isEpic(r.c));
+  const load=weeks.map(w=>{const e2=pd(plus(w,7));return scheduled.filter(r=>r.sp.a<e2&&r.sp.b>=w).length});
+  const mx=Math.max(1,...load);
+  $("tlh").textContent=scheduled.length?`${scheduled.length} scheduled card${scheduled.length>1?"s":""} in the next ${N-1} weeks`:"Nothing scheduled yet";
+  $("tlc").innerHTML=[4,8,13].map(n=>`<button class="tg" data-tlw="${n}" aria-pressed="${N===n}">${n===13?"Quarter":n+" weeks"}</button>`).join("")+
+    `<div class="leg">${PRI.map(p=>`<span><i style="background:${p.c}"></i>${p.k}</span>`).join("")}<span><i style="background:#5b7fd6"></i>No priority</span><span><i style="background:var(--epic)"></i>Epic</span><span><i style="background:var(--acc);width:3px"></i>Today</span></div>`;
+  const bar=r=>{
+    const c=r.c,sp=r.sp,E=isEpic(c);
+    const a=Math.max(0,pct(sp.a)),b=Math.min(100,pct(pd(plus(sp.b,1))));
+    const du=dueInfo(c),cls=E?"eb":"p-"+(c.priority||"n");
+    const tip=esc(c.title)+" · "+(c.start?fmtD(c.start)+" → ":"")+(c.due?"due "+fmtD(c.due):"no due date");
+    if(sp.kind==="ms")return `<button class="ms ${cls}${du&&du.n<0?" late":""}" style="left:${pct(sp.a)+100/span/2}%" data-open="${esc(c.id)}" data-f="f-start" title="${tip}" aria-label="${tip}"></button>`;
+    const pr=E?prog(c.id):null;
+    return `<button class="tbar ${cls}${sp.kind==="open"?" open":""}${du&&du.n<0?" late":""}" style="left:${a}%;width:${Math.max(1.2,b-a)}%" data-open="${esc(c.id)}" data-f="f-start" title="${tip}">${esc(c.title)}${E&&pr.total?`<span class="pf" style="width:${pr.done/pr.total*100}%"></span>`:""}</button>`;
+  };
+  const tp=Math.min(100,Math.max(0,pct(t)+100/span/2));
+  $("tl").style.setProperty("--n",N);
+  $("tl").innerHTML=`<div class="tlh"><div class="lab">Week of</div><div class="trk">${weeks.map(w=>`<span>${esc(fmtDd(w))}</span>`).join("")}</div></div>
+    <div class="tlh"><div class="lab">Cards scheduled</div><div class="trk">${load.map(n=>`<span class="ld" style="--a:${n/mx}" title="${n} card${n===1?"":"s"} that week">${n||""}</span>`).join("")}</div></div>
+    ${rows.map(r=>`<div class="tlr${r.lv?" kid":""}"><div class="lab">${isEpic(r.c)?'<span class="etag">Epic</span>':pill(r.c.priority)}<button data-open="${esc(r.c.id)}" data-f="f-start" title="${esc(r.c.title)}">${esc(r.c.title)}</button></div><div class="trk"><i class="tdl" style="left:${tp}%"></i>${r.sp?bar(r):""}</div></div>`).join("")}`;
+  if(!rows.length)$("tl").insertAdjacentHTML("beforeend",'<p class="w" style="padding:16px 0">No cards have dates in this window. Give cards a start or due date and they appear here.</p>');
+  const uns=live.filter(c=>!isEpic(c)&&!c.start&&!c.due&&ACTIVE.includes(c.status)).sort(byPri);
+  $("uns").innerHTML=uns.length?`<h3 class="gh">Not scheduled <span class="w">${uns.length} active card${uns.length>1?"s":""} with no dates</span></h3><div class="uns">${uns.map(c=>`<button data-open="${esc(c.id)}" data-f="f-start">${c.priority?esc(c.priority)+" · ":""}${esc(c.title)}</button>`).join("")}</div>`:"";
+  renderAgenda();
+}
+$("tlc").addEventListener("click",e=>{const b=e.target.closest("[data-tlw]");if(!b)return;TL.weeks=+b.dataset.tlw;saveT();renderTimeline()});
+function renderAgenda(){
+  const live=cards.filter(c=>LIVE.includes(c.status)&&!isEpic(c)),t=today(),ts=toStr(t),ro=readOnly||!db;
+  const G=[{k:"over",n:"Overdue"},{k:"today",n:"Due today"},{k:"tom",n:"Due tomorrow"},{k:"week",n:"Next 7 days"},{k:"later",n:"Later"}];
+  const g={};for(const x of G)g[x.k]=[];
+  for(const c of live){const d=pd(c.due);if(!d)continue;const n=days(t,d);(n<0?g.over:n===0?g.today:n===1?g.tom:n<=7?g.week:g.later).push(c)}
+  for(const x of G)g[x.k].sort((a,b)=>String(a.due).localeCompare(String(b.due))||byPri(a,b));
+  const remToday=live.filter(c=>c.remind===ts).sort(byPri);
+  const dated=live.filter(c=>c.due).length;
+  const row=c=>{const du=dueInfo(c),rn=pd(c.remind),ep=epicOf(c);
+    return `<li>
+      <div class="t">${pill(c.priority)}<button data-open="${esc(c.id)}" data-f="f-due">${esc(c.title)}</button>${du?`<span class="b ${du.cls}">${esc(du.label)}</span>`:""}${rn&&rn>=t?`<span class="b${c.remind===ts?" amb":""}">Reminder ${esc(fmtD(c.remind))}</span>`:""}${c.repeat?`<span class="b">↻ ${esc(rep(c.repeat).s)}</span>`:""}${c.waiting?`<span class="b amb">Waiting on ${esc(c.waiting)}</span>`:""}<span class="w">${esc(colName(c.status))}${ep?" · "+esc(ep.title):""}</span></div>
+      <div class="acts">${ro?"":`<button class="btn line" data-snooze="${esc(c.id)}" data-to="tom" aria-label="Move ${esc(c.title)} to tomorrow">Tomorrow</button><button class="btn line" data-snooze="${esc(c.id)}" data-to="week" aria-label="Push ${esc(c.title)} a week">+1 week</button>`}</div>
+      ${c.next?`<div class="nx"><b>Next:</b> ${esc(c.next)}</div>`:""}
+    </li>`};
+  $("agenda").innerHTML=`<h3 class="gh" style="margin-top:36px">Due dates</h3>
+    <div class="box rem"><div><h3 style="margin:0 0 4px">Reminders</h3><p>${reminders&&reminders.text?esc(reminders.text):"Cards with a reminder date show up here on that day."}</p>
+      ${remToday.length?`<p class="w" style="margin-top:6px">Reminders for today: ${remToday.map(c=>esc(c.title)).join(", ")}</p>`:""}</div>
+      ${dl?`<button class="btn line" id="icsall"${dated?"":" disabled"}>Export ${dated} due date${dated===1?"":"s"} to your calendar</button>`:""}</div>
+    ${G.map(x=>g[x.k].length?`<h3 class="gh">${esc(x.n)} <span class="w">${g[x.k].length}</span></h3><ul class="agl">${g[x.k].map(row).join("")}</ul>`:"").join("")}
+    ${dated?"":'<p class="w" style="margin-top:12px">No open card has a due date yet.</p>'}`;
+}
+
+/* ================= focus ================= */
+function score(c){
+  const p=pri(c.priority);let s=p?p.w:5;const r=[];
+  if(p)r.push(p.k+" "+p.n.toLowerCase());
+  const du=dueInfo(c);
+  if(du){if(du.n<0){s+=80;r.push("overdue "+(-du.n)+"d")}else if(du.n===0){s+=60;r.push("due today")}else if(du.n<=3){s+=50;r.push("due in "+du.n+"d")}else if(du.n<=7){s+=25;r.push("due in "+du.n+"d")}}
+  if(c.status==="doing"){s+=15;r.push("in progress")}
+  if(c.status==="sort")r.push("still to sort");
+  const st=staleDays(c);if(st){s+=10;r.push(st+"d without an update")}
+  return{s:s,r:r};
+}
+function lastReview(){let t="";for(const m of moves)if((m.kind==="review"||m.reviewed)&&String(m.at)>t)t=String(m.at);return t}
+function renderFocus(){
+  const pool=tasks().filter(c=>["doing","todo","sort"].includes(c.status)).map(c=>({c:c,x:score(c)})).sort((a,b)=>b.x.s-a.x.s||byPri(a.c,b.c));
+  const top=pool.slice(0,6);
+  const waiting=tasks().filter(c=>c.status==="waiting").sort(byPri);
+  const nonext=tasks().filter(c=>ACTIVE.includes(c.status)&&!c.next).sort(byPri);
+  const hold=cards.filter(c=>c.status==="hold").sort(byPri);
+  const lr=lastReview(),nr=cards.filter(c=>LIVE.includes(c.status)).length,lrd=lr?Math.floor((Date.now()-new Date(lr))/86400000):null;
+  const item=({c,x})=>{const ep=epicOf(c);return `<li class="fi${c.priority==="P0"?" p0":""}">
+      <div><div class="top" style="justify-content:flex-start;gap:10px">${pill(c.priority)}${tag(c.area)}<span class="w">${esc(colName(c.status))}${ep?" · "+esc(ep.title):""}</span></div>
+      <h3 style="margin-top:4px">${esc(c.title)}</h3>
+      <div class="why">${x.r.map(r=>`<span class="b${/overdue|due today/.test(r)?" red":/due in/.test(r)?" amb":""}">${esc(r)}</span>`).join("")}</div></div>
+      <div class="fbtn">${readOnly||!db?"":`<button class="btn line" data-done="${esc(c.id)}">Complete</button>`}<button class="btn pri" data-open="${esc(c.id)}">Open</button></div>
+      <div class="fnext${c.next?"":" none"}">${c.next?`<b>Next:</b> ${esc(c.next)}`:`No next action yet. <button class="lnk" data-open="${esc(c.id)}" data-f="f-next">Add one</button>`}</div>
+    </li>`};
+  const small=(list,extra,go)=>list.length?`<ul class="sl">${list.slice(0,6).map(c=>`<li><button data-open="${esc(c.id)}">${esc(c.title)}</button>${extra?`<span class="w">${esc(extra(c))}</span>`:""}</li>`).join("")}</ul>${list.length>6?`<button class="lnk" data-gofilter="${go}">Show all ${list.length} on the board</button>`:""}`:'<p class="w">Nothing here.</p>';
+  const upd=c=>{const d=idleDays(c);return d===0?"updated today":d===1?"updated yesterday":"no update for "+d+" days"};
+  $("fc").innerHTML=`<div class="box rvcta"><div><h3 style="margin:0">Weekly review</h3><p class="w" style="margin:2px 0 0">${lr?"Last done "+(lrd===0?"today":lrd===1?"yesterday":lrd+" days ago"):"Not done yet"} · ${nr} open card${nr===1?"":"s"} to go through, about ${Math.max(5,Math.ceil(nr*0.75))} minutes</p></div><a class="btn ${lrd===null||lrd>=7?"pri":"line"}" href="#review">Start weekly review</a></div>
+    <h2>Focus</h2>
+    <p class="lead">Your top ${top.length} tasks right now, ranked by priority, due date and whether they're already in progress. Finish these before pulling in anything new.</p>
+    ${top.length?`<ul class="fl">${top.map(item).join("")}</ul>`:'<p class="w">No active tasks. Move something into Not started or In progress.</p>'}
+    <div class="grid2">
+      <div class="box"><h3>Waiting on others · ${waiting.length}</h3>${small(waiting,c=>(c.waiting?"Waiting on "+c.waiting+" · ":"")+upd(c),"waiting")}</div>
+      <div class="box"><h3>Missing a next action · ${nonext.length}</h3>${small(nonext,c=>colName(c.status),"nonext")}</div>
+      <div class="box"><h3>On hold · ${hold.length}</h3>${small(hold,c=>{const x=meta[c.id]||{};return x.lastComment||""},"hold")}</div>
+    </div>`;
+}
+
+/* ================= weekly review ================= */
+function renderReview(){
+  const el=$("rvw");
+  if(!rv.on){
+    const n=cards.filter(c=>LIVE.includes(c.status)).length,lr=lastReview(),done=rv.queue.length&&rv.i>=rv.queue.length;
+    el.innerHTML=`<a class="lnk" href="#focus">‹ Back to Focus</a><h2 style="margin-top:8px">Weekly review</h2>
+      ${done?`<p class="lead"><b>Review complete.</b> You went through ${rv.queue.length} cards and updated ${rv.changed}.</p>`:""}
+      <p class="lead">Go through every open and on-hold card one at a time, starting with the ones you haven't touched for longest. For each one, confirm it's still right, or change its column, priority, due date or next action.</p>
+      <p class="w" style="margin-bottom:16px">${lr?"Last review: "+esc(fmtDT(lr)):"No review done yet."}</p>
+      ${readOnly||!db?'<p class="w">Reviews need the saved board.</p>':`<button class="btn pri" id="rstart"${n?"":" disabled"}>${done?"Start another review":"Start review"} · ${n} cards</button>`}`;
+    const b=$("rstart");if(b)b.onclick=()=>{rv={on:true,queue:cards.filter(c=>LIVE.includes(c.status)).sort((a,b2)=>lastTouch(a)-lastTouch(b2)).map(c=>c.id),i:0,saved:0,changed:0};renderReview()};
+    return;
+  }
+  while(rv.i<rv.queue.length&&!cards.find(c=>c.id===rv.queue[rv.i]))rv.i++;
+  if(rv.i>=rv.queue.length){rv.on=false;renderReview();return}
+  const c=cards.find(x=>x.id===rv.queue[rv.i]),x=meta[c.id]||{},du=dueInfo(c),E=isEpic(c),pr=E?prog(c.id):null,ep=epicOf(c);
+  el.innerHTML=`<div class="prog"><span>Card ${rv.i+1} of ${rv.queue.length}</span><div class="track"><div class="fill" style="width:${rv.i/rv.queue.length*100}%"></div></div><button class="btn line" id="rend">End review</button></div>
+    <div class="rcard">
+      <div class="top" style="justify-content:flex-start;gap:10px">${E?'<span class="etag">Epic</span>':""}${pill(c.priority)}${tag(c.area)}${du?`<span class="b ${du.cls}">${esc(du.label)}</span>`:""}</div>
+      <h3>${esc(c.title)}</h3>
+      <p class="ctx">In <b>${esc(colName(c.status))}</b>${ep?" · epic <b>"+esc(ep.title)+"</b>":""} · last update ${idleDays(c)} day${idleDays(c)===1?"":"s"} ago${E?" · "+pr.done+" of "+pr.total+" sub-tasks done":""}</p>
+      ${x.lastComment?`<p class="ctx">Your last comment: <b>${esc(x.lastComment)}</b></p>`:""}
+      <div class="fg">
+        <div><label for="r-status">Column</label><select class="fld" id="r-status">${colOpts(c.status)}</select></div>
+        <div><label for="r-pri">Priority</label><select class="fld" id="r-pri">${priOpts(c.priority||"")}</select></div>
+        <div><label for="r-due">Due date</label><input class="fld" type="date" id="r-due" value="${esc(c.due||"")}">${dchips("r-due")}</div>
+      </div>
+      <label for="r-next">Next action <span>the very next step</span></label><input class="fld" id="r-next" value="${esc(c.next||"")}" placeholder="e.g. Book a call with the supplier">
+      <label for="r-com">Comment <span>optional</span></label><textarea class="fld" id="r-com" placeholder="What changed since last week?"></textarea>
+      <div class="row"><button class="btn line" id="rskip">Skip</button><button class="btn pri" id="rsave">Still on track · Next</button></div>
+    </div>`;
+  const btn=$("rsave");
+  const mark=()=>{const ch=$("r-status").value!==c.status||$("r-pri").value!==(c.priority||"")||$("r-due").value!==(c.due||"")||$("r-next").value.trim()!==(c.next||"")||$("r-com").value.trim();btn.textContent=ch?"Save · Next":"Still on track · Next"};
+  for(const id of["r-status","r-pri","r-due","r-next","r-com"]){$(id).addEventListener("input",mark);$(id).addEventListener("change",mark)}
+  $("rend").onclick=()=>{rv.on=false;rv.queue=[];renderReview()};
+  $("rskip").onclick=()=>{rv.i++;renderReview()};
+  btn.onclick=async()=>{
+    btn.disabled=true;
+    const f={status:$("r-status").value,priority:$("r-pri").value,due:$("r-due").value,next:$("r-next").value.trim(),comment:$("r-com").value.trim()};
+    const changed=f.status!==c.status||f.priority!==(c.priority||"")||f.due!==(c.due||"")||f.next!==(c.next||"")||!!f.comment;
+    const ok=await saveCard(c,f,{reviewed:true,silentReview:true});
+    if(ok){rv.saved++;if(changed)rv.changed++}
+    rv.i++;renderReview();try{window.scrollTo(0,0)}catch(_){}
+  };
+}
+
+/* ================= insights ================= */
+function hbars(list,max,color){return list.map(r=>`<div class="hb">${r.id?`<button data-open="${esc(r.id)}" title="${esc(r.n)}">${esc(r.n)}</button>`:`<span title="${esc(r.n)}">${esc(r.n)}</span>`}<div class="tr"><i style="width:${max?r.v/max*100:0}%;background:${r.c||color}"></i></div><b>${r.v}</b></div>`).join("")}
+function renderInsights(){
+  const t=today(),W0=weekStart(t);
+  const weeks=[...Array(8)].map((_,i)=>pd(plus(W0,-7*(7-i))));
+  const isTaskId=id=>{const c=cards.find(x=>x.id===id);return!c||!isEpic(c)};
+  const fin=moves.filter(m=>m.to==="done"&&m.from!=="done"&&m.kind!=="created"&&isTaskId(m.card));
+  const sta=moves.filter(m=>m.to==="doing"&&m.from!=="doing"&&isTaskId(m.card));
+  const drop=moves.filter(m=>m.to==="dropped"&&m.from!=="dropped"&&isTaskId(m.card));
+  const inW=(iso,w)=>{const d=new Date(iso);return d>=w&&d<pd(plus(w,7))};
+  const wf=weeks.map(w=>fin.filter(m=>inW(m.at,w)).length),wsN=weeks.map(w=>sta.filter(m=>inW(m.at,w)).length);
+  const since=pd(plus(t,-27));
+  const f4=fin.filter(m=>new Date(m.at)>=since).length,s4=sta.filter(m=>new Date(m.at)>=since).length,d4=drop.filter(m=>new Date(m.at)>=since).length;
+  const cyc=[];
+  for(const c of tasks().filter(c=>c.status==="done")){
+    const fd=fin.filter(m=>m.card===c.id).map(m=>m.at).sort().pop();if(!fd)continue;
+    const sd=sta.filter(m=>m.card===c.id&&String(m.at)<=String(fd)).map(m=>m.at).sort()[0];if(!sd)continue;
+    cyc.push((new Date(fd)-new Date(sd))/86400000);
+  }
+  cyc.sort((a,b)=>a-b);
+  const med=cyc.length?cyc[Math.floor((cyc.length-1)/2)]:null;
+  const doing=tasks().filter(c=>c.status==="doing").length;
+  const head=!moves.length?"Insights fill in as you move cards":f4>=s4?`You finished ${f4} and started ${s4} tasks in the last 4 weeks`:`You started ${s4} tasks but finished ${f4} in the last 4 weeks`;
+  const sub=!moves.length?"":f4>=s4?"You're finishing at least as fast as you start, so work in progress isn't piling up.":"Starting is outpacing finishing, so work in progress is piling up. Finish before starting.";
+  const live=tasks().filter(c=>ACTIVE.includes(c.status));
+  const stuck=live.map(c=>({id:c.id,n:c.title,v:inColDays(c),c:col(c.status).c})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v).slice(0,6);
+  const open=cards.filter(c=>LIVE.includes(c.status)&&!isEpic(c));
+  const byP=[...PRI.map(p=>({n:p.k+" · "+p.n,v:open.filter(c=>c.priority===p.k).length,c:p.c})),{n:"No priority",v:open.filter(c=>!c.priority).length,c:"#8a93a8"}];
+  const byA=AREAS.map(a=>({n:a.n,v:open.filter(c=>c.area===a.k).length,c:a.c})).filter(r=>r.v);
+  const byC=LIVE.map(k=>({n:colName(k),v:open.filter(c=>c.status===k).length,c:col(k).c}));
+  const ep=epics().filter(e=>!FIN.includes(e.status)).map(e=>{const p=prog(e.id);return{id:e.id,n:e.title,v:p.done,tot:p.total}});
+  const mxw=Math.max(1,...wf,...wsN);
+  $("ins").innerHTML=`<h2>${esc(head)}</h2><p class="lead">${esc(sub)} Based on ${moves.length} recorded change${moves.length===1?"":"s"}${moves.length?" since "+esc(fmtD(dayKey(moves.map(m=>m.at).sort()[0]))):""}.</p>
+    <div class="kf">
+      <div><b>${f4}</b><span>Finished, last 4 weeks</span></div>
+      <div><b>${s4}</b><span>Started, last 4 weeks</span></div>
+      <div><b>${med===null?"—":med<1?"&lt;1":Math.round(med)}</b><span>Median days, start to finish${med===null?" · needs more finished tasks":""}</span></div>
+      <div><b class="${doing>settings.wip?"bad":""}">${doing} / ${settings.wip}</b><span>In progress now vs your limit</span></div>
+      <div><b>${d4}</b><span>Dropped, last 4 weeks</span></div>
+    </div>
+    <div class="box" style="margin-top:14px"><h3>Started and finished each week</h3>
+      <div class="leg" style="margin:0"><span><i class="sa"></i>Started (moved to In progress)</span><span><i class="fi2"></i>Finished (moved to Completed)</span></div>
+      <div class="wk">${weeks.map((w,i)=>`<div class="wkc"><div class="wkb"><i class="sa" style="height:${wsN[i]/mxw*100}%" title="${wsN[i]} started"></i><i class="fi2" style="height:${wf[i]/mxw*100}%" title="${wf[i]} finished"></i></div><span class="wkv"><span style="color:#1f6feb">${wsN[i]}</span> · <span style="color:#178a4a">${wf[i]}</span></span><span class="wkl">${esc(fmtDd(w))}</span></div>`).join("")}</div>
+    </div>
+    <div class="grid2">
+      <div class="box"><h3>Where work is sitting</h3><p class="w" style="margin:0 0 8px">Days each active task has been in its current column.</p>${stuck.length?hbars(stuck,Math.max(1,...stuck.map(s=>s.v))):'<p class="w">Nothing has sat in a column for more than a day.</p>'}</div>
+      <div class="box"><h3>Open tasks by priority</h3>${hbars(byP,Math.max(1,...byP.map(r=>r.v)))}</div>
+      <div class="box"><h3>Open tasks by column</h3>${hbars(byC,Math.max(1,...byC.map(r=>r.v)))}</div>
+      <div class="box"><h3>Open tasks by area</h3>${byA.length?hbars(byA,Math.max(1,...byA.map(r=>r.v))):'<p class="w">No open tasks.</p>'}</div>
+      <div class="box"><h3>Epic progress</h3>${ep.length?ep.map(e=>`<div class="hb"><button data-open="${esc(e.id)}" title="${esc(e.n)}">${esc(e.n)}</button><div class="tr"><i style="width:${e.tot?e.v/e.tot*100:0}%;background:#178a4a"></i></div><b>${e.v}/${e.tot}</b></div>`).join(""):'<p class="w">No open epics. Turn a big card into an epic from its details.</p>'}</div>
+    </div>`;
+  renderActivity();
+}
+function what(m){
+  let w;
+  if(m.kind==="created")w="Created in "+colName(m.to)+(m.pTo?" · "+m.pTo:"");
+  else if(m.from&&m.to&&m.from!==m.to)w=colName(m.from)+" → "+colName(m.to);
+  else w=({priority:"Priority",edit:"Updated",review:"Reviewed",check:"Checklist",note:"Comment"})[m.kind]||"Update";
+  if(m.kind!=="created"&&m.pTo!==undefined&&m.pFrom!==m.pTo)w+=" · priority "+(m.pFrom||"none")+" → "+(m.pTo||"none");
+  if(m.reviewed&&m.kind!=="review")w+=" · reviewed";
+  return esc(w)+(m.changes?`<div class="chg">${esc(m.changes)}</div>`:"");
+}
+function renderActivity(){
+  const k=$("akind").value;
+  let list=moves.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  if(k==="move")list=list.filter(m=>m.from!==m.to||m.kind==="created");
+  if(k==="comment")list=list.filter(m=>m.comment);
+  if(k==="priority")list=list.filter(m=>m.pTo!==undefined&&m.pFrom!==m.pTo);
+  if(k==="rule")list=list.filter(m=>/Rule:/.test(m.changes||""));
+  if(k==="review")list=list.filter(m=>m.kind==="review"||m.reviewed);
+  const more=list.length>actLimit;
+  list=list.slice(0,actLimit);
+  let out="",cur="";
+  for(const m of list){
+    const d=dayKey(m.at);
+    if(d!==cur){cur=d;const dt=new Date(m.at);out+=`<div class="day">${esc(isNaN(dt)?"":dt.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"}))}</div>`}
+    const lv=cards.find(c=>c.id===m.card);
+    out+=`<div class="ai"><time>${esc(fmtT(m.at))}</time><div>${lv?`<button data-open="${esc(m.card)}">${esc(lv.title)}</button>`:`<b>${esc(m.title||"Deleted card")}</b>`}<span class="w">${what(m)}${m._by&&MEMBERS.length>1?` <span class="by">· ${esc(firstName(whoName(m._by)))}</span>`:""}</span>${m.comment?`<q>${esc(m.comment)}</q>`:""}</div></div>`;
+  }
+  $("alist").innerHTML=(out||'<p class="w">Nothing yet.</p>')+(more?'<button class="btn line" id="amore" style="margin-top:12px">Show more</button>':"");
+  const am=$("amore");if(am)am.onclick=()=>{actLimit+=60;renderActivity()};
+}
+
+/* ================= ideas: sketch pad ================= */
+let ideaFilter="new";
+const W=1200,H=700;
+const INKS=[{k:"#1b2333",n:"Black"},{k:"#d92d20",n:"Red"},{k:"#1f5fd6",n:"Blue"},{k:"#178a4a",n:"Green"}];
+const SIZES=[{k:3,n:"Fine"},{k:6,n:"Medium"},{k:12,n:"Bold"}];
+let pen={c:INKS[0].k,w:6,erase:false},strokes=[],cur=null;
+const cv=$("cv"),cx=cv.getContext?cv.getContext("2d"):null;
+function drawStroke(ctx,s){
+  if(!ctx||!s||!Array.isArray(s.p)||!s.p.length)return;
+  ctx.save();ctx.globalCompositeOperation=s.e?"destination-out":"source-over";
+  ctx.strokeStyle=s.c||"#1b2333";ctx.fillStyle=s.c||"#1b2333";ctx.lineWidth=Number(s.w)||6;ctx.lineCap="round";ctx.lineJoin="round";
+  const p=s.p;
+  if(p.length===1){ctx.beginPath();ctx.arc(p[0][0],p[0][1],(Number(s.w)||6)/2,0,Math.PI*2);ctx.fill()}
+  else{ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)ctx.lineTo(p[i][0],p[i][1]);ctx.stroke()}
+  ctx.restore();
+}
+function paint(ctx,list,scale){if(!ctx)return;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.setTransform(scale,0,0,scale,0,0);for(const s of list||[])drawStroke(ctx,s);ctx.setTransform(1,0,0,1,0,0)}
+function ptools(){
+  $("ptools").innerHTML=INKS.map(i=>`<button class="tl sw" data-ink="${i.k}" aria-label="${i.n} pen" aria-pressed="${!pen.erase&&pen.c===i.k}"><i style="background:${i.k}"></i></button>`).join("")+
+    '<span class="sep"></span>'+SIZES.map(s=>`<button class="tl" data-size="${s.k}" aria-pressed="${pen.w===s.k}">${s.n}</button>`).join("")+
+    `<span class="sep"></span><button class="tl" data-tool="erase" aria-pressed="${pen.erase}">Eraser</button><button class="tl" data-tool="undo">Undo</button>`;
+}
+$("ptools").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.ink){pen.c=b.dataset.ink;pen.erase=false}
+  else if(b.dataset.size){pen.w=+b.dataset.size;pen.erase=false}
+  else if(b.dataset.tool==="erase")pen.erase=!pen.erase;
+  else if(b.dataset.tool==="undo"){strokes.pop();paint(cx,strokes,1);saveDraft()}
+  ptools();
+});
+const pt=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*W/(r.width||W)),Math.round((e.clientY-r.top)*H/(r.height||H))]};
+function seg(a,b){if(!cx||!cur)return;cx.save();cx.globalCompositeOperation=cur.e?"destination-out":"source-over";cx.strokeStyle=cur.c;cx.lineWidth=cur.w;cx.lineCap="round";cx.lineJoin="round";cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();cx.restore()}
+cv.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.button!==0)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}cur={c:pen.c,w:pen.erase?28:pen.w,e:pen.erase?1:0,p:[pt(e)]};strokes.push(cur);drawStroke(cx,cur)});
+cv.addEventListener("pointermove",e=>{if(!cur)return;const evs=(e.getCoalescedEvents&&e.getCoalescedEvents())||[];for(const ev of(evs.length?evs:[e])){const q=pt(ev),l=cur.p[cur.p.length-1];if(Math.abs(q[0]-l[0])+Math.abs(q[1]-l[1])<2)continue;cur.p.push(q);seg(l,q)}});
+const endStroke=()=>{if(!cur)return;cur=null;saveDraft()};
+cv.addEventListener("pointerup",endStroke);cv.addEventListener("pointercancel",endStroke);
+let dT=null;
+function saveDraft(){clearTimeout(dT);dT=setTimeout(()=>{try{localStorage.setItem("oib-idea-draft",JSON.stringify({s:strokes,t:$("it").value,x:$("ix").value}))}catch(_){}},400)}
+try{const d=JSON.parse(localStorage.getItem("oib-idea-draft")||"null");if(d){strokes=Array.isArray(d.s)?d.s:[];$("it").value=d.t||"";$("ix").value=d.x||""}}catch(_){}
+$("it").addEventListener("input",saveDraft);$("ix").addEventListener("input",saveDraft);
+$("iclear").onclick=()=>{strokes=[];paint(cx,strokes,1);saveDraft()};
+ptools();paint(cx,strokes,1);
+$("ipost").onclick=async()=>{
+  if(readOnly||!db){say("Saving isn't available in this view.");return}
+  const title=$("it").value.trim(),text=$("ix").value.trim();
+  if(!strokes.length&&!title&&!text){toast("Draw or write something first");return}
+  let st=strokes.map(s=>({c:s.c,w:s.w,e:s.e,p:s.p}));
+  for(let k=0;k<6&&JSON.stringify(st).length>180000;k++)st=st.map(s=>Object.assign({},s,{p:s.p.filter((_,i)=>i%2===0||i===s.p.length-1)}));
+  if(JSON.stringify(st).length>180000){toast("The sketch is too detailed to save. Clear part of it and try again.");return}
+  const ts=now();$("ipost").disabled=true;
+  try{await db.collection("ideas").add({title:title,text:text,strokes:st,w:W,h:H,status:"new",taskIds:[],createdAt:ts,updatedAt:ts});strokes=[];paint(cx,strokes,1);$("it").value="";$("ix").value="";saveDraft();ideaFilter="new";toast("Idea posted to the wall")}
+  catch(e){fail(e)}finally{$("ipost").disabled=false}
+};
+
+/* ================= ideas: wall ================= */
+const firstLine=s=>String(s||"").split(/\r?\n/).map(x=>x.trim()).find(Boolean)||"";
+const ideaName=i=>i.title||firstLine(i.text).slice(0,80)||"Sketch from "+fmtD(dayKey(i.createdAt));
+const hasSketch=i=>Array.isArray(i.strokes)&&i.strokes.length>0;
+function renderIdeas(){
+  const ro=readOnly||!db,cnt={new:0,tasked:0,archived:0};
+  for(const i of ideas){const s=i.status||"new";cnt[s]=(cnt[s]||0)+1}
+  const F2=[{k:"new",n:"New"},{k:"tasked",n:"Turned into tasks"},{k:"archived",n:"Archived"},{k:"all",n:"All"}];
+  $("ifil").innerHTML=F2.map(f=>`<button class="tg" data-if="${f.k}" aria-pressed="${ideaFilter===f.k}">${f.n} · ${f.k==="all"?ideas.length:cnt[f.k]||0}</button>`).join("");
+  const list=ideas.filter(i=>ideaFilter==="all"||(i.status||"new")===ideaFilter).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+  $("wall").innerHTML=list.map(i=>{
+    const linked=(Array.isArray(i.taskIds)?i.taskIds:[]).map(id=>cards.find(c=>c.id===id)).filter(Boolean),id=esc(i.id);
+    return `<article class="idea">
+      ${hasSketch(i)?`<canvas class="th" width="600" height="350" data-th="${id}" data-iview="${id}" role="button" tabindex="0" aria-label="Open sketch"></canvas>`:""}
+      ${i.title?`<h3>${esc(i.title)}</h3>`:""}${i.text?`<p>${esc(i.text)}</p>`:""}
+      <div class="w">${esc(fmtDT(i.createdAt))}</div>
+      ${linked.length?`<ul class="sl">${linked.map(c=>`<li>${isEpic(c)?'<span class="etag">Epic</span>':""}<button data-open="${esc(c.id)}">${esc(c.title)}</button><span class="w">${esc(colName(c.status))}</span></li>`).join("")}</ul>`:""}
+      <div class="iact">${ro?"":`<button class="btn pri" data-mk="${id}">Make a task</button>${sampler?`<button class="btn line" data-sug="${id}">Suggest tasks</button>`:""}<button class="btn line" data-iedit="${id}">Edit</button><button class="btn line" data-iarch="${id}">${i.status==="archived"?"Restore":"Archive"}</button>`}</div>
+    </article>`;
+  }).join("")||`<p class="w">${ideas.length?"No ideas in this group.":"No ideas yet. Sketch or write one above and post it."}</p>`;
+  for(const c of $("wall").querySelectorAll("canvas[data-th]")){const i=ideas.find(x=>x.id===c.dataset.th);if(i&&c.getContext)paint(c.getContext("2d"),i.strokes,600/(Number(i.w)||W))}
+}
+function viewIdea(id){
+  const i=ideas.find(x=>x.id===id);if(!i)return;const ro=readOnly||!db;
+  openOv(`<h2>${esc(ideaName(i))}</h2><p class="sub">${esc(fmtDT(i.createdAt))}</p>
+    ${hasSketch(i)?'<canvas class="big" id="bigc" width="1200" height="700" aria-label="Sketch"></canvas>':""}
+    ${i.text?`<p style="white-space:pre-wrap">${esc(i.text)}</p>`:""}
+    <div class="row">${ro?"":`${sampler?`<button class="btn line" data-sug="${esc(i.id)}">Suggest tasks</button>`:""}<button class="btn line" data-mk="${esc(i.id)}">Make a task</button>`}<button class="btn pri" id="ivx">Close</button></div>`);
+  $("pn").classList.add("wide");
+  const b=$("bigc");if(b&&b.getContext)paint(b.getContext("2d"),i.strokes,1200/(Number(i.w)||W));
+  $("ivx").onclick=closeOv;
+}
+function editIdea(id){
+  const i=ideas.find(x=>x.id===id);if(!i)return;
+  openOv(`<h2>Edit idea</h2>
+    <label for="ie-t">Title</label><input class="fld" id="ie-t" value="${esc(i.title||"")}">
+    <label for="ie-x">Notes</label><textarea class="fld" id="ie-x" style="min-height:160px">${esc(i.text||"")}</textarea>
+    <div class="row"><button class="btn danger left" id="ie-d">Delete idea</button><button class="btn line" id="ie-c">Cancel</button><button class="btn pri" id="ie-s">Save</button></div>`);
+  $("ie-c").onclick=closeOv;
+  $("ie-s").onclick=async()=>{const t=$("ie-t").value.trim(),x=$("ie-x").value.trim();closeOv();if(t===(i.title||"")&&x===(i.text||""))return;try{await db.doc("ideas/"+i.id).update({title:t,text:x,updatedAt:now()})}catch(e){fail(e)}};
+  let armed=false;$("ie-d").onclick=async()=>{if(!armed){armed=true;$("ie-d").textContent="Tap again to delete";return}closeOv();try{await db.doc("ideas/"+i.id).delete();toast("Idea deleted")}catch(e){fail(e)}};
+}
+async function archiveIdea(id){
+  const i=ideas.find(x=>x.id===id);if(!i)return;
+  const to=i.status==="archived"?((i.taskIds||[]).length?"tasked":"new"):"archived";
+  try{await db.doc("ideas/"+id).update({status:to,updatedAt:now()});toast(to==="archived"?"Idea archived":"Idea restored")}catch(e){fail(e)}
+}
+async function linkIdea(id,ids){
+  const i=ideas.find(x=>x.id===id);
+  const list=[...new Set([...((i&&Array.isArray(i.taskIds))?i.taskIds:[]),...ids])];
+  try{await db.doc("ideas/"+id).update({taskIds:list,status:"tasked",updatedAt:now()})}catch(e){fail(e)}
+}
+function makeTask(id){
+  const i=ideas.find(x=>x.id===id);if(!i)return;closeOv();
+  openCard(null,"f-title",{status:"todo",title:ideaName(i).slice(0,120),comment:"From idea: "+(i.title?i.title+(i.text?"\n":""):"")+String(i.text||"").slice(0,600),idea:i.id});
+}
+function sketchBlob(i){
+  return new Promise(res=>{
+    try{
+      const L=document.createElement("canvas");L.width=W;L.height=H;const lc=L.getContext("2d");if(!lc){res(null);return}
+      paint(lc,i.strokes,W/(Number(i.w)||W));
+      const O=document.createElement("canvas");O.width=W;O.height=H;const oc=O.getContext("2d");
+      oc.fillStyle="#ffffff";oc.fillRect(0,0,W,H);oc.drawImage(L,0,0);O.toBlob(b=>res(b),"image/png");
+    }catch(_){res(null)}
+  });
+}
+async function suggest(id){
+  const i=ideas.find(x=>x.id===id);if(!i||!sampler)return;
+  const ctl=new AbortController();
+  openOv(`<h2>Suggested tasks</h2><p class="sub">${esc(ideaName(i))}</p><p class="w" id="sgs">Claude is reading your idea${hasSketch(i)&&canImg?" and sketch":""}. This can take up to a minute.</p><div class="row"><button class="btn line" id="sgx">Stop</button></div>`);
+  $("sgx").onclick=()=>{ctl.abort();closeOv()};
+  const open=cards.filter(c=>LIVE.includes(c.status)).map(c=>"- "+(isEpic(c)?"[epic] ":"")+c.title).slice(0,80).join("\n")||"(none)";
+  const img=hasSketch(i)&&canImg;
+  const prompt=`You help a team turn a raw idea into concrete tasks for their shared task board.
+Board areas, use the key: ${AREAS.map(a=>a.k+" = "+a.n).join(", ")}.
+Priorities: P0 critical, P1 high, P2 medium, P3 low, or "" if unclear.
+Their open cards right now (do not duplicate these):
+${open}
+
+The idea:
+Title: ${i.title||"(none)"}
+Notes: ${i.text||"(none)"}
+${img?"A hand-drawn sketch of the idea is attached. Read any words, arrows and diagrams in it.":""}
+
+Reply with only a JSON array of 1 to 6 tasks, each like:
+{"title":"short action title under 70 characters","area":"one area key","priority":"P0, P1, P2, P3 or empty","next":"the very first physical step, under 100 characters","why":"one short sentence on how this follows from the idea"}
+Only include tasks the idea actually supports. Do not invent facts, names, numbers or deadlines. If the idea is too vague, return one task to clarify it.`;
+  const opts={signal:ctl.signal};
+  if(img){const b=await sketchBlob(i);if(b)opts.images=[b]}
+  let out;
+  try{out=await sampler.json(prompt,opts)}
+  catch(e){
+    if(e&&e.code==="cancelled")return;
+    if(e&&(e.code==="not_granted"||e.code==="sampling_disabled"||e.code==="not_declared")){sampler=null;draw()}
+    const m={not_granted:"Claude suggestions weren't allowed. You can still make tasks by hand.",sampling_disabled:"Claude isn't available here. You can still make tasks by hand.",rate_limited:"Too many requests just now. Try again in a minute.",invalid_json:"Claude's answer couldn't be read. Try again.",refused:"Claude couldn't help with this idea. Try rewording it.",image_rejected:"The sketch couldn't be sent. Try again."}[e&&e.code]||"Something went wrong. Try again.";
+    const s=$("sgs");if(s)s.textContent=m;return;
+  }
+  if(!$("sgs"))return;
+  const list=(Array.isArray(out)?out:[]).filter(x=>x&&typeof x.title==="string"&&x.title.trim()).slice(0,6);
+  if(!list.length){$("sgs").textContent="Claude found no clear tasks in this idea. Add more detail, or make a task by hand.";return}
+  $("pn").innerHTML=`<h2>Suggested tasks</h2><p class="sub">Claude's suggestions from “${esc(ideaName(i))}”. Untick any you don't want, edit the rest, then add them.</p>
+    <ul class="sg">${list.map((x,k)=>`<li>
+      <label class="sgc"><input type="checkbox" data-sg="${k}" checked><span>Add this task</span></label>
+      <input class="fld" id="sg-t${k}" value="${esc(String(x.title).slice(0,120))}" aria-label="Task title">
+      <div class="fg"><div><label for="sg-a${k}">Area</label><select class="fld" id="sg-a${k}">${areaOpts(AREAS.some(a=>a.k===x.area)?x.area:AREAS[0].k)}</select></div>
+      <div><label for="sg-p${k}">Priority</label><select class="fld" id="sg-p${k}">${priOpts(PRI.some(p=>p.k===x.priority)?x.priority:"")}</select></div></div>
+      <label for="sg-n${k}">Next action</label><input class="fld" id="sg-n${k}" value="${esc(String(x.next||"").slice(0,200))}">
+      ${x.why?`<p class="w" style="margin-top:6px">${esc(String(x.why).slice(0,240))}</p>`:""}
+    </li>`).join("")}</ul>
+    <div class="fg"><div><label for="sg-col">Add to column</label><select class="fld" id="sg-col">${colOpts("todo")}</select></div>
+    <div><label for="sg-ep">Group them under</label><select class="fld" id="sg-ep"><option value="">No epic</option><option value="__new"${list.length>1?" selected":""}>A new epic: ${esc(ideaName(i).slice(0,50))}</option>${epics().filter(e=>!FIN.includes(e.status)).map(e=>`<option value="${esc(e.id)}">${esc(e.title)}</option>`).join("")}</select></div></div>
+    <div class="row"><button class="btn line" id="sgx2">Cancel</button><button class="btn pri" id="sgadd">Add to board</button></div>`;
+  $("sgx2").onclick=closeOv;
+  $("sgadd").onclick=async()=>{
+    const cl=$("sg-col").value,eg=$("sg-ep").value;
+    const items=list.map((x,k)=>k).filter(k=>$("pn").querySelector(`[data-sg="${k}"]`).checked).map(k=>({title:$("sg-t"+k).value.trim(),area:$("sg-a"+k).value,priority:$("sg-p"+k).value,next:$("sg-n"+k).value.trim()})).filter(x=>x.title);
+    closeOv();if(!items.length)return;
+    const ids=[];let parent=eg==="__new"?"":eg;
+    if(eg==="__new"){const eid=await createCard({title:ideaName(i).slice(0,120),area:items[0].area,status:cl==="done"?"todo":cl,type:"epic",comment:"Epic created from an idea",idea:i.id},true);if(eid){ids.push(eid);parent=eid}}
+    for(const it of items){const nid=await createCard({title:it.title,area:it.area,status:cl,priority:it.priority,next:it.next,parent:parent,comment:"Suggested by Claude from the idea “"+ideaName(i)+"”",idea:i.id},true);if(nid)ids.push(nid)}
+    if(ids.length){await linkIdea(i.id,ids);toast(items.length+" task"+(items.length>1?"s":"")+" added"+(eg==="__new"?" under a new epic":""))}
+  };
+}
+
+/* ================= card drawer ================= */
+function histHtml(id){
+  const list=moves.filter(m=>m.card===id).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  return list.map(m=>`<li><div class="w">${esc(fmtDT(m.at))} · ${what(m)}</div>${m.comment?esc(m.comment):""}</li>`).join("")||'<li class="w">No history yet.</li>';
+}
+function ckHtml(c){
+  const ck=Array.isArray(c.checklist)?c.checklist:[];
+  return ck.map((it,i)=>`<li class="${it.d?"dn":""}"><label><input type="checkbox" data-ck="${i}"${it.d?" checked":""}${readOnly?" disabled":""}><span>${esc(it.t)}</span></label>${readOnly?"":`<button class="ic" data-ckdel="${i}" aria-label="Remove step">×</button>`}</li>`).join("")||'<li class="w">No steps yet. Break the card into small steps you can tick off.</li>';
+}
+function subHtml(c){
+  const k=kids(c.id).sort((a,b)=>COLS.findIndex(x=>x.k===a.status)-COLS.findIndex(x=>x.k===b.status)||byPri(a,b));
+  return k.map(s=>`<li><i class="dot" style="background:${col(s.status).c}"></i><button data-open="${esc(s.id)}">${esc(s.title)}</button>${pill(s.priority)}<span class="w">${esc(colName(s.status))}${s.due?" · due "+esc(fmtD(s.due)):""}</span></li>`).join("")||'<li class="w">No sub-tasks yet. Add the pieces of work this epic needs.</li>';
+}
+function subProg(c){const p=prog(c.id);return `<div class="eprog"><div class="bar"><i style="width:${p.total?p.done/p.total*100:0}%"></i></div><span>${p.done} of ${p.total} done</span></div>`}
+function refreshDrawer(){
+  if(!drawer.id||drawer.isNew)return;
+  const c=cards.find(x=>x.id===drawer.id);if(!c){closeDrawer(true);return}
+  const h=$("dh"),k=$("ckl"),s=$("subl"),sp=$("subp");
+  if(h)h.innerHTML=histHtml(c.id);if(k)k.innerHTML=ckHtml(c);if(s)s.innerHTML=subHtml(c);if(sp)sp.innerHTML=subProg(c);
+  const sl=$("sub-link");if(sl&&document.activeElement!==sl)sl.innerHTML=linkOpts(c);
+}
+const linkOpts=c=>'<option value="">Choose a card…</option>'+cards.filter(x=>!isEpic(x)&&x.parent!==c.id&&LIVE.includes(x.status)).sort(byPri).map(x=>`<option value="${esc(x.id)}">${esc(x.title)}${epicOf(x)?" (in "+esc(epicOf(x).title)+")":""}</option>`).join("");
+function openCard(id,focusId,preset){
+  const isNew=!id,P=preset||{};
+  const c=isNew?{id:"",title:P.title||"",area:P.area||AREAS[0].k,status:P.status||"todo",priority:P.priority||"",due:"",start:"",remind:"",repeat:"",type:P.type||"task",parent:P.parent||"",next:P.next||"",waiting:""}:cards.find(x=>x.id===id);
+  if(!c)return;
+  const ro=readOnly||!db,E=isEpic(c),ep=epicOf(c),nk=isNew?0:kids(c.id).length;
+  if(!$("dw").classList.contains("on"))drawer.lastFocus=document.activeElement;
+  drawer={id:isNew?null:c.id,isNew:isNew,dirty:false,lastFocus:drawer.lastFocus};
+  const subOrCheck=isNew?"":E?`<h3>Sub-tasks</h3><div id="subp">${subProg(c)}</div><ul class="sl" id="subl" style="margin-top:8px">${subHtml(c)}</ul>
+      ${ro?"":`<div class="cka"><label for="sub-new" class="vh">New sub-task</label><input class="fld" id="sub-new" placeholder="Add a sub-task and press Enter"><button class="btn line" id="sub-add">Add</button></div>
+      <label for="sub-link">Or move an existing card into this epic</label><select class="fld" id="sub-link">${linkOpts(c)}</select>`}`
+    :`<h3>Checklist</h3><ul class="ck" id="ckl">${ckHtml(c)}</ul>
+      ${ro?"":`<div class="cka"><label for="ck-new" class="vh">New step</label><input class="fld" id="ck-new" placeholder="Add a step"><button class="btn line" id="ck-add">Add</button></div>`}`;
+  $("dwp").innerHTML=`<div class="dwb">
+    <div class="dwh"><div class="crumb">${E?'<span class="etag">Epic</span>':`<span class="w">${isNew?"New card":"Task"}</span>`}${ep?`<span class="w">in</span><button class="lnk" type="button" data-open="${esc(ep.id)}">${esc(ep.title)}</button>`:""}</div><button class="ic" id="dclose" aria-label="Close" style="font-size:24px">×</button></div>
+    <label for="f-title" class="vh">Title</label>
+    <textarea class="ttl" id="f-title" rows="1" placeholder="Card title"${ro?" readonly":""}>${esc(c.title)}</textarea>
+    <div class="props">
+      <div><label for="f-status">Column</label><select class="fld" id="f-status"${ro?" disabled":""}>${colOpts(c.status)}</select></div>
+      <div><label for="f-pri">Priority</label><select class="fld" id="f-pri"${ro?" disabled":""}>${priOpts(c.priority||"")}</select></div>
+      <div class="s2"><label for="f-due">Due date</label><div class="dueline"><input class="fld" type="date" id="f-due" value="${esc(c.due||"")}"${ro?" readonly":""}>${ro?"":dchips("f-due")}</div></div>
+    </div>
+    <label for="f-next">Next action <span>the very next physical step</span></label>
+    <input class="fld" id="f-next" value="${esc(c.next||"")}" placeholder="e.g. Email the client the first draft"${ro?" readonly":""}>
+    ${subOrCheck}
+    ${ro?"":`<label for="f-com" style="margin-top:18px">Comment <span>what happened · Claude reads this</span></label>
+    <textarea class="fld" id="f-com" placeholder="What happened, or an update">${isNew&&P.comment?esc(P.comment):""}</textarea>`}
+    <h3>Details</h3>
+    <div class="props">
+      <div><label for="f-type">Type</label><select class="fld" id="f-type"${ro||nk?" disabled":""}><option value="task"${E?"":" selected"}>Task</option><option value="epic"${E?" selected":""}>Epic · groups sub-tasks</option></select>${nk?'<p class="note">Has sub-tasks, so it stays an epic.</p>':""}</div>
+      <div id="pp"${E?" hidden":""}><label for="f-parent">Epic</label><select class="fld" id="f-parent"${ro?" disabled":""}>${epicOpts(c.parent||"",c.id)}</select></div>
+      <div><label for="f-area">Area</label><select class="fld" id="f-area"${ro?" disabled":""}>${areaOpts(c.area)}</select></div>
+      <div><label for="f-who">Owner</label><select class="fld" id="f-who"${ro?" disabled":""}>${whoOpts(c.assignee!==undefined?c.assignee:(isNew?ME.id:""))}</select></div>
+      <div><label for="f-rep">Repeat</label><select class="fld" id="f-rep"${ro||E?" disabled":""}>${repOpts(c.repeat)}</select><p class="note" id="repn">${E?"Epics don't repeat.":"Completing it creates the next one."}</p></div>
+      <div><label for="f-start">Start date</label><input class="fld" type="date" id="f-start" value="${esc(c.start||"")}"${ro?" readonly":""}></div>
+      <div><label for="f-wait">Waiting on</label><input class="fld" id="f-wait" value="${esc(c.waiting||"")}" placeholder="Who or what, if anything"${ro?" readonly":""}></div>
+      <div class="s2"><label for="f-rem">Remind me on <span>listed in that day's reminders</span></label><div class="dueline"><input class="fld" type="date" id="f-rem" value="${esc(c.remind||"")}"${ro?" readonly":""}>${ro?"":rchips("f-rem","f-due")}</div></div>
+    </div>
+    ${!isNew&&dl&&c.due?`<button class="lnk" type="button" id="dics">Add this due date to your calendar (.ics)</button>`:""}
+    ${!isNew&&c.idea&&ideas.some(i=>i.id===c.idea)?`<p class="w" style="margin-top:8px">Created from an idea. <button class="lnk" type="button" data-iview="${esc(c.idea)}">View the idea</button></p>`:""}
+    ${isNew&&P.idea?'<p class="w" style="margin-top:8px">This card will be linked to its idea on the Ideas tab.</p>':""}
+    ${!isNew&&c.note?`<details class="known"><summary>Last status Claude had${c.asOf?" ("+esc(c.asOf)+")":""}</summary>${esc(c.note)}</details>`:""}
+    ${isNew?"":`<h3>History</h3><ul class="hist" id="dh">${histHtml(c.id)}</ul>`}
+  </div>
+  ${ro?"":`<div class="dwf">${isNew?"":'<button class="btn danger left" id="ddel">Delete</button>'}<span class="dnote" id="dnote"></span><button class="btn line" id="dcancel">Cancel</button><button class="btn pri" id="dsave">${isNew?"Add card":"Save"}</button></div>`}`;
+  const ttl=$("f-title"),fit=()=>{ttl.style.height="auto";ttl.style.height=ttl.scrollHeight+"px"};fit();ttl.addEventListener("input",fit);
+  ttl.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault()}});
+  $("dw").classList.add("on");$("dwp").scrollTop=0;fit();
+  const f=$(focusId||(isNew?"f-title":"dclose"));if(f)try{f.focus()}catch(_){}
+  $("dclose").onclick=()=>closeDrawer(false);
+  if(ro)return;
+  const dirty=()=>{drawer.dirty=true;$("dnote").textContent="Unsaved changes"};
+  for(const k of["f-title","f-status","f-pri","f-type","f-parent","f-area","f-who","f-rep","f-start","f-due","f-rem","f-next","f-wait","f-com"]){const el=$(k);if(el){el.addEventListener("input",dirty);el.addEventListener("change",dirty)}}
+  $("f-type").addEventListener("change",e=>{const ep2=e.target.value==="epic";$("pp").hidden=ep2;$("f-rep").disabled=ep2;$("repn").textContent=ep2?"Epics don't repeat.":"Completing it creates the next one."});
+  const di=$("dics");if(di)di.onclick=()=>{const cu=cards.find(x=>x.id===c.id)||c;saveIcs([cu],"due-"+String(cu.title).replace(/[^A-Za-z0-9 ]+/g,"").trim().replace(/\s+/g,"-").slice(0,40)+".ics")};
+  $("dcancel").onclick=()=>closeDrawer(true);
+  $("dsave").onclick=async()=>{
+    const t=$("f-title").value.replace(/\s*\n\s*/g," ").trim();if(!t){$("f-title").focus();$("dnote").textContent="Give the card a title";return}
+    const ty=$("f-type").value;
+    const fv={title:t,status:$("f-status").value,priority:$("f-pri").value,type:ty,parent:ty==="epic"?"":$("f-parent").value,area:$("f-area").value,assignee:$("f-who").value,repeat:ty==="epic"?"":$("f-rep").value,start:$("f-start").value,due:$("f-due").value,remind:$("f-rem").value,next:$("f-next").value.trim(),waiting:$("f-wait").value.trim(),comment:$("f-com").value.trim()};
+    if(fv.start&&fv.due&&fv.start>fv.due){$("dnote").textContent="The start date is after the due date";return}
+    $("dsave").disabled=true;
+    if(isNew){closeDrawer(true);fv.idea=P.idea||"";const nid=await createCard(fv);if(nid&&fv.idea)await linkIdea(fv.idea,[nid])}
+    else{const cu=cards.find(x=>x.id===c.id)||c;closeDrawer(true);await saveCard(cu,fv)}
+  };
+  if(isNew)return;
+  let armed=false;
+  $("ddel").onclick=async()=>{
+    if(!armed){armed=true;$("ddel").textContent=nk?"Tap again: delete epic, keep its "+nk+" sub-tasks":"Tap again to delete";return}
+    closeDrawer(true);
+    try{for(const k of kids(c.id))await db.doc("cards/"+k.id).update({parent:"",updatedAt:now()});await db.doc("cards/"+c.id).delete();toast("Card deleted")}catch(e){fail(e)}
+  };
+  if(E){
+    const addSub=async()=>{const v=$("sub-new").value.trim();if(!v)return;$("sub-new").value="";const cu=cards.find(x=>x.id===c.id)||c;const nid=await createCard({title:v,area:cu.area,status:"todo",parent:c.id},true);if(nid)toast("Sub-task added")};
+    $("sub-add").onclick=addSub;
+    $("sub-new").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addSub()}});
+    $("sub-link").addEventListener("change",async e=>{const k=cards.find(x=>x.id===e.target.value);e.target.value="";if(k)await saveCard(k,{parent:c.id},{silent:true}),toast("Moved into this epic")});
+    return;
+  }
+  const addStep=()=>{const v=$("ck-new").value.trim();if(!v)return;$("ck-new").value="";
+    enqueue(async()=>{const cu=cards.find(x=>x.id===c.id);if(!cu)return;const list=(Array.isArray(cu.checklist)?cu.checklist:[]).map(i=>({t:i.t,d:!!i.d}));list.push({t:v,d:false});try{await db.doc("cards/"+c.id).update({checklist:list,updatedAt:now()})}catch(e){fail(e)}})};
+  $("ck-add").onclick=addStep;
+  $("ck-new").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addStep()}});
+  $("ckl").addEventListener("change",e=>{
+    const i=e.target.dataset&&e.target.dataset.ck;if(i===undefined)return;const on=e.target.checked;
+    enqueue(async()=>{const cu=cards.find(x=>x.id===c.id);if(!cu)return;const list=(Array.isArray(cu.checklist)?cu.checklist:[]).map(x=>({t:x.t,d:!!x.d}));if(!list[+i])return;list[+i].d=on;
+      try{await db.doc("cards/"+c.id).update({checklist:list,updatedAt:now()});if(on)await db.collection("moves").add({card:c.id,title:cu.title,from:cu.status,to:cu.status,comment:"",changes:"Step done: "+list[+i].t,at:now(),kind:"check"})}catch(e){fail(e)}});
+  });
+  $("ckl").addEventListener("click",e=>{
+    const b=e.target.closest("[data-ckdel]");if(!b)return;const i=+b.dataset.ckdel;
+    enqueue(async()=>{const cu=cards.find(x=>x.id===c.id);if(!cu)return;const list=(Array.isArray(cu.checklist)?cu.checklist:[]).map(x=>({t:x.t,d:!!x.d}));list.splice(i,1);try{await db.doc("cards/"+c.id).update({checklist:list,updatedAt:now()})}catch(e){fail(e)}});
+  });
+}
+function closeDrawer(force){
+  if(!force&&drawer.dirty){const n=$("dnote");if(n)n.textContent="Save or cancel your changes first";return}
+  $("dw").classList.remove("on");$("dwp").innerHTML="";
+  const lf=drawer.lastFocus;drawer={id:null,isNew:false,dirty:false,lastFocus:null};
+  if(lf&&document.contains(lf))try{lf.focus()}catch(_){}
+}
+$("dw").addEventListener("click",e=>{if(e.target===$("dw"))closeDrawer(false)});
+
+/* ================= saving + automation ================= */
+function step(d,r){const x=new Date(d);if(r==="daily")x.setDate(x.getDate()+1);else if(r==="weekdays"){do{x.setDate(x.getDate()+1)}while(x.getDay()===0||x.getDay()===6)}else if(r==="weekly")x.setDate(x.getDate()+7);else x.setMonth(x.getMonth()+1);return x}
+function nextOcc(due,r){let d=step(pd(due)||today(),r),g=0;while(d<today()&&g++<500)d=step(d,r);return toStr(d)}
+async function saveCard(c,f,opt){
+  opt=opt||{};
+  const old={title:c.title||"",area:c.area||"",assignee:c.assignee||"",status:c.status||"",priority:c.priority||"",due:c.due||"",start:c.start||"",remind:c.remind||"",repeat:c.repeat||"",type:c.type||"task",parent:c.parent||"",next:c.next||"",waiting:c.waiting||""};
+  const upd={},back={},changes=[];
+  for(const k of Object.keys(old))if(f[k]!==undefined&&f[k]!==old[k]){upd[k]=f[k];back[k]=old[k]}
+  if(upd.type==="epic"){if(old.parent){upd.parent="";back.parent=old.parent}if(old.repeat){upd.repeat="";back.repeat=old.repeat}}
+  const comment=(f.comment||"").trim(),moved="status" in upd,repri="priority" in upd;
+  if(opt.rule)changes.push(opt.rule);
+  if(moved&&!opt.norules){
+    const to=upd.status,eff=k=>(k in upd)?upd[k]:old[k];
+    if(FIN.includes(to)&&rule("tidy")){
+      if(eff("remind")){upd.remind="";back.remind=old.remind;changes.push("Rule: reminder cleared")}
+      if(eff("waiting")){upd.waiting="";back.waiting=old.waiting;changes.push("Rule: waiting-on cleared")}
+    }
+    if(to==="waiting"&&rule("chase")&&!eff("remind")){const r=plus(today(),3);upd.remind=r;back.remind=old.remind;changes.push("Rule: reminder set for "+fmtD(r)+" to chase it")}
+    if(to==="doing"&&rule("autodue")&&!eff("due")&&(upd.type||old.type)!=="epic"){const d=plus(today(),7);upd.due=d;back.due=old.due;changes.push("Rule: due date set to "+fmtD(d))}
+  }
+  if("type" in upd)changes.push(upd.type==="epic"?"Turned into an epic":"Turned into a task");
+  if("assignee" in upd)changes.push(upd.assignee?"Owner: "+whoName(upd.assignee):"Owner removed");
+  if("parent" in upd&&!("type" in upd)){const e=cards.find(x=>x.id===upd.parent);changes.push(upd.parent?"Moved into epic "+(e?e.title:""):"Removed from its epic")}
+  if("start" in upd)changes.push(upd.start?"Start "+fmtD(upd.start):"Start date removed");
+  if("due" in upd&&!changes.some(x=>x.startsWith("Rule: due")))changes.push(upd.due?"Due "+fmtD(upd.due):"Due date removed");
+  if("remind" in upd&&!changes.some(x=>/^Rule: reminder/.test(x)))changes.push(upd.remind?"Reminder "+fmtD(upd.remind):"Reminder removed");
+  if("repeat" in upd&&!("type" in upd))changes.push(upd.repeat?"Repeats "+rep(upd.repeat).n.toLowerCase():"No longer repeats");
+  if("next" in upd)changes.push(upd.next?"Next action: "+upd.next:"Next action cleared");
+  if("waiting" in upd&&!changes.includes("Rule: waiting-on cleared"))changes.push(upd.waiting?"Waiting on "+upd.waiting:"No longer waiting");
+  if("title" in upd)changes.push("Renamed from “"+old.title+"”");
+  if("area" in upd)changes.push("Area: "+area(upd.area).n);
+  if(!Object.keys(upd).length&&!comment&&!opt.reviewed)return false;
+  let nref=null,nextCard=null;
+  if(moved&&upd.status==="done"&&old.repeat&&old.type!=="epic"){
+    const nd=nextOcc(old.due,old.repeat);
+    let ns="";const os=pd(old.start),od=pd(old.due);if(os&&od)ns=plus(pd(nd),-days(os,od));
+    nref=db.collection("cards").doc();
+    nextCard={title:upd.title||old.title,area:upd.area||old.area,status:"todo",priority:repri?upd.priority:old.priority,due:nd,start:ns,remind:"",repeat:old.repeat,type:"task",parent:old.parent,next:old.next,waiting:"",checklist:(Array.isArray(c.checklist)?c.checklist:[]).map(i=>({t:i.t,d:false})),note:"",asOf:"",order:nextOrder("todo"),createdAt:now(),updatedAt:now(),source:"repeat",idea:c.idea||""};
+    upd.repeat="";back.repeat=old.repeat;upd.repeatNext=nref.id;back.repeatNext=c.repeatNext||"";
+    changes.push("Repeats "+rep(old.repeat).s.toLowerCase()+": next one due "+fmtD(nd));
+  }
+  if(moved){upd.order=nextOrder(upd.status);back.order=Number(c.order)||0}
+  if(opt.reviewed){upd.reviewedAt=now();back.reviewedAt=c.reviewedAt||""}
+  upd.updatedAt=now();
+  const rec={card:c.id,title:upd.title||c.title,from:old.status,to:moved?upd.status:old.status,comment:comment,at:now(),
+    kind:moved?"move":repri?"priority":changes.length?"edit":opt.reviewed?"review":"note"};
+  if(repri){rec.pFrom=old.priority;rec.pTo=upd.priority}
+  if(changes.length)rec.changes=changes.join("; ");
+  if(opt.reviewed)rec.reviewed=true;
+  try{
+    const mref=db.collection("moves").doc();
+    await mref.set(rec);
+    await db.doc("cards/"+c.id).update(upd);
+    if(nref){await nref.set(nextCard);await db.collection("moves").add({card:nref.id,title:nextCard.title,from:"",to:"todo",pTo:nextCard.priority,comment:"",changes:"Next "+rep(old.repeat).s.toLowerCase()+" card, created when the last one was completed",at:now(),kind:"created"})}
+    const label=moved?"Moved to "+colName(upd.status)+(repri?" · "+(upd.priority||"no priority"):"")+(nref?" · next one created":""):repri?(upd.priority?"Priority set to "+upd.priority:"Priority cleared"):opt.reviewed?"Reviewed":"Saved";
+    if(!opt.silent&&!(opt.silentReview&&rec.kind==="review"))toast(label,async()=>{back.updatedAt=now();await db.doc("cards/"+c.id).update(back);await mref.delete();if(nref)await nref.delete()});
+    if(moved&&!opt.norules&&(upd.parent!==undefined?upd.parent:old.parent))await epicRules(upd.parent!==undefined?upd.parent:old.parent,c.id,upd.status);
+    return true;
+  }catch(e){fail(e);return false}
+}
+async function epicRules(eid,cid,to){
+  const e=cards.find(x=>x.id===eid&&isEpic(x));if(!e)return;
+  if(to==="doing"&&rule("epicstart")&&["sort","todo","hold","waiting"].includes(e.status)){
+    if(await saveCard(e,{status:"doing"},{rule:"Rule: a sub-task started",silent:true,norules:true}))toast("Epic “"+e.title+"” moved to In progress, as its first sub-task started");
+    return;
+  }
+  if(FIN.includes(to)&&rule("epicdone")&&!FIN.includes(e.status)){
+    const ks=kids(eid).map(k=>k.id===cid?Object.assign({},k,{status:to}):k);
+    if(ks.length&&ks.every(k=>FIN.includes(k.status))&&ks.some(k=>k.status==="done")){
+      if(await saveCard(e,{status:"done"},{rule:"Rule: every sub-task finished",silent:true,norules:true}))toast("Every sub-task is finished, so epic “"+e.title+"” is complete");
+    }
+  }
+}
+async function createCard(f,quiet){
+  const ts=now(),st=f.status||"todo",order=nextOrder(st);
+  try{
+    const ref=db.collection("cards").doc();
+    await ref.set({title:f.title,area:f.area||AREAS[0].k,assignee:f.assignee||"",status:st,priority:f.priority||"",due:f.due||"",start:f.start||"",remind:f.remind||"",repeat:f.type==="epic"?"":(f.repeat||""),type:f.type||"task",parent:f.type==="epic"?"":(f.parent||""),next:f.next||"",waiting:f.waiting||"",checklist:[],note:"",asOf:"",order:order,createdAt:ts,updatedAt:ts,source:f.idea?"idea":"added",idea:f.idea||""});
+    await db.collection("moves").add({card:ref.id,title:f.title,from:"",to:st,pTo:f.priority||"",comment:f.comment||"",at:ts,kind:"created"});
+    if(!quiet)toast(f.type==="epic"?"Epic added":"Card added");
+    return ref.id;
+  }catch(e){fail(e);return null}
+}
+
+/* ================= small dialogs ================= */
+let ovFocus=null;
+function openOv(html){if(!$("ov").classList.contains("on"))ovFocus=document.activeElement;$("pn").className="panel";$("pn").innerHTML=html;$("ov").classList.add("on");const f=$("pn").querySelector("textarea,input,select");if(f)f.focus()}
+function closeOv(){$("ov").classList.remove("on");$("pn").innerHTML="";if(ovFocus&&document.contains(ovFocus))try{ovFocus.focus()}catch(_){}}
+$("ov").addEventListener("click",e=>{if(e.target===$("ov"))closeOv()});
+function openMove(c,to){
+  if(readOnly||!db)return;
+  openOv(`<h2>Move card</h2>
+    <p class="sub">${esc(c.title)}<br><b>${esc(colName(c.status))}</b> → <b>${esc(colName(to))}</b></p>
+    <label for="mc">What happened? <span>optional · Claude reads this</span></label>
+    <textarea class="fld" id="mc" placeholder="e.g. Finished the first version, now waiting on feedback"></textarea>
+    <div class="fg"><div><label for="mp">Priority</label><select class="fld" id="mp">${priOpts(c.priority||"")}</select></div>
+    ${to==="waiting"?`<div><label for="mw">Waiting on</label><input class="fld" id="mw" value="${esc(c.waiting||"")}"></div>`:""}</div>
+    ${FIN.includes(to)?(c.repeat?`<p class="note" style="margin-top:10px">This card repeats ${esc(rep(c.repeat).n.toLowerCase())}. Completing it creates the next one.</p>`:""):`<label for="md">Due date</label><input class="fld" type="date" id="md" value="${esc(c.due||"")}">${dchips("md")}`}
+    <div class="row"><button class="btn line" id="mx">Cancel</button><button class="btn pri" id="mo">Move card</button></div>`);
+  $("mx").onclick=closeOv;
+  $("mo").onclick=()=>{const f={status:to,comment:$("mc").value.trim(),priority:$("mp").value};if($("mw"))f.waiting=$("mw").value.trim();if($("md"))f.due=$("md").value;closeOv();saveCard(c,f)};
+}
+function openComplete(c){
+  openOv(`<h2>Mark complete</h2><p class="sub">${esc(c.title)}</p>
+    <label for="cc">What was the outcome? <span>optional</span></label><textarea class="fld" id="cc"></textarea>
+    ${c.repeat?`<p class="note">This card repeats ${esc(rep(c.repeat).n.toLowerCase())}. Completing it creates the next one.</p>`:""}
+    <div class="row"><button class="btn line" id="cx">Cancel</button><button class="btn pri" id="co">Complete</button></div>`);
+  $("cx").onclick=closeOv;
+  $("co").onclick=()=>{const t=$("cc").value.trim();closeOv();saveCard(c,{status:"done",comment:t})};
+}
+$("setb").onclick=()=>{
+  const ro=readOnly||!db;
+  openOv(`<h2>Settings</h2>
+    <div class="fg"><div><label for="s-wip">In-progress limit <span>tasks before the board warns you</span></label><input class="fld" type="number" id="s-wip" min="1" max="15" value="${settings.wip}"></div>
+    <div><label for="s-st">Flag a card as idle after <span>days with no update</span></label><input class="fld" type="number" id="s-st" min="3" max="90" value="${settings.stale}"></div></div>
+    <h3>Automation rules</h3><p class="sub" style="margin-top:4px">Rules run when you move a card. Everything a rule changes shows in the card's history, marked “Rule”.</p>
+    <ul class="rl">${RULES.map(r=>`<li><label><input type="checkbox" data-rule="${r.k}"${rule(r.k)?" checked":""}${ro?" disabled":""}><b>${esc(r.n)}</b><span>${esc(r.t)}</span></label></li>`).join("")}</ul>
+    <h3>Reminders</h3><p class="sub" style="margin-top:6px">${reminders&&reminders.text?esc(reminders.text):"Cards with a reminder date are listed on the Focus tab on that day."} Reminders by email or phone aren't built yet.</p>
+    <div class="row"><button class="btn line" id="sx">Cancel</button>${ro?"":'<button class="btn pri" id="so">Save</button>'}</div>`);
+  $("sx").onclick=closeOv;
+  const so=$("so");if(so)so.onclick=async()=>{
+    const w=Math.min(15,Math.max(1,parseInt($("s-wip").value,10)||3)),s=Math.min(90,Math.max(3,parseInt($("s-st").value,10)||14));
+    const rules={};for(const b of $("pn").querySelectorAll("[data-rule]"))rules[b.dataset.rule]=b.checked;
+    closeOv();
+    try{await db.doc("meta/settings").set({wip:w,stale:s,rules:rules,updatedAt:now()});toast("Settings saved")}catch(e){fail(e)}
+  };
+};
+function summary(){
+  const L=[((window.__BOARD||{}).name||"Board")+" · "+new Date().toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"}),""];
+  for(const cl of COLS){
+    const list=cards.filter(c=>c.status===cl.k).sort(byPri);if(!list.length)continue;
+    L.push(cl.n+" ("+list.length+")");
+    for(const c of list){
+      if(FIN.includes(cl.k)){L.push("- "+(isEpic(c)?"[Epic] ":"")+c.title);continue}
+      const bits=[(c.priority?"["+c.priority+"] ":"")+(isEpic(c)?"[Epic] ":"")+c.title];
+      const ep=epicOf(c);if(ep)bits.push("epic: "+ep.title);
+      if(isEpic(c)){const p=prog(c.id);bits.push(p.done+"/"+p.total+" sub-tasks done")}
+      if(c.next)bits.push("next: "+c.next);
+      if(c.start)bits.push("start "+fmtD(c.start));
+      if(c.due)bits.push("due "+fmtD(c.due));
+      if(c.repeat)bits.push("repeats "+rep(c.repeat).s.toLowerCase());
+      if(c.waiting)bits.push("waiting on "+c.waiting);
+      const x=meta[c.id];if(x&&x.lastComment)bits.push("last note: "+x.lastComment);
+      L.push("- "+bits.join(" · "));
+    }
+    L.push("");
+  }
+  return L.join("\n").trim();
+}
+$("copy").onclick=async()=>{
+  const s=summary();
+  try{await navigator.clipboard.writeText(s);toast("Summary copied. Paste it to Claude or anyone else.")}
+  catch(_){openOv(`<h2>Board summary</h2><p class="sub">Select all and copy.</p><textarea class="fld" id="sumt" style="min-height:300px" readonly>${esc(s)}</textarea><div class="row"><button class="btn pri" id="sumx">Close</button></div>`);$("sumx").onclick=closeOv;$("sumt").select()}
+};
+function toast(t,undo){
+  const el=$("toast"),b=$("tu");
+  $("tt").textContent=t;b.style.display=undo?"":"none";
+  b.onclick=async()=>{el.classList.remove("on");clearTimeout(tt);try{if(undo)await undo()}catch(e){fail(e)}};
+  el.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("on"),7000);
+}
+
+/* ================= calendar export ================= */
+const icsEsc=s=>String(s||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+const stamp=d=>d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+const fold=l=>{let o="";while(l.length>73){o+=l.slice(0,73)+"\r\n ";l=l.slice(73)}return o+l};
+function vevent(c){
+  const st=c.start&&c.start<=c.due?c.start:c.due,end=plus(pd(c.due),1);
+  const L=["BEGIN:VEVENT","UID:"+c.id+"@open-items-board","DTSTAMP:"+stamp(new Date()),"DTSTART;VALUE=DATE:"+c.due.replace(/-/g,""),"DTEND;VALUE=DATE:"+end.replace(/-/g,""),
+    "SUMMARY:"+icsEsc((c.priority?"["+c.priority+"] ":"")+c.title),
+    "DESCRIPTION:"+icsEsc([c.next?"Next: "+c.next:"",st!==c.due?"Started: "+fmtD(st):"",c.waiting?"Waiting on: "+c.waiting:"","Board: "+BOARD_URL].filter(Boolean).join("\n")),
+    "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEsc("Due today: "+c.title),"TRIGGER:PT9H","END:VALARM"];
+  const r=pd(c.remind);
+  if(r&&c.remind!==c.due){r.setHours(9,0,0,0);L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEsc("Reminder: "+c.title),"TRIGGER;VALUE=DATE-TIME:"+stamp(r),"END:VALARM")}
+  L.push("END:VEVENT");return L;
+}
+const ics=list=>["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Taskboard//EN","CALSCALE:GREGORIAN",...list.flatMap(vevent),"END:VCALENDAR"].map(fold).join("\r\n")+"\r\n";
+async function saveIcs(list,name){
+  if(!dl){say("Calendar export isn't available in this view.");return}
+  list=list.filter(c=>pd(c.due));
+  if(!list.length){toast("Give the card a due date first");return}
+  try{await dl.save({filename:name,data:ics(list)});toast("Calendar file saved. Open it to add the dates to your calendar.")}
+  catch(e){if(e&&e.code==="declined")return;if(e&&e.code==="host_unavailable"){say("This app can't save files. Open the board in a browser to export.");return}say("Couldn't save the calendar file.")}
+}
+
+/* ================= events ================= */
+const board=$("bd");
+board.addEventListener("dragstart",e=>{const el=e.target.closest(".card");if(!el||readOnly)return;dragId=el.dataset.id;el.classList.add("drag");e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",dragId)}catch(_){}});
+board.addEventListener("dragend",()=>{dragId=null;for(const c of board.querySelectorAll(".over,.drag"))c.classList.remove("over","drag");if(pend){pend=false;draw()}});
+board.addEventListener("dragover",e=>{const c2=e.target.closest(".col");if(!c2||!dragId)return;e.preventDefault();e.dataTransfer.dropEffect="move";for(const c of board.querySelectorAll(".over"))if(c!==c2)c.classList.remove("over");c2.classList.add("over")});
+board.addEventListener("dragleave",e=>{const c2=e.target.closest(".col");if(c2&&!c2.contains(e.relatedTarget))c2.classList.remove("over")});
+board.addEventListener("drop",e=>{const c2=e.target.closest(".col");if(!c2||!dragId)return;e.preventDefault();const c=cards.find(x=>x.id===dragId),to=c2.dataset.col;if(c&&c.status!==to)openMove(c,to)});
+board.addEventListener("click",e=>{
+  const mn=e.target.closest("[data-col-min]");if(mn){collapsed.add(mn.dataset.colMin);saveCollapsed();renderBoard();return}
+  const ex=e.target.closest(".col.min");if(ex){collapsed.delete(ex.dataset.col);saveCollapsed();renderBoard();return}
+  const qa=e.target.closest("[data-qa]");if(qa){openCard(null,"f-title",{status:qa.dataset.qa,area:F.area!=="all"?F.area:AREAS[0].k,parent:F.epic!=="all"&&F.epic!=="none"?F.epic:""});return}
+  const el=e.target.closest(".card");if(el)openCard(el.dataset.id);
+});
+board.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.classList&&e.target.classList.contains("card")){e.preventDefault();openCard(e.target.dataset.id)}});
+document.addEventListener("click",e=>{
+  const q=e.target.closest(".qd");
+  if(q){
+    const inp=$(q.dataset.t);if(!inp)return;const t=today();let v="";
+    const k=q.dataset.d,due=q.dataset.due?pd(($(q.dataset.due)||{}).value):null;
+    if(k==="today")v=toStr(t);else if(k==="tom")v=plus(t,1);else if(k==="mon")v=nextMon();else if(k==="week")v=plus(t,7);
+    else if(k==="before"||k==="ondue"){if(!due){toast("Set a due date first");return}v=k==="ondue"?toStr(due):plus(due,-1)}
+    inp.value=v;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}));return;
+  }
+  const sz=e.target.closest("[data-snooze]");if(sz){const c=cards.find(x=>x.id===sz.dataset.snooze);if(c)saveCard(c,{due:plus(today(),sz.dataset.to==="week"?7:1)});return}
+  if(e.target.closest("#icsall")){saveIcs(cards.filter(c=>LIVE.includes(c.status)),"open-items-due-dates.ics");return}
+  const ifl=e.target.closest("[data-if]");if(ifl){ideaFilter=ifl.dataset.if;renderIdeas();return}
+  const mk=e.target.closest("[data-mk]");if(mk){makeTask(mk.dataset.mk);return}
+  const sg=e.target.closest("[data-sug]");if(sg){suggest(sg.dataset.sug);return}
+  const ie=e.target.closest("[data-iedit]");if(ie){editIdea(ie.dataset.iedit);return}
+  const ia=e.target.closest("[data-iarch]");if(ia){archiveIdea(ia.dataset.iarch);return}
+  const iv=e.target.closest("[data-iview]");if(iv){if($("dw").classList.contains("on"))closeDrawer(true);if(view!=="ideas")location.hash="ideas";viewIdea(iv.dataset.iview);return}
+  const o=e.target.closest("[data-open]");
+  if(o&&!board.contains(o)){
+    if($("dw").classList.contains("on")&&drawer.dirty&&o.closest("#dwp")){const n=$("dnote");if(n)n.textContent="Save or cancel your changes first";return}
+    if($("ov").classList.contains("on"))closeOv();
+    openCard(o.dataset.open,o.dataset.f||null);return;
+  }
+  const d=e.target.closest("[data-done]");if(d){const c=cards.find(x=>x.id===d.dataset.done);if(c)openComplete(c);return}
+  const gf=e.target.closest("[data-gofilter]");if(gf){F={area:"all",pri:"all",epic:"all",q:"",overdue:false,stale:false,nonext:gf.dataset.gofilter==="nonext"};$("q").value="";syncTools();location.hash="board";if(gf.dataset.gofilter!=="nonext"){const k=gf.dataset.gofilter;collapsed.delete(k);saveCollapsed()}draw()}
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){if($("ov").classList.contains("on"))closeOv();else if($("dw").classList.contains("on"))closeDrawer(false);return}
+  const t=e.target,typing=t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable);
+  if(!typing&&view==="ideas"&&(e.ctrlKey||e.metaKey)&&(e.key==="z"||e.key==="Z")&&!$("ov").classList.contains("on")){e.preventDefault();strokes.pop();paint(cx,strokes,1);saveDraft();return}
+  if(!typing&&t&&t.dataset&&t.dataset.iview&&(e.key==="Enter"||e.key===" ")){e.preventDefault();viewIdea(t.dataset.iview);return}
+  if(typing||e.metaKey||e.ctrlKey||e.altKey||$("ov").classList.contains("on")||$("dw").classList.contains("on"))return;
+  if(e.key==="/"){e.preventDefault();if(!TOOLV.includes(view))location.hash="board";setTimeout(()=>$("q").focus(),0)}
+  else if(e.key==="n"||e.key==="N"){e.preventDefault();$("add").click()}
+});
+/* ================= team, quick add, paste a list, weekly update ================= */
+const ME=window.__ME||{id:"",name:""},MEMBERS=window.__MEMBERS||[],WS=window.__WS||{};
+const member=id=>MEMBERS.find(m=>m.id===id);
+const firstName=n=>String(n||"").trim().split(/\s+/)[0]||"";
+const initials=n=>String(n||"?").trim().split(/\s+/).map(w=>w[0]||"").slice(0,2).join("").toUpperCase();
+const hue=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))%360;return h};
+const av=(id,big)=>{const m=member(id);if(!m)return"";return `<span class="av${big?" lg":""}" style="background:hsl(${hue(m.id)} 55% 40%)" title="${esc(m.name)}" aria-label="Owner: ${esc(m.name)}">${esc(initials(m.name))}</span>`};
+const whoName=id=>!id?"nobody":id===ME.id?"you":(member(id)||{}).name||"a former member";
+const whoOpts=cur=>'<option value="">Nobody yet</option>'+MEMBERS.map(m=>`<option value="${esc(m.id)}"${m.id===cur?" selected":""}>${esc(m.name)}${m.id===ME.id?" (you)":""}</option>`).join("");
+const isAdmin=()=>WS.role==="owner"||WS.role==="admin";
+function setBoardName(){const n=(window.__BOARD||{}).name||"Board";$("bname").textContent=n;document.title=n+" · "+(window.__APP||"Taskboard")}
+setBoardName();window.addEventListener("tb:board",setBoardName);
+$("me").innerHTML=av(ME.id,true)||esc(initials(ME.name));
+$("fw").innerHTML='<option value="all">Everyone</option><option value="me">My cards</option><option value="none">No owner</option>'+MEMBERS.filter(m=>m.id!==ME.id).map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+$("fw").hidden=MEMBERS.length<2;
+$("fw").addEventListener("change",e=>{F.who=e.target.value;syncTools();renderView(true)});
+
+/* ---- quick add: plain English with p1, fri, @name, #area, "waiting on X" ---- */
+const WDAY="sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:s|nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?";
+const MONS=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+const MONTH="jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+function dateFrom(d,m){const T=today();let y=T.getFullYear();let x=new Date(y,m,d);if(x.getMonth()!==m)return"";if(days(x,T)>14)x=new Date(y+1,m,d);return toStr(x)}
+function parseQuick(text){
+  let t=" "+String(text||"").replace(/\s+/g," ")+" ";const r={};let m;
+  const cut=re=>{const x=t.match(re);if(x)t=t.slice(0,x.index)+" "+t.slice(x.index+x[0].length);return x};
+  if((m=cut(/\s(?:!!|urgent|asap)(?=\s)/i)))r.priority="P1";
+  if((m=cut(/\sp([0-3])(?=\s)/i)))r.priority="P"+m[1];
+  if((m=cut(/\s@([\w.-]+)(?=\s)/))){const k=m[1].toLowerCase();const hit=k==="me"?member(ME.id)||ME:MEMBERS.find(x=>firstName(x.name).toLowerCase()===k||String(x.email||"").split("@")[0].toLowerCase()===k)||MEMBERS.find(x=>x.name.toLowerCase().startsWith(k));if(hit)r.assignee=hit.id;else{r.unknownWho=m[1];t+=" @"+m[1]+" "}}
+  if((m=cut(/\s#([\w-]+)(?=\s)/))){const k=m[1].toLowerCase();const hit=AREAS.find(a=>a.k===k)||AREAS.find(a=>a.n.toLowerCase().startsWith(k)||String(a.s||"").toLowerCase().startsWith(k));if(hit)r.area=hit.k;else{r.unknownArea=m[1];t+=" #"+m[1]+" "}}
+  if((m=cut(/\swaiting (?:on|for) (.+?)(?=\s+(?:by|due|on|today|tomorrow|tmr|next|in \d)\s|\s*$)/i)))r.waiting=m[1].trim().replace(/[.,;]$/,"");
+  const pre="\\s(?:by |due |on |before )?";const T=today();
+  if((m=cut(new RegExp(pre+"(?:today|tonight|eod)(?=\\s)","i"))))r.due=toStr(T);
+  else if((m=cut(new RegExp(pre+"(?:tomorrow|tmrw?)(?=\\s)","i"))))r.due=plus(T,1);
+  else if((m=cut(new RegExp(pre+"next week(?=\\s)","i"))))r.due=nextMon();
+  else if((m=cut(new RegExp(pre+"in (\\d{1,3}) (days?|weeks?)(?=\\s)","i"))))r.due=plus(T,+m[1]*(/^w/i.test(m[2])?7:1));
+  else if((m=cut(new RegExp(pre+"(next )?("+WDAY+")(?=\\s)","i")))){const want=["sun","mon","tue","wed","thu","fri","sat"].indexOf(m[2].slice(0,3).toLowerCase());let add=(want-T.getDay()+7)%7;if(m[1]&&add===0)add=7;r.due=plus(T,add)}
+  else if((m=cut(new RegExp(pre+"(\\d{4})-(\\d{2})-(\\d{2})(?=\\s)","i"))))r.due=`${m[1]}-${m[2]}-${m[3]}`;
+  else if((m=cut(new RegExp(pre+"(\\d{1,2})(?:st|nd|rd|th)? ("+MONTH+")(?=\\s)","i"))))r.due=dateFrom(+m[1],MONS.indexOf(m[2].slice(0,3).toLowerCase()));
+  else if((m=cut(new RegExp(pre+"("+MONTH+") (\\d{1,2})(?:st|nd|rd|th)?(?=\\s)","i"))))r.due=dateFrom(+m[2],MONS.indexOf(m[1].slice(0,3).toLowerCase()));
+  else if((m=cut(new RegExp(pre+"(\\d{1,2})/(\\d{1,2})(?=\\s)","i"))))r.due=dateFrom(+m[1],+m[2]-1);
+  if(r.due==="")delete r.due;
+  let title=t.replace(/\s+/g," ").trim().replace(/\s+(?:by|on|due|before)$/i,"").trim();
+  r.title=title?title[0].toUpperCase()+title.slice(1):"";
+  return r;
+}
+function quickChips(r){
+  const out=[];
+  if(r.priority)out.push(pill(r.priority));
+  if(r.due)out.push(`<span class="qc">Due ${esc(fmtD(r.due))}</span>`);
+  if(r.assignee)out.push(`<span class="qc">${av(r.assignee)} ${esc(firstName(whoName(r.assignee)))}</span>`);
+  if(r.area)out.push(`<span class="qc">${esc(area(r.area).n)}</span>`);
+  if(r.waiting)out.push(`<span class="qc">Waiting on ${esc(r.waiting)}</span>`);
+  if(r.unknownWho)out.push(`<span class="qc warn">No teammate called @${esc(r.unknownWho)}</span>`);
+  if(r.unknownArea)out.push(`<span class="qc warn">No area called #${esc(r.unknownArea)}</span>`);
+  return out.join("");
+}
+const QA_TIP='<span>Type a card and press Enter. Add <b>p1</b>, <b>fri</b> or <b>20 dec</b>, <b>@name</b>, <b>#area</b> or <b>waiting on Legal</b>.</span>';
+$("qap").innerHTML=QA_TIP;$("qap").classList.add("tip");
+$("qa").addEventListener("input",()=>{const v=$("qa").value.trim();$("qap").classList.toggle("tip",!v);$("qap").innerHTML=v?(quickChips(parseQuick(v))||'<span class="qc">Plain card</span>'):QA_TIP});
+async function quickAdd(){
+  const v=$("qa").value.trim();if(!v)return;
+  if(readOnly||!db){say("Saving isn't available in this view.");return}
+  const r=parseQuick(v);if(!r.title){$("qap").innerHTML='<span class="qc warn">Add a few words for the card title.</span>';return}
+  const id=await createCard({title:r.title.slice(0,200),priority:r.priority||"",due:r.due||"",area:r.area||(F.area!=="all"?F.area:AREAS[0].k),assignee:r.assignee!==undefined?r.assignee:ME.id,status:r.waiting?"waiting":"todo",waiting:r.waiting||""},true);
+  if(id){$("qa").value="";$("qap").innerHTML=QA_TIP;toast("Added: "+r.title.slice(0,60));if(view!=="board"&&view!=="table")show("board")}
+}
+$("qa").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();quickAdd()}});
+$("qadd").onclick=quickAdd;
+
+/* ---- paste a list (or a photo of notes) into cards ---- */
+$("dump").onclick=openDump;
+function openDump(){
+  if(readOnly||!db){say("Saving isn't available in this view.");return}
+  const ai=!!sampler;
+  openOv(`<h2>Turn notes into cards</h2>
+  <p class="sub">${ai?"Paste meeting notes, an email or a to-do list, or add a photo of handwritten notes. Claude picks out the actions and you choose which to keep.":"Paste a list. Each line becomes a card. Add p1, fri, @name or #area to a line to set those too."}</p>
+  <label for="dt" class="lbl">Notes</label>
+  <textarea class="fld" id="dt" rows="8" placeholder="Send the Q1 numbers to finance by thu p1&#10;Book the offsite venue @sara&#10;Waiting on IT for laptop access"></textarea>
+  ${ai?'<label class="lbl" for="dimg">Photo of notes (optional)</label><input type="file" id="dimg" accept="image/png,image/jpeg,image/webp">':""}
+  <p class="w" id="dmsg" role="status"></p>
+  <div class="row"><button class="btn line" id="dx">Cancel</button><button class="btn pri" id="dgo">Find the cards</button></div>`);
+  $("dx").onclick=closeOv;
+  $("dgo").onclick=async()=>{
+    const text=$("dt").value.trim(),file=ai&&$("dimg")&&$("dimg").files[0];
+    if(!text&&!file){$("dmsg").textContent="Paste some notes first.";return}
+    let list;
+    if(ai){
+      $("dgo").disabled=true;$("dmsg").textContent="Claude is reading your notes. This can take up to a minute.";
+      const prompt=`TASK: braindump
+Turn the notes below${file?" and the attached photo of notes":""} into cards for a team task board. Include only real actions someone still has to do. Skip context, greetings and anything already done.
+Today is ${toStr(today())}, a ${today().toLocaleDateString("en",{weekday:"long"})}.
+Areas, use the key: ${AREAS.map(a=>a.k+" = "+a.n).join(", ")}.
+People on the team: ${MEMBERS.map(m=>m.name).join(", ")||"(just one person)"}.
+Priorities: P0 critical, P1 high, P2 medium, P3 low, or "" when the notes don't say.
+Reply as {"cards":[{"title":"short action title, under 80 characters","area":"area key or empty","priority":"","due":"YYYY-MM-DD or empty","owner":"a team member's name or empty","waiting":"who or what it waits on, or empty","next":"the first step, or empty"}]}, at most 20 cards.
+Never invent deadlines, owners, names or numbers the notes don't state.
+TEXT START
+${text.slice(0,20000)}
+TEXT END`;
+      try{const out=await sampler.json(prompt,file?{images:[file]}:{});list=(out&&Array.isArray(out.cards)?out.cards:[]).map(x=>({title:String(x.title||"").slice(0,200),area:AREAS.some(a=>a.k===x.area)?x.area:"",priority:PRI.some(p=>p.k===x.priority)?x.priority:"",due:/^\d{4}-\d{2}-\d{2}$/.test(x.due||"")?x.due:"",assignee:(MEMBERS.find(m=>x.owner&&m.name.toLowerCase()===String(x.owner).toLowerCase())||MEMBERS.find(m=>x.owner&&firstName(m.name).toLowerCase()===firstName(x.owner).toLowerCase())||{}).id||"",waiting:String(x.waiting||"").slice(0,80),next:String(x.next||"").slice(0,140)})).filter(x=>x.title)}
+      catch(e){$("dgo").disabled=false;$("dmsg").textContent=(e&&e.message)||"That didn't work. Try again.";return}
+    }else{
+      list=text.split(/\r?\n/).map(l=>l.replace(/^\s*(?:[-*•·]|\d+[.)]|\[[ x]\])\s*/i,"").trim()).filter(Boolean).slice(0,50).map(l=>{const r=parseQuick(l);return{title:r.title,area:r.area||"",priority:r.priority||"",due:r.due||"",assignee:r.assignee||"",waiting:r.waiting||"",next:""}}).filter(x=>x.title);
+    }
+    if(!list.length){$("dgo").disabled=false;$("dmsg").textContent="I couldn't find any actions in that. Try a plain list, one task per line.";return}
+    dumpPick(list);
+  };
+  setTimeout(()=>$("dt").focus(),30);
+}
+function dumpPick(list){
+  const defArea=F.area!=="all"?F.area:AREAS[0].k;
+  openOv(`<h2>${list.length} card${list.length>1?"s":""} found</h2><p class="sub">Untick any you don't want, fix anything that's off, then add them to To sort.</p>
+  <div class="dlist">${list.map((x,k)=>`<div class="drow">
+    <input type="checkbox" checked data-dk="${k}" aria-label="Keep card ${k+1}">
+    <input class="fld" id="dk-t${k}" value="${esc(x.title)}" aria-label="Title">
+    <select class="fld" id="dk-p${k}" aria-label="Priority">${priOpts(x.priority)}</select>
+    <input class="fld" type="date" id="dk-d${k}" value="${esc(x.due)}" aria-label="Due date">
+    <select class="fld" id="dk-w${k}" aria-label="Owner">${whoOpts(x.assignee)}</select>
+    <select class="fld" id="dk-a${k}" aria-label="Area">${areaOpts(x.area||defArea)}</select>
+    ${x.waiting||x.next?`<p class="w dmeta">${x.waiting?"Waiting on "+esc(x.waiting):""}${x.waiting&&x.next?" · ":""}${x.next?"Next: "+esc(x.next):""}</p>`:""}
+  </div>`).join("")}</div>
+  <div class="row"><button class="btn line" id="dx">Cancel</button><button class="btn pri" id="dadd">Add cards</button></div>`);
+  $("pn").className="panel wide";
+  $("dx").onclick=closeOv;
+  $("dadd").onclick=async()=>{
+    const rows=list.map((x,k)=>({x,k,on:$("pn").querySelector(`[data-dk="${k}"]`).checked,title:$("dk-t"+k).value.trim(),priority:$("dk-p"+k).value,due:$("dk-d"+k).value,assignee:$("dk-w"+k).value,area:$("dk-a"+k).value})).filter(r=>r.on&&r.title);
+    closeOv();let n=0;
+    for(const r of rows){
+      const id=await createCard({title:r.title.slice(0,200),priority:r.priority,due:r.due,assignee:r.assignee,area:r.area,status:r.x.waiting?"waiting":"sort",waiting:r.x.waiting,next:r.x.next},true);if(id)n++}
+    if(n){toast(n+" card"+(n>1?"s":"")+" added");show("board")}
+  };
+}
+
+/* ---- weekly update ---- */
+$("wkup").onclick=()=>openWeekly(false);
+function weeklyText(mine){
+  const since=Date.now()-7*864e5,end=plus(today(),7),td=toStr(today());
+  const keep=c=>!mine||c.assignee===ME.id;
+  const doneIds=new Set(moves.filter(m=>m.to==="done"&&m.from!=="done"&&Date.parse(m.at)>=since).map(m=>m.card));
+  const T=tasks().filter(keep);
+  const done=T.filter(c=>c.status==="done"&&doneIds.has(c.id));
+  const doing=T.filter(c=>c.status==="doing");
+  const waiting=T.filter(c=>c.status==="waiting");
+  const late=T.filter(c=>LIVE.includes(c.status)&&c.due&&c.due<td);
+  const soon=T.filter(c=>LIVE.includes(c.status)&&c.due&&c.due>=td&&c.due<=end).sort((a,b)=>a.due<b.due?-1:1);
+  const who=c=>MEMBERS.length>1&&!mine&&c.assignee?" ("+firstName(whoName(c.assignee))+")":"";
+  const sec=(h,list,fn)=>list.length?`${h} (${list.length})\n`+list.map(c=>"- "+c.title+who(c)+(fn?fn(c):"")).join("\n")+"\n\n":"";
+  const name=(window.__BOARD||{}).name||"Board";
+  let out=`Weekly update: ${name}${mine?" (my cards)":""}, week to ${fmtD(td)}\n\n`;
+  out+=sec("Done this week",done);
+  out+=sec("In progress",doing,c=>c.next?" — next: "+c.next:"");
+  out+=sec("Waiting on others",waiting,c=>c.waiting?" — waiting on "+c.waiting:"");
+  out+=sec("Overdue",late,c=>" — was due "+fmtD(c.due));
+  out+=sec("Due in the next 7 days",soon,c=>" — "+fmtD(c.due));
+  if(!done.length&&!doing.length&&!waiting.length&&!late.length&&!soon.length)out+="Nothing moved this week.\n";
+  return out.trim()+"\n";
+}
+function openWeekly(mine){
+  openOv(`<h2>Weekly update</h2><p class="sub">Built from what moved on this board in the last 7 days. Edit it, then copy it into an email or chat.</p>
+  <div class="row" style="justify-content:flex-start;margin-top:0"><button class="tg" id="wkm" aria-pressed="${mine}">Only my cards</button></div>
+  <label class="lbl" for="wkt">Update</label><textarea class="fld" id="wkt" rows="14"></textarea>
+  <p class="w" id="wkmsg" role="status"></p>
+  <div class="row">${sampler?'<button class="btn line" id="wkai">Polish with Claude</button>':""}<button class="btn line" id="wkx">Close</button><button class="btn pri" id="wkc">Copy</button></div>`);
+  $("pn").className="panel wide";
+  $("wkt").value=weeklyText(mine);
+  $("wkm").onclick=()=>openWeekly(!mine);
+  $("wkx").onclick=closeOv;
+  $("wkc").onclick=async()=>{try{await navigator.clipboard.writeText($("wkt").value);$("wkmsg").textContent="Copied."}catch(_){$("wkt").select();$("wkmsg").textContent="Select all and copy it from the box."}};
+  if($("wkai"))$("wkai").onclick=async()=>{
+    $("wkai").disabled=true;$("wkmsg").textContent="Claude is tidying it up…";
+    try{const out=await sampler.json(`TASK: weekly
+Rewrite this weekly status update so it reads well for a manager: short headline summary first, then the sections. Keep every fact, name and date exactly as given. Add nothing that isn't in it.
+Reply as {"text":"the update as plain text"}
+UPDATE START
+${$("wkt").value.slice(0,15000)}
+UPDATE END`);if(out&&out.text)$("wkt").value=String(out.text);$("wkmsg").textContent="Check it before sending."}
+    catch(e){$("wkmsg").textContent=(e&&e.message)||"That didn't work."}
+    $("wkai").disabled=false;
+  };
+}
+
+/* ---- account and board menu ---- */
+$("me").onclick=openMenu;
+function openMenu(){
+  const adm=isAdmin();
+  openOv(`<div class="mhead">${av(ME.id,true)}<div><h2>${esc(ME.name)}</h2><p class="w">${esc(ME.email||"")} · ${esc(WS.name||"")}</p></div></div>
+  <h3 class="mh">People (${MEMBERS.length})</h3>
+  <ul class="mlist">${MEMBERS.map(m=>`<li>${av(m.id)} <span>${esc(m.name)}${m.id===ME.id?" (you)":""}</span><span class="w">${esc(m.role)}</span></li>`).join("")}</ul>
+  ${adm?'<button class="btn line" id="minv">Invite people</button><div id="minvo"></div>':'<p class="w">Ask a workspace admin to invite people.</p>'}
+  <h3 class="mh">This board</h3>
+  <div class="mrow"><button class="btn line" id="mwk">Weekly update</button><button class="btn line" id="mcp">Copy summary</button><button class="btn line" id="mset">Board rules</button></div>
+  <div class="mrow"><button class="btn line" id="mexp">Download a backup</button><button class="btn line" id="mimp">Restore from a backup</button><input type="file" id="mfile" accept="application/json,.json" hidden></div>
+  <p class="w" id="mmsg" role="status"></p>
+  <div class="row"><a class="btn line" href="/">All boards</a><button class="btn line" id="mout">Sign out</button><button class="btn pri" id="mx">Done</button></div>`);
+  $("mx").onclick=closeOv;
+  $("mwk").onclick=()=>openWeekly(false);
+  $("mcp").onclick=()=>{closeOv();$("copy").click()};
+  $("mset").onclick=()=>{closeOv();$("setb").click()};
+  $("mout").onclick=async()=>{try{await TB_API("POST","/api/auth/logout",{})}catch(_){}location.href="/"};
+  if($("minv"))$("minv").onclick=async()=>{
+    try{const r=await TB_API("POST",`/api/workspaces/${WS.id}/invites`,{});const link=location.origin+"/join/"+r.token;
+      $("minvo").innerHTML=`<p class="w">Anyone with this link can join ${esc(WS.name)} for the next ${r.days} days.</p><div class="mrow"><input class="fld" id="mlink" readonly value="${esc(link)}" aria-label="Invite link"><button class="btn pri" id="mcopy">Copy link</button></div>`;
+      $("mcopy").onclick=async()=>{try{await navigator.clipboard.writeText(link);$("mmsg").textContent="Invite link copied."}catch(_){$("mlink").select()}};
+    }catch(e){$("mmsg").textContent=e.message}
+  };
+  $("mexp").onclick=async()=>{try{const data=await TB_API("GET",`/api/boards/${window.__BOARD.id}/export`);await dl.save({filename:(window.__BOARD.name||"board").replace(/[^\w -]+/g,"").trim()+" backup "+toStr(today())+".json",data:JSON.stringify(data,null,1),mimeType:"application/json"});$("mmsg").textContent="Backup downloaded."}catch(e){$("mmsg").textContent=e.message}};
+  $("mimp").onclick=()=>$("mfile").click();
+  $("mfile").onchange=async()=>{
+    const f=$("mfile").files[0];if(!f)return;
+    let data;try{data=JSON.parse(await f.text())}catch(_){data=null}
+    if(!data||typeof data.docs!=="object"){$("mmsg").textContent="That file isn't a board backup.";return}
+    const n=["cards","moves","ideas"].reduce((s,k)=>s+((data.docs[k]||[]).length),0);
+    $("mmsg").innerHTML=`Add ${n} items from “${esc(f.name)}” to this board? Items that already exist are replaced by the backup's version. <button class="btn pri" id="mgo">Restore ${n} items</button>`;
+    $("mgo").onclick=async()=>{$("mgo").disabled=true;try{const r=await TB_API("POST",`/api/boards/${window.__BOARD.id}/import`,{docs:data.docs,areas:data.board&&data.board.areas});$("mmsg").textContent=r.imported+" items restored."}catch(e){$("mmsg").textContent=e.message}};
+  };
+}
+
+$("add").onclick=()=>{if(readOnly||!db){say("Saving isn't available in this view.");return}openCard(null,"f-title",{status:"todo"})};
+$("q").addEventListener("input",e=>{F.q=e.target.value.trim();$("freset").hidden=!filtering();renderView(true)});
+$("fa").innerHTML='<option value="all">All areas</option>'+AREAS.map(a=>`<option value="${a.k}">${esc(a.n)}</option>`).join("");
+$("fp").innerHTML='<option value="all">All priorities</option>'+PRI.map(p=>`<option value="${p.k}">${p.k} · ${p.n}</option>`).join("")+'<option value="none">No priority</option>';
+$("fa").addEventListener("change",e=>{F.area=e.target.value;syncTools();renderView(true)});
+$("fp").addEventListener("change",e=>{F.pri=e.target.value;syncTools();renderView(true)});
+$("fe").addEventListener("change",e=>{F.epic=e.target.value;syncTools();renderView(true)});
+for(const b of document.querySelectorAll("#tools .tg[data-f]"))b.addEventListener("click",()=>{const k=b.dataset.f;F[k]=!F[k];syncTools();renderView(true)});
+$("freset").onclick=()=>{F={area:"all",pri:"all",epic:"all",q:"",overdue:false,stale:false,nonext:false};$("q").value="";syncTools();renderView(true)};
+$("akind").addEventListener("change",renderActivity);
+
+/* ================= views ================= */
+function show(v){
+  v=ALIAS[v]||v;
+  const prev=view;
+  view=VIEWS.includes(v)?v:"board";
+  if(prev!==view)try{window.scrollTo(0,0)}catch(_){}
+  for(const x of VIEWS)$("v-"+x).hidden=x!==view;
+  $("tools").hidden=!TOOLV.includes(view);
+  const tv=TAB_OF[view]||view;
+  for(const a of document.querySelectorAll(".tabs a"))a.dataset.v===tv?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");
+  renderView(true);
+}
+function renderView(entering){
+  $("tfin").setAttribute("aria-pressed",String(T.fin));$("tgp").value=T.group;
+  if(view==="board")renderBoard();
+  else if(view==="table")renderTable();
+  else if(view==="timeline")renderTimeline();
+  else if(view==="focus")renderFocus();
+  else if(view==="ideas")renderIdeas();
+  else if(view==="insights")renderInsights();
+  else if(view==="review"&&(entering||!rv.on))renderReview();
+}
+function draw(){
+  if(dragId){pend=true;return}
+  derive();stats();syncTools();renderView(false);refreshDrawer();
+  const n=ideas.filter(i=>(i.status||"new")==="new").length,ta=document.querySelector('.tabs a[data-v="ideas"]');
+  if(ta)ta.textContent=n?"Ideas · "+n:"Ideas";
+}
+window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
+syncTools();show(location.hash.slice(1));stats();
+
+/* ================= data ================= */
+(async()=>{
+  const timer=setTimeout(()=>{if(!loaded)say("Can't reach the saved board yet. It will appear once the connection returns.")},10000);
+  const C=window.claude;
+  try{db=C&&C.use?await C.use("db"):null}catch(_){db=null}
+  if(!db){clearTimeout(timer);readOnly=true;loaded=true;say("This board couldn't load. Reload the page to try again.");draw();return}
+  db.collection("cards").onSnapshot(s=>{
+    cards=s.docs.map(d=>Object.assign({id:d.id},d.data()));
+    if(!s.metadata.fromCache){loaded=true;clearTimeout(timer);if($("msg").textContent.startsWith("Can't reach"))say("")}
+    draw();
+  },()=>{clearTimeout(timer);loaded=true;say("The board stopped syncing. Reload the page to reconnect.")});
+  db.collection("moves").onSnapshot(s=>{moves=s.docs.map(d=>Object.assign({id:d.id},d.data()));draw()},()=>{});
+  db.collection("ideas").onSnapshot(s=>{ideas=s.docs.map(d=>Object.assign({id:d.id},d.data()));draw()},()=>{});
+  db.doc("meta/reminders").onSnapshot(s=>{reminders=s.exists?s.data():null;draw()},()=>{});
+  db.doc("meta/settings").onSnapshot(s=>{
+    const d=s.exists?s.data():null;
+    settings={wip:(d&&Number(d.wip))||3,stale:(d&&Number(d.stale))||14,rules:(d&&d.rules&&typeof d.rules==="object")?d.rules:{}};
+    draw();
+  },()=>{});
+  try{dl=C.use?await C.use("downloads"):null}catch(_){dl=null}
+  try{sampler=C.use?await C.use("sample"):null;if(sampler){const lim=await sampler.limits().catch(()=>null);canImg=!!(lim&&lim.images)}}catch(_){sampler=null}
+  draw();
+})();
+};
+</script>
+</body>
+</html>

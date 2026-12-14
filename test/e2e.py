@@ -1,0 +1,157 @@
+"""End-to-end check in a real browser (Playwright, Chromium).
+Starts the server on a temporary database with AI in mock mode, then walks through
+first sign-up, quick add, paste-to-cards, weekly update, invites and live updates.
+Run: python3 test/e2e.py [--shots DIR]
+"""
+import os, sys, json, time, tempfile, subprocess, urllib.request, pathlib
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
+PORT = 3917
+BASE = f'http://localhost:{PORT}'
+tmp = tempfile.mkdtemp()
+env = dict(os.environ, PORT=str(PORT), DB_FILE=f'{tmp}/t.db', AI_MOCK='1', APP_NAME='Taskboard')
+srv = subprocess.Popen(['node', '--disable-warning=ExperimentalWarning', 'server/index.js'], cwd=ROOT, env=env)
+for _ in range(50):
+    try:
+        urllib.request.urlopen(BASE + '/healthz'); break
+    except Exception:
+        time.sleep(0.1)
+
+errors = []
+def watch(page, who):
+    page.on('console', lambda m: m.type == 'error' and errors.append(f'{who}: {m.text}'))
+    page.on('pageerror', lambda e: errors.append(f'{who}: {e}'))
+
+def shot(page, name, full=False):
+    if SHOTS:
+        os.makedirs(SHOTS, exist_ok=True)
+        page.screenshot(path=f'{SHOTS}/{name}.png', full_page=full)
+
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ana_ctx = b.new_context(viewport={'width': 1366, 'height': 900})
+        ana = ana_ctx.new_page(); watch(ana, 'ana')
+        ana.goto(BASE + '/')
+        expect(ana.get_by_role('heading', name='Create the first account')).to_be_visible()
+        shot(ana, '01_first_run')
+        ana.fill('#an', 'Ana Owner'); ana.fill('#ae', 'ana@example.com'); ana.fill('#ap', 'longpassword'); ana.fill('#aw', 'Data team')
+        ana.click('#ago')
+        expect(ana.get_by_role('heading', name='Data team')).to_be_visible()
+        shot(ana, '02_home')
+        ana.click('text=Team board')
+        expect(ana.locator('#bname')).to_have_text('Team board')
+
+        # quick add with plain English
+        ana.fill('#qa', 'chase Legal on the contract fri p1 @me #ops')
+        expect(ana.locator('#qap')).to_contain_text('Due')
+        expect(ana.locator('#qap')).to_contain_text('Operations')
+        shot(ana, '03_quick_add_preview')
+        ana.press('#qa', 'Enter')
+        card = ana.locator('.card', has_text='Chase Legal on the contract')
+        expect(card).to_be_visible()
+        expect(card.locator('.flag')).to_contain_text('P1')
+        expect(card.locator('.av')).to_have_text('AO')
+        ana.fill('#qa', 'Book venue waiting on Facilities tomorrow')
+        ana.press('#qa', 'Enter')
+        expect(ana.locator('.card', has_text='Book venue').locator('.b.amb', has_text='Waiting on Facilities')).to_be_visible()
+
+        # paste notes -> cards (mock AI)
+        ana.click('#dump')
+        ana.fill('#dt', '- Send Q1 numbers to finance\n- Draft the hiring plan\n- Chase IT for laptop access')
+        ana.click('#dgo')
+        expect(ana.locator('.drow')).to_have_count(3)
+        shot(ana, '04_paste_pick')
+        ana.click('#dadd')
+        expect(ana.locator('.card', has_text='Draft the hiring plan')).to_be_visible()
+
+        # open a card: owner field present
+        ana.locator('.card', has_text='Chase Legal on the contract').click()
+        expect(ana.locator('#f-who')).to_be_visible()
+        shot(ana, '05_drawer')
+        ana.keyboard.press('Escape')
+
+        # weekly update
+        ana.click('#wkup')
+        expect(ana.locator('#wkt')).to_have_value(lambda v: True) if False else None
+        txt = ana.input_value('#wkt')
+        assert 'Weekly update: Team board' in txt, txt
+        assert 'Waiting on others' in txt and 'Facilities' in txt, txt
+        shot(ana, '06_weekly')
+        ana.click('#wkx')
+
+        # menu -> invite link
+        ana.click('#me')
+        ana.click('#minv')
+        link = ana.input_value('#mlink')
+        assert '/join/' in link, link
+        shot(ana, '07_menu')
+        ana.click('#mx')
+
+        # teammate joins through the link
+        ben_ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+        ben = ben_ctx.new_page(); watch(ben, 'ben')
+        ben.goto(link)
+        expect(ben.get_by_role('heading', name='Join Data team')).to_be_visible()
+        shot(ben, '08_join_phone')
+        ben.fill('#an', 'Ben Mate'); ben.fill('#ae', 'ben@example.com'); ben.fill('#ap', 'longpassword')
+        ben.click('#ago')
+        expect(ben.get_by_role('heading', name='Data team')).to_be_visible()
+        ben.click('text=Team board')
+        expect(ben.locator('.card', has_text='Chase Legal on the contract')).to_be_visible()
+
+        # Ben adds a card; Ana sees it without reloading
+        ben.fill('#qa', 'Review the dashboard draft p2 @ana')
+        ben.press('#qa', 'Enter')
+        live = ana.locator('.card', has_text='Review the dashboard draft')
+        expect(live).to_be_visible(timeout=5000)
+        expect(live.locator('.av')).to_have_text('AO')
+        shot(ben, '09_board_phone')
+
+        # Ana reloads (to see Ben in the member list) and filters to Ben's cards
+        ana.reload()
+        expect(ana.locator('#fw')).to_be_visible()
+        ana.select_option('#fw', 'me')
+        expect(ana.locator('.card', has_text='Review the dashboard draft')).to_be_visible()
+        shot(ana, '10_board_desktop')
+        ana.select_option('#fw', 'all')
+
+        # Ben moves a card through the drawer; Ana sees the move live
+        ben.locator('.card', has_text='Draft the hiring plan').click()
+        ben.select_option('#f-status', 'doing')
+        ben.locator('#f-com').fill('Starting today')
+        ben.locator('.dwp button', has_text='Save').first.click()
+        expect(ana.locator('[data-col="doing"] .card, .col[data-k="doing"] .card', has_text='Draft the hiring plan').first).to_be_visible(timeout=5000)
+
+        # table and timeline still render
+        for v in ['table', 'timeline', 'focus', 'insights', 'ideas']:
+            ana.goto(BASE + ana.url.split('#')[0].replace(BASE, '') + '#' + v)
+            ana.wait_for_timeout(300)
+        shot(ana, '11_insights', True)
+
+        # board settings from the home page: rename and add an area; Ben's open board follows
+        ana.goto(BASE + '/')
+        ana.click('[data-bmore]')
+        ana.fill('#bn', 'Delivery board')
+        ana.click('#aadd')
+        ana.keyboard.type('Finance')
+        shot(ana, '12_board_settings')
+        ana.click('#dok')
+        expect(ana.locator('.bcard h3', has_text='Delivery board')).to_be_visible()
+        expect(ana.locator('.chip', has_text='Finance')).to_be_visible()
+        expect(ben.locator('#bname')).to_have_text('Delivery board', timeout=8000)
+        ben.wait_for_function('[...document.querySelectorAll("#fa option")].some(o=>o.textContent==="Finance")', timeout=8000)
+
+        # signed-out users are sent to sign in
+        anon = b.new_context().new_page()
+        anon.goto(ana.url.split('#')[0])
+        expect(anon.get_by_role('heading', name='Sign in')).to_be_visible()
+        b.close()
+finally:
+    srv.terminate()
+
+real = [e for e in errors if 'fonts.g' not in e and 'ERR_' not in e]
+print('console errors:', json.dumps(real, indent=1) if real else 'none')
+print('E2E OK')

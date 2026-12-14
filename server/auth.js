@@ -1,0 +1,71 @@
+// Passwords (scrypt), session cookies and a small login rate limiter.
+import { scryptSync, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
+
+const SESSION_DAYS = 30;
+export const COOKIE = 'tb_session';
+
+export const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+export const token = (bytes = 32) => randomBytes(bytes).toString('base64url');
+export const newId = () => randomBytes(12).toString('base64url');
+
+export function hashPassword(pw) {
+  const salt = randomBytes(16);
+  const hash = scryptSync(pw, salt, 64, { N: 16384, r: 8, p: 1 });
+  return `scrypt$${salt.toString('base64')}$${hash.toString('base64')}`;
+}
+
+export function checkPassword(pw, stored) {
+  const [kind, salt, hash] = String(stored).split('$');
+  if (kind !== 'scrypt' || !salt || !hash) return false;
+  const want = Buffer.from(hash, 'base64');
+  const got = scryptSync(pw, Buffer.from(salt, 'base64'), want.length, { N: 16384, r: 8, p: 1 });
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
+export function createSession(db, userId) {
+  const raw = token();
+  const now = Date.now();
+  db.prepare('INSERT INTO sessions(token,user_id,created_at,expires_at) VALUES(?,?,?,?)')
+    .run(sha256(raw), userId, now, now + SESSION_DAYS * 864e5);
+  return raw;
+}
+
+export function sessionUser(db, raw) {
+  if (!raw) return null;
+  const row = db.prepare(`SELECT u.id,u.email,u.name,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`).get(sha256(raw));
+  if (!row || row.expires_at < Date.now()) return null;
+  return { id: row.id, email: row.email, name: row.name };
+}
+
+export function endSession(db, raw) {
+  if (raw) db.prepare('DELETE FROM sessions WHERE token=?').run(sha256(raw));
+}
+
+export function sessionCookie(raw, secure, clear = false) {
+  const parts = [`${COOKIE}=${clear ? '' : raw}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
+  parts.push(clear ? 'Max-Age=0' : `Max-Age=${SESSION_DAYS * 86400}`);
+  if (secure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+export function readCookie(req, name) {
+  const h = req.headers.cookie || '';
+  for (const part of h.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return '';
+}
+
+// At most `max` attempts per key in a sliding window.
+export function limiter(max, windowMs) {
+  const hits = new Map();
+  return (key) => {
+    const now = Date.now();
+    const list = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    list.push(now);
+    hits.set(key, list);
+    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < windowMs)) hits.delete(k);
+    return list.length <= max;
+  };
+}

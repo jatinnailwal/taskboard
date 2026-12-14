@@ -1,0 +1,14 @@
+{
+  "name": "taskboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A team task board with Board, Table, Timeline, Focus, Ideas and Insights views, live updates and optional AI.",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "AI_MOCK=1 SIGNUP=open node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "admin": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/admin.js"
+  }
+}

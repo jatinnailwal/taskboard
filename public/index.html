@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taskboard</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f6fa,#070f26);--card:light-dark(#ffffff,#0e1a38);--ink:light-dark(#121a2e,#e8ecf6);--mute:light-dark(#5a6478,#9aa5bd);--line:light-dark(#e3e7f0,#2a3d6e);--navy:#0b1f4b;--acc:#e0115f;--ok:#15803d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.15}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+a{color:inherit}
+.btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.pri:disabled{opacity:.6}
+.btn.line{background:transparent;border:1px solid var(--line)}
+.btn.ghost{background:transparent;color:var(--mute);padding-inline:10px}
+.fld{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-size:16px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
+.err{color:#c0123f;font-weight:600;font-size:14px;min-height:22px;margin:10px 0 0}
+.note{color:var(--mute);font-size:14px}
+/* sign in */
+.auth{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}
+.pitch{background:var(--navy);color:#fff;padding:56px clamp(24px,5vw,72px);display:flex;flex-direction:column;justify-content:center;gap:22px}
+.logo{display:flex;align-items:center;gap:10px;font:800 22px "Red Hat Display",sans-serif}
+.pitch h1{font-size:clamp(34px,4.4vw,56px);font-weight:800;max-width:14ch}
+.pitch p{color:#c9d3ea;font-size:18px;max-width:46ch;margin:0}
+.pts{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:12px;max-width:50ch}
+.pts li{display:flex;gap:12px;color:#e7ecf8}
+.pts i{flex:none;width:28px;height:28px;border-radius:8px;background:#13295c;display:grid;place-items:center;font-style:normal;color:#ffc46b;font-weight:800}
+.formside{display:grid;place-items:center;padding:40px 24px}
+.form{width:min(420px,100%)}
+.form h2{font-size:30px}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin:18px 0 6px}
+.tabs button{flex:1;border:0;border-radius:9px;background:transparent;min-height:40px;font-weight:700;color:var(--mute)}
+.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+@media (max-width:860px){.auth{grid-template-columns:1fr}.pitch{padding:36px 24px}.pts{display:none}}
+/* home */
+.top{background:var(--navy);color:#fff}
+.topin{max-width:1240px;margin:0 auto;padding:16px 24px;display:flex;align-items:center;gap:16px;justify-content:space-between}
+.top .btn.line{border-color:#3a5290;color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 64px}
+.ws{margin-bottom:40px}
+.wshead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.wshead h1{font-size:30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.bcard{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;min-height:150px;text-decoration:none;color:inherit;transition:transform .12s,box-shadow .12s}
+.bcard:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(11,31,75,.12)}
+.bcard h3{font-size:21px;padding-right:40px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.chip i{width:9px;height:9px;border-radius:3px}
+.more{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:10px;border:0;background:transparent;color:var(--mute);font-size:20px;line-height:1}
+.more:hover{background:var(--bg)}
+.newb{border-style:dashed;align-items:center;justify-content:center;color:var(--acc);font-weight:700;font-size:17px;background:transparent;cursor:pointer}
+.people{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:14px}
+.people h3{font-size:18px;margin-bottom:10px}
+.plist{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.plist .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.av{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;color:#fff;font:700 13px/1 "Red Hat Text",sans-serif;flex:none}
+.invrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.invrow .fld{flex:1 1 280px}
+/* dialog */
+dialog{border:1px solid var(--line);border-radius:16px;padding:22px;width:min(520px,calc(100% - 24px));background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(7,15,38,.55)}
+dialog h2{font-size:23px}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+.arow{display:grid;grid-template-columns:44px 1fr 44px;gap:6px;align-items:center;margin-top:6px}
+.arow input[type=color]{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;padding:4px;background:var(--card)}
+.tpl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tpl label{margin:0;border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:600;display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.tpl label span{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initials=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]||'').slice(0,2).join('').toUpperCase();
+const hue=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))%360;return h};
+const av=m=>`<span class="av" style="background:hsl(${hue(m.id)} 55% 40%)" aria-hidden="true">${esc(initials(m.name))}</span>`;
+const LOGO='<svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13295c"/><rect x="12" y="14" width="11" height="36" rx="3" fill="#e0115f"/><rect x="27" y="14" width="11" height="26" rx="3" fill="#fff"/><rect x="42" y="14" width="11" height="17" rx="3" fill="#2fd17a"/></svg>';
+let CFG={appName:'Taskboard'},ME=null;
+
+async function api(method,path,body){
+  const res=await fetch(path,{method,credentials:'same-origin',headers:{'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw Object.assign(new Error(data.error||'Something went wrong.'),{status:res.status});
+  return data;
+}
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3200)}
+const params=new URLSearchParams(location.search);
+const joinToken=(location.pathname.match(/^\/join\/([A-Za-z0-9_-]+)/)||[])[1];
+const nextUrl=()=>{const n=params.get('next')||'';return n.startsWith('/')&&!n.startsWith('//')?n:''};
+
+/* ---------- sign in / sign up / join ---------- */
+function authPage(mode,invite){
+  const first=CFG.firstRun;
+  const canSignup=first||CFG.signup==='open'||invite;
+  if(!canSignup)mode='in';
+  document.title=CFG.appName;
+  $('app').innerHTML=`<div class="auth">
+    <section class="pitch">
+      <div class="logo">${LOGO}${esc(CFG.appName)}</div>
+      <h1>${invite?`Join ${esc(invite)}`:first?'Set up your team\'s board':'Your team\'s work, in one place'}</h1>
+      <p>${invite?'You\'ve been invited to a shared board. Create an account, or sign in if you already have one.':'Plan, track and finish work together, with a board that keeps itself tidy.'}</p>
+      <ul class="pts">
+        <li><i>1</i><span>Type a task the way you'd say it: "chase Legal on the contract fri p1 @sara".</span></li>
+        <li><i>2</i><span>Paste meeting notes and get cards back, ready to assign.</span></li>
+        <li><i>3</i><span>Board, Table, Timeline and Focus views, updated live for everyone.</span></li>
+        <li><i>4</i><span>A weekly update written from what actually moved.</span></li>
+      </ul>
+    </section>
+    <section class="formside"><form class="form" id="af" novalidate>
+      <h2>${first?'Create the first account':mode==='up'?'Create your account':'Sign in'}</h2>
+      ${first?'<p class="note">You\'ll be the owner. You can invite your team next.</p>':''}
+      ${canSignup&&!first?`<div class="tabs" role="group" aria-label="Sign in or create an account"><button type="button" data-m="in" aria-pressed="${mode==='in'}">Sign in</button><button type="button" data-m="up" aria-pressed="${mode==='up'}">Create account</button></div>`:''}
+      ${mode==='up'?'<label for="an">Your name</label><input class="fld" id="an" autocomplete="name" required maxlength="60">':''}
+      <label for="ae">Work email</label><input class="fld" id="ae" type="email" autocomplete="email" required>
+      <label for="ap">Password</label><input class="fld" id="ap" type="password" autocomplete="${mode==='up'?'new-password':'current-password'}" required minlength="8">
+      ${mode==='up'?'<p class="note">At least 8 characters.</p>':''}
+      ${mode==='up'&&!invite?'<label for="aw">Team or company name <span class="note">(optional)</span></label><input class="fld" id="aw" maxlength="60" placeholder="e.g. Data & Analytics">':''}
+      <p class="err" id="aerr" role="alert"></p>
+      <button class="btn pri" style="width:100%" id="ago">${mode==='up'?(invite?'Create account and join':'Create account'):'Sign in'}</button>
+      ${!canSignup?'<p class="note" style="margin-top:14px">New here? Ask a teammate for an invite link.</p>':''}
+      ${mode==='in'?'<p class="note" style="margin-top:14px">Forgot your password? Ask the person who runs this app to reset it.</p>':''}
+    </form></section></div>`;
+  for(const b of document.querySelectorAll('[data-m]'))b.onclick=()=>authPage(b.dataset.m,invite);
+  $('af').onsubmit=async e=>{
+    e.preventDefault();$('aerr').textContent='';$('ago').disabled=true;
+    try{
+      if(mode==='up')await api('POST','/api/auth/signup',{name:$('an').value,email:$('ae').value,password:$('ap').value,workspace:$('aw')?$('aw').value:'',invite:joinToken||undefined});
+      else{await api('POST','/api/auth/login',{email:$('ae').value,password:$('ap').value});if(joinToken)await api('POST',`/api/invites/${joinToken}/accept`,{})}
+      if(joinToken){location.href='/';return}
+      location.href=nextUrl()||'/';
+    }catch(err){$('aerr').textContent=err.message;$('ago').disabled=false}
+  };
+  setTimeout(()=>($('an')||$('ae')).focus(),30);
+}
+
+/* ---------- home ---------- */
+async function home(){
+  const data=await api('GET','/api/me');ME=data.user;
+  document.title=CFG.appName;
+  const one=data.workspaces.length===1;
+  $('app').innerHTML=`<header class="top"><div class="topin"><a class="logo" href="/" style="text-decoration:none;color:#fff">${LOGO}${esc(CFG.appName)}</a>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn line" id="acct">${esc(ME.name)}</button><button class="btn line" id="out">Sign out</button></div></div></header>
+  <main class="wrap">${data.workspaces.length?data.workspaces.map(w=>wsHtml(w,one)).join(''):'<h1>You\'re not in a workspace yet</h1><p class="note">Ask a teammate for an invite link.</p>'}</main>`;
+  $('out').onclick=async()=>{await api('POST','/api/auth/logout',{}).catch(()=>{});location.href='/'};
+  $('acct').onclick=account;
+  for(const w of data.workspaces)wireWs(w);
+  if(params.get('gone'))toast('That board was deleted.');
+}
+const isAdm=w=>w.role==='owner'||w.role==='admin';
+function wsHtml(w,one){
+  return `<section class="ws" aria-labelledby="wh-${esc(w.id)}">
+    <div class="wshead"><div><p class="note" style="margin:0">${one?'Your workspace':'Workspace'}</p><h1 id="wh-${esc(w.id)}">${esc(w.name)}</h1></div>
+    ${isAdm(w)?`<button class="btn ghost" data-wsren="${esc(w.id)}">Rename workspace</button>`:''}</div>
+    <div class="grid">
+      ${w.boards.map(b=>`<a class="bcard" href="/b/${esc(b.id)}"><h3>${esc(b.name)}</h3><div class="chips">${b.areas.slice(0,6).map(a=>`<span class="chip"><i style="background:${esc(a.c)}"></i>${esc(a.s||a.n)}</span>`).join('')}</div><button class="more" data-bmore="${esc(b.id)}" aria-label="Board options for ${esc(b.name)}">⋯</button></a>`).join('')}
+      <button class="bcard newb" data-newb="${esc(w.id)}">+ New board</button>
+    </div>
+    <div class="people"><h3>People · ${w.members.length}</h3>
+      <ul class="plist">${w.members.map(m=>`<li>${av(m)}<span><b>${esc(m.name)}</b>${m.id===ME.id?' (you)':''}<br><span class="note">${esc(m.email)}</span></span><span class="r"><span class="note">${esc(m.role)}</span>${isAdm(w)&&m.role!=='owner'&&m.id!==ME.id?`<button class="btn ghost" data-role="${esc(m.id)}" data-to="${m.role==='admin'?'member':'admin'}">Make ${m.role==='admin'?'member':'admin'}</button><button class="btn ghost" data-rm="${esc(m.id)}" data-name="${esc(m.name)}">Remove</button>`:''}${m.id===ME.id&&m.role!=='owner'?'<button class="btn ghost" data-leave="1">Leave</button>':''}</span></li>`).join('')}</ul>
+      ${isAdm(w)?`<div class="invrow"><button class="btn pri" data-inv="${esc(w.id)}">Invite people</button></div><div data-invout="${esc(w.id)}"></div>`:''}
+    </div>
+  </section>`;
+}
+function wireWs(w){
+  const scope=document.querySelector(`[aria-labelledby="wh-${w.id}"]`);
+  scope.querySelector('[data-newb]').onclick=()=>boardDialog(w,null);
+  for(const b of scope.querySelectorAll('[data-bmore]'))b.onclick=e=>{e.preventDefault();e.stopPropagation();boardDialog(w,w.boards.find(x=>x.id===b.dataset.bmore))};
+  const ren=scope.querySelector('[data-wsren]');
+  if(ren)ren.onclick=()=>dialog(`<h2>Rename workspace</h2><label for="wn">Name</label><input class="fld" id="wn" maxlength="60" value="${esc(w.name)}"><p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Save</button></div>`,async()=>{await api('PATCH',`/api/workspaces/${w.id}`,{name:$('wn').value});home()});
+  const inv=scope.querySelector('[data-inv]');
+  if(inv)inv.onclick=async()=>{
+    try{const r=await api('POST',`/api/workspaces/${w.id}/invites`,{});const link=location.origin+'/join/'+r.token;
+      scope.querySelector('[data-invout]').innerHTML=`<p class="note">Send this link to your teammates. It lets anyone who has it join ${esc(w.name)} for the next ${r.days} days.</p><div class="invrow"><input class="fld" readonly value="${esc(link)}" aria-label="Invite link" id="il-${esc(w.id)}"><button class="btn line" id="ic-${esc(w.id)}">Copy link</button></div>`;
+      $('ic-'+w.id).onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(_){$('il-'+w.id).select()}};
+    }catch(e){toast(e.message)}
+  };
+  for(const b of scope.querySelectorAll('[data-role]'))b.onclick=async()=>{try{await api('PATCH',`/api/workspaces/${w.id}/members/${b.dataset.role}`,{role:b.dataset.to});home()}catch(e){toast(e.message)}};
+  for(const b of scope.querySelectorAll('[data-rm]'))b.onclick=()=>dialog(`<h2>Remove ${esc(b.dataset.name)}?</h2><p>They'll lose access to every board in ${esc(w.name)}. Their cards stay on the boards.</p><p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Remove</button></div>`,async()=>{await api('DELETE',`/api/workspaces/${w.id}/members/${b.dataset.rm}`,{});home()});
+  const lv=scope.querySelector('[data-leave]');
+  if(lv)lv.onclick=()=>dialog(`<h2>Leave ${esc(w.name)}?</h2><p>You'll lose access to its boards until someone invites you again.</p><p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Leave</button></div>`,async()=>{await api('DELETE',`/api/workspaces/${w.id}/members/${ME.id}`,{});home()});
+}
+
+const COLORS=['#1f5fd6','#0f8a7e','#c25e00','#6a4bc4','#be185d','#2f7d32','#64748b','#b42318'];
+function boardDialog(w,b){
+  const areas=b?b.areas.map(a=>({...a})):null;
+  const areaRows=list=>list.map((a,i)=>`<div class="arow"><input type="color" value="${esc(a.c)}" data-ac="${i}" aria-label="Colour for ${esc(a.n)}"><input class="fld" value="${esc(a.n)}" data-an="${i}" maxlength="40" aria-label="Area name"><button type="button" class="btn ghost" data-ad="${i}" aria-label="Remove ${esc(a.n)}">✕</button></div>`).join('');
+  dialog(`<h2>${b?'Board settings':'New board'}</h2>
+    <label for="bn">Board name</label><input class="fld" id="bn" maxlength="60" value="${esc(b?b.name:'')}" placeholder="e.g. Q1 delivery">
+    ${b?`<label>Areas <span class="note">(the colour tags on cards)</span></label><div id="arows">${areaRows(areas)}</div><button type="button" class="btn ghost" id="aadd">+ Add an area</button>`
+      :`<label>Start with</label><div class="tpl"><label><input type="radio" name="tpl" value="team" checked><span>Team areas<span>Planning, Delivery, Ops, People, Admin</span></span></label><label><input type="radio" name="tpl" value="personal"><span>Personal areas<span>Work, Personal, Learning, Home, Admin</span></span></label></div><p class="note">You can rename areas later.</p>`}
+    <p class="err" id="derr"></p>
+    <div class="acts">${b&&isAdm(w)?'<button class="btn ghost" id="bdel" style="margin-right:auto;color:#c0123f">Delete board</button>':''}<button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">${b?'Save':'Create board'}</button></div>`,
+  async()=>{
+    if(!b){const r=await api('POST',`/api/workspaces/${w.id}/boards`,{name:$('bn').value,template:document.querySelector('[name=tpl]:checked').value});location.href='/b/'+r.id;return}
+    read();await api('PATCH',`/api/boards/${b.id}`,{name:$('bn').value,areas});home();
+  });
+  function read(){if(!areas)return;document.querySelectorAll('[data-an]').forEach(el=>areas[+el.dataset.an].n=el.value);document.querySelectorAll('[data-ac]').forEach(el=>areas[+el.dataset.ac].c=el.value)}
+  function wire(){
+    if(!areas)return;
+    document.querySelectorAll('[data-ad]').forEach(el=>el.onclick=()=>{read();if(areas.length<2){$('derr').textContent='A board needs at least one area.';return}areas.splice(+el.dataset.ad,1);$('arows').innerHTML=areaRows(areas);wire()});
+  }
+  if(areas){wire();$('aadd').onclick=()=>{read();if(areas.length>=12){$('derr').textContent='Twelve areas is the limit.';return}areas.push({n:'New area',c:COLORS[areas.length%COLORS.length]});$('arows').innerHTML=areaRows(areas);wire();const last=document.querySelector(`[data-an="${areas.length-1}"]`);last.focus();last.select()}}
+  const del=$('bdel');
+  if(del)del.onclick=()=>{if(del.dataset.armed){api('DELETE',`/api/boards/${b.id}`,{}).then(()=>{$('dlg').close();home();toast('Board deleted')}).catch(e=>$('derr').textContent=e.message);return}del.dataset.armed='1';del.textContent='Click again to delete';$('derr').textContent='This removes the board and its cards for everyone.'};
+}
+
+function account(){
+  dialog(`<h2>Your account</h2><label for="un">Name</label><input class="fld" id="un" maxlength="60" value="${esc(ME.name)}">
+  <label for="up1">Current password <span class="note">(only to change it)</span></label><input class="fld" id="up1" type="password" autocomplete="current-password">
+  <label for="up2">New password</label><input class="fld" id="up2" type="password" autocomplete="new-password" minlength="8">
+  <p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Save</button></div>`,
+  async()=>{const body={name:$('un').value};if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);toast('Saved');home()});
+}
+
+function dialog(html,onOk){
+  const d=$('dlg');d.innerHTML=html;
+  d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close());
+  const ok=$('dok');
+  if(ok)ok.onclick=async()=>{ok.disabled=true;$('derr').textContent='';try{await onOk();if(d.open&&ok.isConnected)d.close()}catch(e){$('derr').textContent=e.message}ok.disabled=false};
+  d.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='color'&&ok){e.preventDefault();ok.click()}};
+  d.showModal();
+  const f=d.querySelector('input:not([type=color]):not([type=radio])');if(f)f.focus();
+}
+
+(async()=>{
+  try{CFG=await api('GET','/api/config')}catch(_){}
+  const signedIn=!!CFG.signedIn;
+  if(joinToken){
+    let ws;
+    try{ws=(await api('GET',`/api/invites/${joinToken}`)).workspace}
+    catch(e){$('app').innerHTML=`<main class="wrap"><h1>This invite link doesn't work</h1><p>${esc(e.message)}</p><p><a href="/">Go to sign in</a></p></main>`;return}
+    if(signedIn){try{await api('POST',`/api/invites/${joinToken}/accept`,{});location.href='/'}catch(e){toast(e.message)}return}
+    return authPage('up',ws);
+  }
+  if(!signedIn)return authPage(CFG.firstRun?'up':'in');
+  const next=nextUrl();if(next&&next!=='/'){location.href=next;return}
+  home();
+})();
+</script>
+</body>
+</html>

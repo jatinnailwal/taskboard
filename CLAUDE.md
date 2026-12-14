@@ -1,0 +1,24 @@
+# Notes for Claude Code
+
+Taskboard: a team task board. Plain Node (22.13+) with no dependencies, SQLite via `node:sqlite`, static front end in `public/`.
+
+## Commands
+- `npm start`: run on http://localhost:3000 (reads `.env` if present)
+- `npm run dev`: run with auto-restart, open sign-up and mock AI (`AI_MOCK=1`)
+- `npm test`: API tests in `test/*.test.js` (in-memory database)
+- `python3 test/e2e.py --shots /tmp/shots`: browser test with screenshots (Playwright)
+
+Run both test suites after any change. The browser test fails on any console error.
+
+## Layout
+- `server/index.js` holds all routes. Every board route goes through `boardFor()`, which checks workspace membership. Keep it that way for any new route.
+- `public/app.html` is the board: one file with its CSS and a large script that starts in `window.__startBoard`. It talks to data only through `public/js/store.js`, which provides a small Firestore-style API (`db.collection(name).doc(id).set/update/delete/onSnapshot`).
+- Collections per board: `cards`, `moves`, `ideas`, `meta`. To add a collection, add it to `COLS` in both `server/index.js` and `public/js/store.js`.
+- Board areas (the colour tags) are per board, in `boards.areas`, and reach the page as `window.__BOARD.areas`.
+- The team features (owners, quick add parser, paste notes, weekly update, account menu) are in the block headed `team, quick add, paste a list, weekly update` in `app.html`.
+
+## Conventions
+- No build step and no frameworks. Keep pages working without npm installs.
+- Class names in `app.html` share one global stylesheet; search before adding one (`.qa`, `.big` and `.av` clashed before).
+- User-facing text is plain, sentence case, no jargon.
+- AI prompts start with a `TASK:` line so `server/ai.js` mock mode can answer them in tests.

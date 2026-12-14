@@ -94,6 +94,16 @@ input[type=text],input:not([type]),input[type=search],textarea{unicode-bidi:plai
 .tb-view .qrow,.tb-view .qhint,.tb-view #add,.tb-view #dump{display:none!important}
 .tb-view header .brand::after{content:'View only';display:inline-block;margin-top:6px;font-size:13px;font-weight:700;background:#13295c;color:#c9d3ea;border-radius:8px;padding:2px 8px;align-self:flex-start}
 html[lang=ar].tb-view header .brand::after{content:'للعرض فقط'}
+.fz{border:1px dashed var(--line);border-radius:12px;padding:10px;margin-top:6px}
+.fz.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.fdrop{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.fl li{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fth img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.fic{width:56px;height:56px;border-radius:8px;background:var(--col);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--mute);flex:none}
+.fnm{flex:1 1 180px;display:flex;flex-direction:column;min-width:0}
+.fnm a{font-weight:600;color:inherit;overflow-wrap:anywhere}
+.fsm{min-height:36px;padding:6px 12px;font-size:14px}
 .tb-offline header::after{content:"Reconnecting. Your changes will sync when the connection is back.";display:block;background:#7a4b00;color:#fff;font-size:14px;padding:6px 16px;text-align:center}
 @media (max-width:600px){.qrow input{flex-basis:100%}.qrow .btn{flex:1}#wkup,#copy,#setb{display:none}.qhint.tip{display:none}.brand h1{font-size:26px}}
 </style>
@@ -683,6 +693,7 @@ function cardHtml(c){
   if(c.waiting&&LIVE.includes(c.status))b.push(`<span class="b amb">Waiting on ${esc(c.waiting)}</span>`);
   if(st)b.push(`<span class="b amb">${st}d idle</span>`);
   if(x.comments)b.push(`<span class="b acc">${x.comments} comment${x.comments>1?"s":""}</span>`);
+  if(Array.isArray(c.files)&&c.files.length)b.push(`<span class="b" title="${c.files.length} file${c.files.length>1?"s":""}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="vertical-align:-1px"><path d="M21 11.5 12.6 19.9a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg> ${c.files.length}</span>`);
   const pr=E?prog(c.id):null;
   return `<div class="card${E?" epic":""}${c.priority==="P0"&&!FIN.includes(c.status)?" p0":""}${du&&du.n<0?" late":""}" draggable="${readOnly?"false":"true"}" tabindex="0" role="button" data-id="${esc(c.id)}">
     <div class="top">${E?'<span class="etag">Epic</span>':tag(c.area)}<span class="tr">${pill(c.priority)}${av(c.assignee)}</span></div>
@@ -1274,7 +1285,8 @@ function openCard(id,focusId,preset){
     <label for="f-next">Next action <span>the very next physical step</span></label>
     <input class="fld" id="f-next" value="${esc(c.next||"")}" placeholder="e.g. Email the client the first draft"${ro?" readonly":""}>
     ${subOrCheck}
-    ${ro?"":`<label for="f-com" style="margin-top:18px">Comment <span>what happened · Claude reads this</span></label>
+    <h3>Files</h3>${isNew?'<p class="w">Save the card first, then add files.</p>':`<div class="fz" id="fz">${ro?"":`<input type="file" id="fin" multiple hidden><div class="fdrop" id="fdrop"><button type="button" class="btn line" id="fadd">Add files</button><span class="w">or drop them here, or paste a screenshot</span></div>`}<ul class="fl" id="fl"></ul><p class="w" id="fmsg" role="status"></p></div>`}
+    ${ro?"":`<label for="f-com" style="margin-top:18px">Comment <span>what happened</span></label>
     <textarea class="fld" id="f-com" placeholder="What happened, or an update">${isNew&&P.comment?esc(P.comment):""}</textarea>`}
     <h3>Details</h3>
     <div class="props">
@@ -1291,7 +1303,7 @@ function openCard(id,focusId,preset){
     ${!isNew&&dl&&c.due?`<button class="lnk" type="button" id="dics">Add this due date to your calendar (.ics)</button>`:""}
     ${!isNew&&c.idea&&ideas.some(i=>i.id===c.idea)?`<p class="w" style="margin-top:8px">Created from an idea. <button class="lnk" type="button" data-iview="${esc(c.idea)}">View the idea</button></p>`:""}
     ${isNew&&P.idea?'<p class="w" style="margin-top:8px">This card will be linked to its idea on the Ideas tab.</p>':""}
-    ${!isNew&&c.note?`<details class="known"><summary>Last status Claude had${c.asOf?" ("+esc(c.asOf)+")":""}</summary>${esc(c.note)}</details>`:""}
+    ${!isNew&&c.note?`<details class="known"><summary>Earlier status${c.asOf?" ("+esc(c.asOf)+")":""}</summary>${esc(c.note)}</details>`:""}
     ${isNew?"":`<h3>History</h3><ul class="hist" id="dh">${histHtml(c.id)}</ul>`}
   </div>
   ${ro?"":`<div class="dwf">${isNew?"":'<button class="btn danger left" id="ddel">Delete</button>'}<span class="dnote" id="dnote"></span><button class="btn line" id="dcancel">Cancel</button><button class="btn pri" id="dsave">${isNew?"Add card":"Save"}</button></div>`}`;
@@ -1300,6 +1312,7 @@ function openCard(id,focusId,preset){
   $("dw").classList.add("on");$("dwp").scrollTop=0;fit();
   const f=$(focusId||(isNew?"f-title":"dclose"));if(f)try{f.focus()}catch(_){}
   $("dclose").onclick=()=>closeDrawer(false);
+  if(!isNew)wireFiles(c.id,ro);
   if(ro)return;
   const dirty=()=>{drawer.dirty=true;$("dnote").textContent="Unsaved changes"};
   for(const k of["f-title","f-status","f-pri","f-type","f-parent","f-area","f-who","f-rep","f-start","f-due","f-rem","f-next","f-wait","f-com"]){const el=$(k);if(el){el.addEventListener("input",dirty);el.addEventListener("change",dirty)}}
@@ -1450,7 +1463,7 @@ function openMove(c,to){
   if(readOnly||!db)return;
   openOv(`<h2>Move card</h2>
     <p class="sub">${esc(c.title)}<br><b>${esc(colName(c.status))}</b> → <b>${esc(colName(to))}</b></p>
-    <label for="mc">What happened? <span>optional · Claude reads this</span></label>
+    <label for="mc">What happened? <span>optional</span></label>
     <textarea class="fld" id="mc" placeholder="e.g. Finished the first version, now waiting on feedback"></textarea>
     <div class="fg"><div><label for="mp">Priority</label><select class="fld" id="mp">${priOpts(c.priority||"")}</select></div>
     ${to==="waiting"?`<div><label for="mw">Waiting on</label><input class="fld" id="mw" value="${esc(c.waiting||"")}"></div>`:""}</div>
@@ -1508,7 +1521,7 @@ function summary(){
 }
 $("copy").onclick=async()=>{
   const s=summary();
-  try{await navigator.clipboard.writeText(s);toast("Summary copied. Paste it to Claude or anyone else.")}
+  try{await navigator.clipboard.writeText(s);toast("Summary copied.")}
   catch(_){openOv(`<h2>Board summary</h2><p class="sub">Select all and copy.</p><textarea class="fld" id="sumt" style="min-height:300px" readonly>${esc(s)}</textarea><div class="row"><button class="btn pri" id="sumx">Close</button></div>`);$("sumx").onclick=closeOv;$("sumt").select()}
 };
 function toast(t,undo){
@@ -1775,6 +1788,55 @@ UPDATE END`);if(out&&out.text)$("wkt").value=String(out.text);$("wkmsg").textCon
     $("wkai").disabled=false;
   };
 }
+
+/* ---- files on cards ---- */
+const fmtSize=n=>n<1024?n+" B":n<1048576?Math.round(n/102.4)/10+" KB":Math.round(n/104857.6)/10+" MB";
+const fileIcon=n=>{const e=(String(n).split(".").pop()||"").toLowerCase();return /^(pdf)$/.test(e)?"PDF":/^(xlsx?|csv)$/.test(e)?"XLS":/^(docx?|rtf|odt)$/.test(e)?"DOC":/^(pptx?|key)$/.test(e)?"PPT":/^(zip|rar|7z|gz)$/.test(e)?"ZIP":/^(png|jpe?g|gif|webp|svg|heic)$/.test(e)?"IMG":(e.slice(0,4).toUpperCase()||"FILE")};
+function renderFiles(cardId){
+  const ul=$("fl");if(!ul||drawer.id!==cardId)return;
+  const card=cards.find(x=>x.id===cardId)||{},list=Array.isArray(card.files)?card.files:[],ro=readOnly||!db;
+  ul.innerHTML=list.length?list.map(f=>`<li>
+    ${f.img?`<a class="fth" href="/api/files/${esc(f.id)}?inline=1" target="_blank" rel="noopener"><img src="/api/files/${esc(f.id)}?inline=1" alt="" loading="lazy"></a>`:`<span class="fic" aria-hidden="true">${esc(fileIcon(f.name))}</span>`}
+    <span class="fnm"><a href="/api/files/${esc(f.id)}" download translate="no" dir="auto">${esc(f.name)}</a><span class="w">${esc(fmtSize(f.size))} · <span translate="no">${esc(firstName(whoName(f.by)))}</span> · ${esc(fmtD(String(f.at).slice(0,10)))}</span></span>
+    ${/\.(pdf|png|jpe?g|gif|webp)$/i.test(f.name)?`<a class="btn line fsm" href="/api/files/${esc(f.id)}?inline=1" target="_blank" rel="noopener">Open</a>`:""}
+    ${ro?"":`<button type="button" class="btn line fsm" data-frm="${esc(f.id)}">Remove</button>`}
+  </li>`).join(""):'<li class="w">No files yet.</li>';
+  ul.querySelectorAll("[data-frm]").forEach(b=>b.onclick=async()=>{
+    if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Click again to remove";return}
+    b.disabled=true;try{await TB_API("DELETE","/api/files/"+b.dataset.frm,{})}catch(e){$("fmsg").textContent=e.message;b.disabled=false}
+  });
+}
+async function uploadFiles(cardId,fileList){
+  const max=((window.__FILES||{}).maxFileMb||25)*1048576;
+  for(const f of [...fileList]){
+    if(drawer.id!==cardId)return;
+    if(f.size>max){$("fmsg").textContent=`“${f.name}” is larger than ${(window.__FILES||{}).maxFileMb||25} MB.`;continue}
+    const name=f.name||("Screenshot "+new Date().toISOString().slice(0,16).replace("T"," ")+".png");
+    $("fmsg").textContent=`Uploading ${name}…`;
+    try{
+      const res=await fetch(`/api/boards/${window.__BOARD.id}/cards/${encodeURIComponent(cardId)}/files`,{method:"POST",credentials:"same-origin",headers:{"x-requested-with":"taskboard","x-file-name":encodeURIComponent(name),"content-type":f.type||"application/octet-stream"},body:f});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(data.error||"The upload failed.");
+      if($("fmsg"))$("fmsg").textContent="";
+    }catch(e){if($("fmsg"))$("fmsg").textContent=e.message||"The upload failed.";return}
+  }
+}
+function wireFiles(cardId,ro){
+  renderFiles(cardId);
+  if(ro)return;
+  $("fadd").onclick=()=>$("fin").click();
+  $("fin").onchange=()=>{uploadFiles(cardId,$("fin").files);$("fin").value=""};
+  const z=$("fz"),hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes("Files");
+  z.addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();z.classList.add("over")}});
+  z.addEventListener("dragleave",()=>z.classList.remove("over"));
+  z.addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();z.classList.remove("over");uploadFiles(cardId,e.dataTransfer.files)});
+}
+window.addEventListener("tb:remote",e=>{const d=e.detail;if(d.col==="cards"&&drawer&&d.id===drawer.id)setTimeout(()=>renderFiles(d.id),0)});
+document.addEventListener("paste",e=>{
+  if(!drawer||!drawer.id||readOnly||!$("dw").classList.contains("on")||!$("fz"))return;
+  const fl=e.clipboardData&&e.clipboardData.files;if(!fl||!fl.length)return;
+  e.preventDefault();uploadFiles(drawer.id,fl);
+});
 
 /* ---- account and board menu ---- */
 $("me").onclick=openMenu;

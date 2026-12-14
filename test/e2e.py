@@ -132,6 +132,29 @@ try:
         shot(ana, '14_nudge')
         ana.keyboard.press('Escape')
 
+        # files on a card: attach a document and a picture, teammate sees the paperclip live
+        doc = f'{tmp}/Signed contract.pdf'
+        open(doc, 'wb').write(b'%PDF-1.4 sample')
+        pic = f'{tmp}/whiteboard.png'
+        from PIL import Image
+        Image.new('RGB', (120, 80), (224, 17, 95)).save(pic)
+        ana.locator('.card', has_text='Chase Legal on the contract').click()
+        ana.set_input_files('#fin', [doc, pic])
+        expect(ana.locator('#fl li')).to_have_count(2, timeout=8000)
+        expect(ana.locator('#fl')).to_contain_text('Signed contract.pdf')
+        expect(ana.locator('#fl .fth img')).to_be_visible()
+        ana.locator('#fz').scroll_into_view_if_needed()
+        shot(ana, '20_files')
+        fid = ana.locator('#fl a[download]').first.get_attribute('href')
+        assert ana.request.get(BASE + fid).body() == b'%PDF-1.4 sample'
+        ana.keyboard.press('Escape')
+        expect(ben.locator('.card', has_text='Chase Legal on the contract').locator('.b', has_text='2')).to_be_visible(timeout=5000)
+        ana.locator('.card', has_text='Chase Legal on the contract').click()
+        ana.locator('#fl [data-frm]').last.click()
+        ana.locator('#fl [data-frm]').last.click()
+        expect(ana.locator('#fl li')).to_have_count(1, timeout=5000)
+        ana.keyboard.press('Escape')
+
         # table and timeline still render
         for v in ['table', 'timeline', 'focus', 'insights', 'ideas']:
             ana.goto(BASE + ana.url.split('#')[0].replace(BASE, '') + '#' + v)

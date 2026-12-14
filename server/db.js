@@ -84,6 +84,20 @@ CREATE TABLE IF NOT EXISTS audit (
 );
 CREATE INDEX IF NOT EXISTS audit_ws ON audit(workspace_id, at);
 CREATE INDEX IF NOT EXISTS boards_inbox ON boards(inbox);
+CREATE TABLE IF NOT EXISTS files (
+  id TEXT PRIMARY KEY,
+  board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+  card_id TEXT NOT NULL,
+  workspace_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  sha TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  created_by TEXT
+);
+CREATE INDEX IF NOT EXISTS files_card ON files(board_id, card_id);
+CREATE INDEX IF NOT EXISTS files_sha ON files(sha);
+CREATE INDEX IF NOT EXISTS files_ws ON files(workspace_id);
 `;
 
 export function openDb(file) {

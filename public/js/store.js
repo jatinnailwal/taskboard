@@ -238,6 +238,7 @@
     window.__WS = info.workspace;
     window.__AI = info.ai;
     window.__APP = info.appName;
+    window.__FILES = info.files || { maxFileMb: 25 };
     await loadAll();
     listen();
     window.__startBoard();

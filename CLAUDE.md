@@ -20,6 +20,7 @@ Run both test suites after any change. The browser test fails on any console err
 - Record admin-relevant actions with `audit(req, workspaceId, user, 'Past-tense action', target)`. Use `'*'` as the workspace to log to all of the user's workspaces.
 - `server/notify.js` sends email and webhook messages; `afterSave()` in `server/index.js` triggers them from card and history writes.
 - `server/sso.js` is the OpenID Connect sign-in. Tests in `test/admin.test.js` run a fake provider.
+- Card attachments: `server/files.js` stores each file once under `data/files`, named by its SHA-256; the `files` table links it to a card, and the card document keeps a `files` list that the server updates (never the browser). Only pictures and PDFs open in the browser; everything else downloads, with a sandboxing header. Uploads are raw bodies guarded by the `x-requested-with: taskboard` header (route option `upload: true`).
 - `public/js/importers.js` converts Trello and Jira exports; pure functions tested in `test/importers.test.js`.
 - `public/js/i18n.js` holds the Arabic dictionary (`AR`) and patterns for text with numbers. New UI text needs an entry there. Mark user content (titles, notes, comments, names) with `translate="no"` and `dir="auto"` so it isn't translated and shows in its own direction.
 

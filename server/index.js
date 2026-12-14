@@ -10,6 +10,8 @@ import {
   endSession, sessionCookie, readCookie, limiter,
 } from './auth.js';
 import { aiEnabled, askJson } from './ai.js';
+import { filesDir, maxFileMb, storageLimitMb, blobPath, blockedName, serveType, isImage, cleanName, receive, removeBlob, backupBlobs } from './files.js';
+import { createReadStream } from 'node:fs';
 import { ssoConfig, startUrl as ssoStart, finish as ssoFinish } from './sso.js';
 import { existsSync, readdirSync, unlinkSync, mkdirSync } from 'node:fs';
 import { emailEnabled, sendEmail, emailLayout, checkHookUrl, hookKind, postHook, describeMove, isMajor, publicUrl, STATUS_NAMES } from './notify.js';
@@ -359,7 +361,7 @@ route('POST', '/api/workspaces/:ws/boards', ({ req, user, params, body }) => {
 route('GET', '/api/boards/:id', ({ user, params }) => {
   const b = boardFor(params.id, user);
   const ws = db.prepare('SELECT id,name,weekend FROM workspaces WHERE id=?').get(b.workspace_id);
-  return { board: boardOut(b), workspace: { ...ws, role: b.role }, members: membersOf(b.workspace_id), me: user, ai: aiEnabled(), email: emailEnabled(), appName: APP_NAME };
+  return { board: boardOut(b), workspace: { ...ws, role: b.role }, members: membersOf(b.workspace_id), me: user, ai: aiEnabled(), email: emailEnabled(), appName: APP_NAME, files: { maxFileMb: maxFileMb() } };
 });
 route('PATCH', '/api/boards/:id', ({ req, user, params, body }) => {
   const b = boardFor(params.id, user, 'member');
@@ -428,6 +430,7 @@ route('DELETE', '/api/boards/:id/docs/:col/:doc', ({ user, params, src }) => {
   docPath(params);
   q.delDoc.run(b.id, params.col, params.doc);
   broadcast(b.id, { op: 'delete', col: params.col, id: params.doc, src });
+  if (params.col === 'cards') for (const f of db.prepare('SELECT id FROM files WHERE board_id=? AND card_id=?').all(b.id, params.doc)) dropFile(f.id);
   return { ok: true };
 });
 
@@ -467,6 +470,7 @@ route('POST', '/api/boards/:id/import', ({ req, user, params, body }) => {
     for (const col of COLS) {
       for (const item of Array.isArray(body.docs[col]) ? body.docs[col] : []) {
         if (!item || !ID_RE.test(String(item.id)) || !isObj(item.data)) continue;
+        if (col === 'cards' && Array.isArray(item.data.files)) item.data.files = item.data.files.filter((f) => f && db.prepare('SELECT 1 FROM files WHERE id=? AND board_id=?').get(String(f.id), b.id));
         const json = JSON.stringify({ ...item.data, _by: user.id });
         if (json.length > (MAX_DOC[col] || MAX_DOC.default)) continue;
         q.putDoc.run(b.id, col, String(item.id), json, Date.now(), user.id);
@@ -683,6 +687,81 @@ route('POST', '/api/ai', async ({ req, user, body }) => {
   return { result: out };
 }, { limit: 8_000_000 });
 
+/* ---------- card attachments ---------- */
+const FILES = filesDir(process.env.DB_FILE || join(ROOT, 'data', 'taskboard.db'));
+const fileRow = db.prepare('SELECT * FROM files WHERE id=?');
+function dropFile(id) {
+  const f = fileRow.get(id);
+  if (!f) return null;
+  db.prepare('DELETE FROM files WHERE id=?').run(id);
+  if (!db.prepare('SELECT 1 FROM files WHERE sha=? LIMIT 1').get(f.sha)) removeBlob(FILES, f.sha);
+  return f;
+}
+function recordFileChange(b, cardId, user, change, list) {
+  const row = q.doc.get(b.id, 'cards', cardId);
+  if (!row) return null;
+  const card = { ...JSON.parse(row.data), files: list(JSON.parse(row.data).files || []) };
+  saveDoc(b, 'cards', cardId, card, user, '');
+  saveDoc(b, 'moves', newId(), { card: cardId, title: card.title || '', from: card.status, to: card.status, comment: '', changes: change, at: new Date().toISOString(), kind: 'edit' }, user, '');
+  return card;
+}
+
+route('POST', '/api/boards/:id/cards/:card/files', async ({ req, user, params }) => {
+  const b = boardFor(params.id, user, 'member');
+  if (!ID_RE.test(params.card) || !q.doc.get(b.id, 'cards', params.card)) fail(404, 'That card no longer exists.');
+  const name = cleanName(req.headers['x-file-name']);
+  if (blockedName(name)) fail(400, `Program and script files (like .${name.split('.').pop()}) can't be attached, to keep everyone safe. Put it in a .zip if you need to share it.`);
+  const declared = Number(req.headers['content-length'] || 0);
+  const maxBytes = maxFileMb() * 1048576;
+  if (declared > maxBytes) fail(413, `Files can be up to ${maxFileMb()} MB.`);
+  const cap = storageLimitMb() * 1048576;
+  if (cap) {
+    const used = db.prepare('SELECT COALESCE(SUM(size),0) n FROM files WHERE workspace_id=?').get(b.workspace_id).n;
+    if (used + declared > cap) fail(413, `This workspace has used its ${storageLimitMb()} MB of file storage. Remove some files or ask whoever runs the app for more space.`);
+  }
+  if ((JSON.parse(q.doc.get(b.id, 'cards', params.card).data).files || []).length >= 100) fail(400, 'A card can hold up to 100 files.');
+  let got;
+  try { got = await receive(req, FILES, maxBytes); } catch (e) { if (e.status === 413) fail(413, `Files can be up to ${maxFileMb()} MB.`); throw e; }
+  if (!got.size) fail(400, 'That file is empty.');
+  const id = newId();
+  db.prepare('INSERT INTO files(id,board_id,card_id,workspace_id,name,size,sha,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(id, b.id, params.card, b.workspace_id, name, got.size, got.sha, Date.now(), user.id);
+  const meta = { id, name, size: got.size, img: isImage(name), at: new Date().toISOString(), by: user.id };
+  if (!recordFileChange(b, params.card, user, `Attached ${name}`, (list) => [...list, meta])) { dropFile(id); fail(404, 'That card no longer exists.'); }
+  return { status: 201, body: { file: meta } };
+}, { upload: true });
+
+route('GET', '/api/files/:fid', ({ user, params, query, res }) => {
+  const f = fileRow.get(params.fid);
+  if (!f) fail(404, 'That file has been removed.');
+  boardFor(f.board_id, user);
+  const { type, inline } = serveType(f.name);
+  const show = inline && query.get('inline') === '1';
+  const ascii = f.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '');
+  const stream = createReadStream(blobPath(FILES, f.sha));
+  stream.on('error', () => { if (!res.headersSent) send(res, 404, { error: 'That file is missing from the server.' }); else res.end(); });
+  stream.on('open', () => {
+    res.writeHead(200, {
+      'content-type': type,
+      'content-length': f.size,
+      'content-disposition': `${show ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+      'cache-control': 'private, max-age=86400',
+      'content-security-policy': type === 'application/pdf' ? "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'" : "sandbox; default-src 'none'; img-src 'self' data:",
+    });
+    stream.pipe(res);
+  });
+  return { stream: true };
+});
+
+route('DELETE', '/api/files/:fid', ({ user, params }) => {
+  const f = fileRow.get(params.fid);
+  if (!f) fail(404, 'That file has been removed.');
+  const b = boardFor(f.board_id, user, 'member');
+  dropFile(f.id);
+  recordFileChange(b, f.card_id, user, `Removed ${f.name}`, (list) => list.filter((x) => x.id !== f.id));
+  return { ok: true };
+});
+
 /* ---------- admin: usage, invite links and the audit log ---------- */
 route('GET', '/api/workspaces/:ws/admin', ({ user, params }) => {
   needRole(params.ws, user, 'admin');
@@ -697,6 +776,7 @@ route('GET', '/api/workspaces/:ws/admin', ({ user, params }) => {
     sso: Boolean(ssoConfig()),
     email: emailEnabled(),
     backups: backupInfo(),
+    storage: { used: db.prepare('SELECT COALESCE(SUM(size),0) n FROM files WHERE workspace_id=?').get(params.ws).n, limitMb: storageLimitMb(), maxFileMb: maxFileMb() },
   };
 });
 route('GET', '/api/workspaces/:ws/audit', ({ user, params, query, res }) => {
@@ -721,6 +801,7 @@ export function runBackup() {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `taskboard-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23)}.db`);
   db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+  backupBlobs(FILES, join(dir, 'files'));
   const keep = Math.max(1, Number(process.env.BACKUP_KEEP || 14));
   const all = readdirSync(dir).filter((f) => /^taskboard-.*\.db$/.test(f)).sort();
   for (const f of all.slice(0, Math.max(0, all.length - keep))) unlinkSync(join(dir, f));
@@ -832,13 +913,14 @@ export const server = http.createServer(async (req, res) => {
 
     // Writes must be same-origin JSON requests, which blocks cross-site form posts.
     if (req.method !== 'GET' && !r.opts.anyBody) {
-      if (!String(req.headers['content-type'] || '').startsWith('application/json')) fail(415, 'Send JSON.');
+      if (r.opts.upload) { if (req.headers['x-requested-with'] !== 'taskboard') fail(403, 'Upload blocked.'); }
+      else if (!String(req.headers['content-type'] || '').startsWith('application/json')) fail(415, 'Send JSON.');
       const origin = req.headers.origin;
       if (origin && new URL(origin).host !== req.headers.host) fail(403, 'Cross-site request blocked.');
     }
     const user = sessionUser(db, readCookie(req, COOKIE));
     if (!r.opts.public && !user) fail(401, 'Please sign in.');
-    const body = req.method === 'GET' ? {} : await readBody(req, r.opts.limit || 2_000_000, Boolean(r.opts.anyBody));
+    const body = req.method === 'GET' || r.opts.upload ? {} : await readBody(req, r.opts.limit || 2_000_000, Boolean(r.opts.anyBody));
     const src = String(req.headers['x-client-id'] || '').slice(0, 40);
     const out = await r.handler({ req, res, user, params, body, src, query: url.searchParams });
     if (out && out.stream) return;

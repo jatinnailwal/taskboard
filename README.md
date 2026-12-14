@@ -7,6 +7,7 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 - Quick add in plain English or Arabic: `chase Legal on the contract fri p1 @sara #ops`, or `مراجعة العقد غدا p2 @me`.
 - Paste notes: paste a list (or, with AI on, meeting notes, an email or a photo of handwritten notes) and pick which cards to keep.
 - A weekly update drafted from what moved on the board, and a reminder message drafted for any card that is waiting on someone.
+- Files on cards: add them with a button, by dragging them in, or by pasting a screenshot. Pictures show as previews, and cards show a paperclip count.
 
 **Teams**
 - Sign-in, workspaces, invite links, and three roles: admins, people who can edit, and people who can only view.
@@ -72,6 +73,9 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 | `OIDC_LABEL` | Name on the sign-in button, e.g. `Microsoft` | `your work account` |
 | `OIDC_DOMAINS` | Email domains allowed to sign in, comma separated | any |
 | `OIDC_WORKSPACE` | Workspace id that new work-account users join automatically | none |
+| `MAX_FILE_MB` | Largest file that can be attached to a card | `25` |
+| `STORAGE_LIMIT_MB` | File storage per workspace; `0` means no limit | `0` |
+| `FILES_DIR` | Where attached files are kept | `data/files` |
 | `BACKUP_EVERY_HOURS` | How often to back up the database; `0` turns it off | `24` |
 | `BACKUP_KEEP` | How many backups to keep | `14` |
 | `BACKUP_DIR` | Where backups go | `data/backups` |
@@ -125,7 +129,7 @@ People who already have a password account with the same email are linked to the
 | Owner | Everything, and can't be removed |
 | Admin | Everything in the workspace: invites, roles, board connections, the admin page and audit log, deleting boards |
 | Can edit | Create boards and cards, change anything on boards |
-| Can only view | See boards, download a backup, nothing else |
+| Can only view | See boards, open and download files, download a backup, nothing else |
 
 ## Host it for your team
 
@@ -138,15 +142,15 @@ The app is one Node process with a SQLite file. Any host that keeps a file on a 
   ```
 - **Render, Railway or Fly.io:** deploy from this repository with `npm start` as the start command. Attach a persistent disk or volume and set `DB_FILE` to a path on it, for example `/data/taskboard.db`. Without a persistent disk, the data is lost on every deploy.
 
-Run a single instance. Live updates and sign-in hand-offs are kept inside that one process.
+Run a single instance. Live updates and sign-in hand-offs are kept inside that one process. Attached files live next to the database (`data/files`), so keep that folder on the persistent disk too.
 
 ### Backups
 
-- **Automatic:** a full copy of the database is saved every 24 hours to `data/backups`, and the latest 14 are kept. Copy that folder somewhere else as well, such as a different disk or cloud storage.
+- **Automatic:** a full copy of the database is saved every 24 hours to `data/backups`, and the latest 14 are kept. Attached files are copied to `data/backups/files` at the same time. Copy that folder somewhere else as well, such as a different disk or cloud storage.
 - **On demand:** run `npm run admin -- backup`.
 - **Per board:** download a board from its account menu, under **Download a backup**.
 
-To restore, stop the app, replace the database file with a backup, and start it again.
+To restore, stop the app, replace the database file with a backup, copy `backups/files` back into `data/files`, and start it again. A per-board backup file doesn't include attached files.
 
 ### Admin tasks
 
@@ -160,7 +164,7 @@ npm run admin -- backup                             # back up the database now
 
 ```bash
 npm test             # API tests: sign-up, roles, permissions between workspaces, live updates, import,
-                     # email, webhooks, card intake, morning email, AI allowance, audit log, backups, work-account sign-in
+                     # email, webhooks, card intake, morning email, AI allowance, audit log, backups, work-account sign-in, attachments
 python3 test/e2e.py  # browser walk-through in English and Arabic (needs: pip install playwright && playwright install chromium)
 ```
 
@@ -172,6 +176,7 @@ server/db.js        SQLite schema and upgrades (Node's built-in node:sqlite)
 server/auth.js      passwords (scrypt), sessions, rate limiting
 server/sso.js       sign-in with a work account (OpenID Connect)
 server/notify.js    email and Teams / Slack / webhook messages
+server/files.js     storing card attachments on disk
 server/ai.js        optional Anthropic API calls, with a mock mode for tests
 server/admin.js     command-line admin tasks
 public/index.html   sign-in, boards, people, admin page
@@ -195,5 +200,4 @@ The server checks workspace membership and role on every request. Writes must be
 
 - Billing and plans.
 - Sending email through your own mail server (SMTP). Email goes through Resend or Postmark for now.
-- File attachments on cards.
 - Running more than one server instance.

@@ -99,7 +99,7 @@ dialog h2{font-size:23px}
 .hl .r{margin-left:auto;display:flex;gap:4px}
 dialog{max-height:calc(100vh - 32px);overflow:auto}
 dialog.wide{width:min(900px,calc(100% - 24px))}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
 .tile{border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--mute);font-size:14px}
 .tile b{display:block;font:800 26px "Red Hat Display",sans-serif;color:var(--ink)}
 .plain{margin:6px 0;padding-inline-start:20px;display:grid;gap:4px}
@@ -301,6 +301,7 @@ async function adminDialog(w){
     <div class="tile"><b>${n('owner')+n('admin')+n('member')}</b>people who can edit</div>
     <div class="tile"><b>${n('viewer')}</b>view-only people</div>
     <div class="tile"><b>${a.boards}</b>boards</div>
+    <div class="tile"><b>${a.storage.used<1048576?Math.round(a.storage.used/1024)+' KB':Math.round(a.storage.used/104857.6)/10+' MB'}${a.storage.limitMb?' / '+a.storage.limitMb+' MB':''}</b>file storage</div>
     <div class="tile"><b>${a.ai.enabled?a.ai.used+(a.ai.limit||a.ai.serverDefault?' / '+(a.ai.limit||a.ai.serverDefault):''):'Off'}</b>AI requests this month</div>
   </div>
   <h3 class="dh">AI allowance</h3>
@@ -312,6 +313,7 @@ async function adminDialog(w){
   <ul class="plain">
     <li>Sign in with a work account: <b>${a.sso?'on':'off'}</b></li>
     <li>Email (morning email and alerts): <b>${a.email?'on':'off'}</b></li>
+    <li>Files on cards: <b>up to ${a.storage.maxFileMb} MB each${a.storage.limitMb?`, ${a.storage.limitMb} MB in total`:''}</b></li>
     <li>Automatic backups: <b>${a.backups.on?`every ${a.backups.every} hours, keeping ${a.backups.keep}${a.backups.latest?`, latest ${esc(a.backups.latest)}`:''}`:'off'}</b></li>
   </ul>
   <h3 class="dh">Activity log</h3>

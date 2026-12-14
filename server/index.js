@@ -140,7 +140,7 @@ function createBoard(wsId, userId, name, areas) {
 }
 
 function meData(user) {
-  const wss = db.prepare(`SELECT w.id,w.name,m.role FROM members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? ORDER BY m.joined_at`).all(user.id);
+  const wss = db.prepare(`SELECT w.id,w.name,w.weekend,m.role FROM members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? ORDER BY m.joined_at`).all(user.id);
   return {
     user,
     workspaces: wss.map((w) => ({
@@ -287,7 +287,11 @@ route('DELETE', '/api/workspaces/:ws/invites/:hint', ({ user, params }) => {
 /* workspace and members */
 route('PATCH', '/api/workspaces/:ws', ({ user, params, body }) => {
   needRole(params.ws, user, 'admin');
-  db.prepare('UPDATE workspaces SET name=? WHERE id=?').run(str(body.name, 60, 'Workspace name'), params.ws);
+  if (body.name !== undefined) db.prepare('UPDATE workspaces SET name=? WHERE id=?').run(str(body.name, 60, 'Workspace name'), params.ws);
+  if (body.weekend !== undefined) {
+    if (!['6,0', '5,6', '5', '0'].includes(body.weekend)) fail(400, 'Choose the weekend days from the list.');
+    db.prepare('UPDATE workspaces SET weekend=? WHERE id=?').run(body.weekend, params.ws);
+  }
   return { ok: true };
 });
 route('PATCH', '/api/workspaces/:ws/members/:uid', ({ user, params, body }) => {
@@ -317,7 +321,7 @@ route('POST', '/api/workspaces/:ws/boards', ({ user, params, body }) => {
 });
 route('GET', '/api/boards/:id', ({ user, params }) => {
   const b = boardFor(params.id, user);
-  const ws = db.prepare('SELECT id,name FROM workspaces WHERE id=?').get(b.workspace_id);
+  const ws = db.prepare('SELECT id,name,weekend FROM workspaces WHERE id=?').get(b.workspace_id);
   return { board: boardOut(b), workspace: { ...ws, role: b.role }, members: membersOf(b.workspace_id), me: user, ai: aiEnabled(), email: emailEnabled(), appName: APP_NAME };
 });
 route('PATCH', '/api/boards/:id', ({ user, params, body }) => {

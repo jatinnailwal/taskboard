@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Taskboard</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/js/i18n.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0b1f4b">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -15,6 +17,9 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f5f6fa,#070f26);--card:light-dark(#ffffff,#0e1a38);--ink:light-dark(#121a2e,#e8ecf6);--mute:light-dark(#5a6478,#9aa5bd);--line:light-dark(#e3e7f0,#2a3d6e);--navy:#0b1f4b;--acc:#e0115f;--ok:#15803d}
 *{box-sizing:border-box;min-width:0}
+html[lang=ar] body,html[lang=ar] button,html[lang=ar] input,html[lang=ar] select,html[lang=ar] textarea,html[lang=ar] h1,html[lang=ar] h2,html[lang=ar] h3{font-family:"IBM Plex Sans Arabic","Red Hat Text",system-ui,sans-serif}
+input[type=text],input:not([type]),input[type=search],textarea{unicode-bidi:plaintext}
+
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif}
 h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.15}
 button,input,select{font:inherit;color:inherit}
@@ -167,11 +172,12 @@ function authPage(mode,invite){
 /* ---------- home ---------- */
 async function home(){
   const data=await api('GET','/api/me');ME=data.user;
+  if(window.TB_I18N&&ME.lang&&ME.lang!==TB_I18N.lang){TB_I18N.set(ME.lang);return}
   const tz=myTz();if(tz&&ME.tz!==tz)api('PATCH','/api/me',{tz}).then(()=>{ME.tz=tz}).catch(()=>{});
   document.title=CFG.appName;
   const one=data.workspaces.length===1;
   $('app').innerHTML=`<header class="top"><div class="topin"><a class="logo" href="/" style="text-decoration:none;color:#fff">${LOGO}${esc(CFG.appName)}</a>
-    <div style="display:flex;gap:8px;align-items:center"><button class="btn line" id="acct">${esc(ME.name)}</button><button class="btn line" id="out">Sign out</button></div></div></header>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn line" id="acct" translate="no">${esc(ME.name)}</button><button class="btn line" id="out">Sign out</button></div></div></header>
   <main class="wrap">${data.workspaces.length?data.workspaces.map(w=>wsHtml(w,one)).join(''):'<h1>You\'re not in a workspace yet</h1><p class="note">Ask a teammate for an invite link.</p>'}</main>`;
   $('out').onclick=async()=>{await api('POST','/api/auth/logout',{}).catch(()=>{});location.href='/'};
   $('acct').onclick=account;
@@ -181,14 +187,14 @@ async function home(){
 const isAdm=w=>w.role==='owner'||w.role==='admin';
 function wsHtml(w,one){
   return `<section class="ws" aria-labelledby="wh-${esc(w.id)}">
-    <div class="wshead"><div><p class="note" style="margin:0">${one?'Your workspace':'Workspace'}</p><h1 id="wh-${esc(w.id)}">${esc(w.name)}</h1></div>
-    ${isAdm(w)?`<button class="btn ghost" data-wsren="${esc(w.id)}">Rename workspace</button>`:''}</div>
+    <div class="wshead"><div><p class="note" style="margin:0">${one?'Your workspace':'Workspace'}</p><h1 id="wh-${esc(w.id)}" translate="no" dir="auto">${esc(w.name)}</h1></div>
+    ${isAdm(w)?`<button class="btn ghost" data-wsren="${esc(w.id)}">Workspace settings</button>`:''}</div>
     <div class="grid">
-      ${w.boards.map(b=>`<a class="bcard" href="/b/${esc(b.id)}"><h3>${esc(b.name)}</h3><div class="chips">${b.areas.slice(0,6).map(a=>`<span class="chip"><i style="background:${esc(a.c)}"></i>${esc(a.s||a.n)}</span>`).join('')}</div><button class="more" data-bmore="${esc(b.id)}" aria-label="Board options for ${esc(b.name)}">⋯</button></a>`).join('')}
+      ${w.boards.map(b=>`<a class="bcard" href="/b/${esc(b.id)}"><h3 translate="no" dir="auto">${esc(b.name)}</h3><div class="chips" translate="no">${b.areas.slice(0,6).map(a=>`<span class="chip"><i style="background:${esc(a.c)}"></i>${esc(a.s||a.n)}</span>`).join('')}</div><button class="more" data-bmore="${esc(b.id)}" aria-label="Board options for ${esc(b.name)}">⋯</button></a>`).join('')}
       <button class="bcard newb" data-newb="${esc(w.id)}">+ New board</button>
     </div>
     <div class="people"><h3>People · ${w.members.length}</h3>
-      <ul class="plist">${w.members.map(m=>`<li>${av(m)}<span><b>${esc(m.name)}</b>${m.id===ME.id?' (you)':''}<br><span class="note">${esc(m.email)}</span></span><span class="r"><span class="note">${esc(m.role)}</span>${isAdm(w)&&m.role!=='owner'&&m.id!==ME.id?`<button class="btn ghost" data-role="${esc(m.id)}" data-to="${m.role==='admin'?'member':'admin'}">Make ${m.role==='admin'?'member':'admin'}</button><button class="btn ghost" data-rm="${esc(m.id)}" data-name="${esc(m.name)}">Remove</button>`:''}${m.id===ME.id&&m.role!=='owner'?'<button class="btn ghost" data-leave="1">Leave</button>':''}</span></li>`).join('')}</ul>
+      <ul class="plist">${w.members.map(m=>`<li>${av(m)}<span><b translate="no">${esc(m.name)}</b>${m.id===ME.id?' <span>(you)</span>':''}<br><span class="note" translate="no">${esc(m.email)}</span></span><span class="r"><span class="note">${esc(m.role)}</span>${isAdm(w)&&m.role!=='owner'&&m.id!==ME.id?`<button class="btn ghost" data-role="${esc(m.id)}" data-to="${m.role==='admin'?'member':'admin'}">Make ${m.role==='admin'?'member':'admin'}</button><button class="btn ghost" data-rm="${esc(m.id)}" data-name="${esc(m.name)}">Remove</button>`:''}${m.id===ME.id&&m.role!=='owner'?'<button class="btn ghost" data-leave="1">Leave</button>':''}</span></li>`).join('')}</ul>
       ${isAdm(w)?`<div class="invrow"><button class="btn pri" data-inv="${esc(w.id)}">Invite people</button></div><div data-invout="${esc(w.id)}"></div>`:''}
     </div>
   </section>`;
@@ -198,7 +204,10 @@ function wireWs(w){
   scope.querySelector('[data-newb]').onclick=()=>boardDialog(w,null);
   for(const b of scope.querySelectorAll('[data-bmore]'))b.onclick=e=>{e.preventDefault();e.stopPropagation();boardDialog(w,w.boards.find(x=>x.id===b.dataset.bmore))};
   const ren=scope.querySelector('[data-wsren]');
-  if(ren)ren.onclick=()=>dialog(`<h2>Rename workspace</h2><label for="wn">Name</label><input class="fld" id="wn" maxlength="60" value="${esc(w.name)}"><p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Save</button></div>`,async()=>{await api('PATCH',`/api/workspaces/${w.id}`,{name:$('wn').value});home()});
+  if(ren)ren.onclick=()=>dialog(`<h2>Workspace settings</h2><label for="wn">Name</label><input class="fld" id="wn" maxlength="60" value="${esc(w.name)}">
+    <label for="wwk">Weekend days</label><select class="fld" id="wwk">${[['6,0','Saturday and Sunday'],['5,6','Friday and Saturday'],['5','Friday only'],['0','Sunday only']].map(([v,n])=>`<option value="${v}"${(w.weekend||'6,0')===v?' selected':''}>${n}</option>`).join('')}</select>
+    <p class="note">No morning emails go out on these days, and "next week" in quick add means the first work day after them.</p>
+    <p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Save</button></div>`,async()=>{await api('PATCH',`/api/workspaces/${w.id}`,{name:$('wn').value,weekend:$('wwk').value});home()});
   const inv=scope.querySelector('[data-inv]');
   if(inv)inv.onclick=async()=>{
     try{const r=await api('POST',`/api/workspaces/${w.id}/invites`,{});const link=location.origin+'/join/'+r.token;
@@ -286,6 +295,7 @@ async function connections(b){
 function account(){
   const tz=ME.tz||myTz();
   dialog(`<h2>Your account</h2><label for="un">Name</label><input class="fld" id="un" maxlength="60" value="${esc(ME.name)}">
+  <label for="ulang">Language</label><select class="fld" id="ulang" style="max-width:220px"><option value="en"${ME.lang!=='ar'?' selected':''}>English</option><option value="ar"${ME.lang==='ar'?' selected':''}>العربية</option></select>
   <h3 class="dh">Email</h3>
   ${CFG.email?`<label class="chk"><input type="checkbox" id="udg" ${ME.digest?'checked':''}> Morning email on work days, when cards need me</label>
   <label for="udt">Send it at</label><input class="fld" type="time" id="udt" value="${esc(ME.digestTime||'07:30')}" style="max-width:170px">
@@ -295,7 +305,7 @@ function account(){
   <label for="up1">Current password <span class="note">(only to change it)</span></label><input class="fld" id="up1" type="password" autocomplete="current-password">
   <label for="up2">New password</label><input class="fld" id="up2" type="password" autocomplete="new-password" minlength="8">
   <p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Save</button></div>`,
-  async()=>{const body={name:$('un').value};if($('udg')){body.digest=$('udg').checked;body.digestTime=$('udt').value||'07:30';body.alerts=$('ual').checked}if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);toast('Saved');home()});
+  async()=>{const body={name:$('un').value,lang:$('ulang').value};if($('udg')){body.digest=$('udg').checked;body.digestTime=$('udt').value||'07:30';body.alerts=$('ual').checked}if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);if(window.TB_I18N&&body.lang!==TB_I18N.lang){TB_I18N.set(body.lang);return}toast('Saved');home()});
 }
 
 function dialog(html,onOk){

@@ -231,6 +231,7 @@
       return;
     }
     me = info.me;
+    if (window.TB_I18N && me.lang && me.lang !== window.TB_I18N.lang) { window.TB_I18N.set(me.lang); return; }
     window.__BOARD = info.board;
     window.__ME = info.me;
     window.__MEMBERS = info.members;

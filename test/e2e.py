@@ -154,4 +154,6 @@ finally:
 
 real = [e for e in errors if 'fonts.g' not in e and 'ERR_' not in e]
 print('console errors:', json.dumps(real, indent=1) if real else 'none')
+if real:
+    sys.exit('E2E FAILED: console errors')
 print('E2E OK')

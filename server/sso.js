@@ -73,7 +73,12 @@ export async function finish(cfg, redirectUri, { code, state }) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Your work account didn\'t share an email address.');
   if (claims.email_verified === false) throw new Error('Your work account\'s email address isn\'t verified.');
   if (cfg.domains.length && !cfg.domains.includes(email.split('@')[1])) throw new Error(`Accounts from ${email.split('@')[1]} can't sign in here.`);
-  return { sub: `${claims.iss}|${claims.sub}`, email, name: String(claims.name || email.split('@')[0]).slice(0, 60), extra: p.extra };
+  // Can this email be trusted to belong to this person? Yes when the provider says it checked it, or when only
+  // allowed domains can sign in through a single organization's issuer (one that serves many organizations,
+  // with {tenantid} in its issuer, would let any of them claim any address).
+  const trusted = claims.email_verified === true || claims.email_verified === 'true'
+    || (cfg.domains.length > 0 && !String(doc.issuer || cfg.issuer).includes('{tenantid}'));
+  return { sub: `${claims.iss}|${claims.sub}`, email, name: String(claims.name || email.split('@')[0]).slice(0, 60), trusted, extra: p.extra };
 }
 
 export async function checkIdToken(cfg, doc, jwt, nonce) {

@@ -98,7 +98,18 @@ function cleanAreas(list) {
 }
 
 const secureReq = (req) => process.env.COOKIE_SECURE === '1' || req.headers['x-forwarded-proto'] === 'https';
-const ipOf = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+// Anyone can send an x-forwarded-for header, so it is only believed when TRUST_PROXY=1 says a proxy in front
+// of the app sets it. The proxy adds the address it saw at the end of the list; earlier entries can be made up.
+const ipOf = (req) => {
+  if (process.env.TRUST_PROXY === '1') {
+    const list = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (list.length) return list[list.length - 1];
+  }
+  return String(req.socket.remoteAddress || '');
+};
+// A page on this site to go to after sign-in. Refuses "//x" and "/\x", which browsers treat as another site,
+// and control characters, which browsers drop (so "/\t/x" would become "//x").
+export const localPath = (p) => (/^\/(?![/\\])[^\\\x00-\x1f\x7f]*$/.test(String(p)) ? String(p) : '/');
 const loginLimit = limiter(20, 15 * 60_000);
 const aiLimit = limiter(60, 60 * 60_000);
 
@@ -178,6 +189,17 @@ function broadcast(boardId, event) {
   for (const res of set) res.write(line);
 }
 setInterval(() => { for (const set of streams.values()) for (const res of set) res.write(': ping\n\n'); }, 25_000).unref();
+// Close the live updates of someone who has left or been removed from a workspace, so changes stop reaching them at once.
+function cutOff(wsId, userId) {
+  for (const [boardId, set] of streams) {
+    for (const res of set) {
+      if (res.tbWs !== wsId || res.tbUser !== userId) continue;
+      set.delete(res);
+      res.end(`data: ${JSON.stringify({ op: 'removed' })}\n\n`);
+    }
+    if (!set.size) streams.delete(boardId);
+  }
+}
 
 /* ---------- routes ---------- */
 const routes = [];
@@ -341,11 +363,12 @@ route('PATCH', '/api/workspaces/:ws/members/:uid', ({ req, user, params, body })
   return { ok: true };
 });
 route('DELETE', '/api/workspaces/:ws/members/:uid', ({ req, user, params }) => {
-  const mine = needRole(params.ws, user, params.uid === user.id ? 'member' : 'admin');
+  const mine = needRole(params.ws, user, params.uid === user.id ? 'viewer' : 'admin');
   const target = roleIn(params.ws, params.uid);
   if (!target) fail(404, 'Not found.');
   if (target === 'owner') fail(400, mine === 'owner' && params.uid === user.id ? 'The owner can\'t leave the workspace.' : 'The owner can\'t be removed.');
   db.prepare('DELETE FROM members WHERE workspace_id=? AND user_id=?').run(params.ws, params.uid);
+  cutOff(params.ws, params.uid);
   audit(req, params.ws, user, params.uid === user.id ? 'Left the workspace' : 'Removed a member', nameOf(params.uid));
   return { ok: true };
 });
@@ -439,6 +462,8 @@ route('GET', '/api/boards/:id/stream', ({ user, params, req, res }) => {
   const b = boardFor(params.id, user);
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
   res.write(': connected\n\n');
+  res.tbUser = user.id;
+  res.tbWs = b.workspace_id;
   if (!streams.has(b.id)) streams.set(b.id, new Set());
   streams.get(b.id).add(res);
   req.on('close', () => {
@@ -723,7 +748,13 @@ route('POST', '/api/boards/:id/cards/:card/files', async ({ req, user, params })
   if ((JSON.parse(q.doc.get(b.id, 'cards', params.card).data).files || []).length >= 100) fail(400, 'A card can hold up to 100 files.');
   let got;
   try { got = await receive(req, FILES, maxBytes); } catch (e) { if (e.status === 413) fail(413, `Files can be up to ${maxFileMb()} MB.`); throw e; }
-  if (!got.size) fail(400, 'That file is empty.');
+  // Check the storage limit again with the real size: an upload doesn't have to say its size up front.
+  const unused = () => { if (!db.prepare('SELECT 1 FROM files WHERE sha=? LIMIT 1').get(got.sha)) removeBlob(FILES, got.sha); };
+  if (!got.size) { unused(); fail(400, 'That file is empty.'); }
+  if (cap && db.prepare('SELECT COALESCE(SUM(size),0) n FROM files WHERE workspace_id=?').get(b.workspace_id).n + got.size > cap) {
+    unused();
+    fail(413, `This workspace has used its ${storageLimitMb()} MB of file storage. Remove some files or ask whoever runs the app for more space.`);
+  }
   const id = newId();
   db.prepare('INSERT INTO files(id,board_id,card_id,workspace_id,name,size,sha,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)')
     .run(id, b.id, params.card, b.workspace_id, name, got.size, got.sha, Date.now(), user.id);
@@ -821,8 +852,7 @@ const redirectUri = () => `${publicUrl()}/api/auth/sso/callback`;
 route('GET', '/api/auth/sso/start', async ({ query, res }) => {
   const cfg = ssoConfig();
   if (!cfg) fail(404, 'Not found.');
-  const next = String(query.get('next') || '');
-  const url = await ssoStart(cfg, redirectUri(), { invite: String(query.get('invite') || '').slice(0, 64), next: next.startsWith('/') && !next.startsWith('//') ? next : '/' });
+  const url = await ssoStart(cfg, redirectUri(), { invite: String(query.get('invite') || '').slice(0, 64), next: localPath(query.get('next') || '/') });
   res.writeHead(302, { location: url, 'cache-control': 'no-store' });
   res.end();
   return { stream: true };
@@ -834,7 +864,12 @@ route('GET', '/api/auth/sso/callback', async ({ req, query, res }) => {
   if (query.get('error')) return back(`Sign-in was cancelled or refused (${String(query.get('error')).slice(0, 60)}).`);
   let who;
   try { who = await ssoFinish(cfg, redirectUri(), { code: query.get('code'), state: query.get('state') }); } catch (e) { return back(e.message); }
-  let u = db.prepare('SELECT * FROM users WHERE sso_sub=?').get(who.sub) || q.userByEmail.get(who.email);
+  let u = db.prepare('SELECT * FROM users WHERE sso_sub=?').get(who.sub);
+  if (!u) {
+    // Joining a work account to an existing account by email is only safe when the email is known to be theirs.
+    u = q.userByEmail.get(who.email);
+    if (u && !who.trusted) return back(`There is already an account for ${who.email}. Sign in with its password instead.`);
+  }
   const invite = who.extra.invite ? (() => { try { return inviteRow(who.extra.invite); } catch { return null; } })() : null;
   const firstRun = !db.prepare('SELECT 1 FROM users LIMIT 1').get();
   if (!u) {
@@ -864,7 +899,7 @@ route('GET', '/api/auth/sso/callback', async ({ req, query, res }) => {
   }
   audit(req, '*', u, 'Signed in with a work account', who.email);
   const raw = createSession(db, u.id);
-  res.writeHead(302, { location: who.extra.next || '/', 'set-cookie': sessionCookie(raw, secureReq(req)), 'cache-control': 'no-store' });
+  res.writeHead(302, { location: localPath(who.extra.next || '/'), 'set-cookie': sessionCookie(raw, secureReq(req)), 'cache-control': 'no-store' });
   res.end();
   return { stream: true };
 }, { public: true });

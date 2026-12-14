@@ -134,7 +134,8 @@ async function api(method,path,body){
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3200)}
 const params=new URLSearchParams(location.search);
 const joinToken=(location.pathname.match(/^\/join\/([A-Za-z0-9_-]+)/)||[])[1];
-const nextUrl=()=>{const n=params.get('next')||'';return n.startsWith('/')&&!n.startsWith('//')?n:''};
+// Only pages on this site: "//x", "/\x" and control characters could lead to another site.
+const nextUrl=()=>{const n=params.get('next')||'';return /^\/(?![/\\])[^\\\x00-\x1f\x7f]*$/.test(n)?n:''};
 
 /* ---------- sign in / sign up / join ---------- */
 function authPage(mode,invite){

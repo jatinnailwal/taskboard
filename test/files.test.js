@@ -29,6 +29,7 @@ function client() {
     method: 'POST',
     headers: { cookie, 'x-requested-with': 'taskboard', 'x-file-name': encodeURIComponent(name), 'content-type': 'application/octet-stream', ...headers },
     body: bytes,
+    duplex: 'half',
   }).then(async (r) => ({ status: r.status, data: await r.json().catch(() => null) }));
   call.get = (path) => fetch(base + path, { headers: { cookie } });
   return call;
@@ -107,6 +108,12 @@ test('workspace storage limit', async () => {
   assert.match(third.data.error, /used its 2 MB/);
   const admin = await ana('GET', `/api/workspaces/${ws.id}/admin`);
   assert.ok(admin.data.storage.used >= 1_800_000);
+  // An upload that doesn't say its size up front (sent in pieces) is still held to the limit, and isn't kept.
+  const bytes = Buffer.alloc(900_000, 4);
+  const piecemeal = await ana.upload(boardId, 'c1', 'd.bin', new ReadableStream({ start(c) { c.enqueue(bytes); c.close(); } }), {});
+  assert.equal(piecemeal.status, 413);
+  const sha = (await import('node:crypto')).createHash('sha256').update(bytes).digest('hex');
+  assert.equal(existsSync(join(root, 'files', sha.slice(0, 2), sha)), false);
 });
 
 test('viewers can download but not attach or remove; other workspaces see nothing', async () => {

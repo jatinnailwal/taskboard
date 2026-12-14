@@ -85,6 +85,7 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 | `BACKUP_KEEP` | How many backups to keep | `14` |
 | `BACKUP_DIR` | Where backups go | `data/backups` |
 | `COOKIE_SECURE` | Set to `1` when serving over HTTPS behind a proxy that doesn't send `x-forwarded-proto` | off |
+| `TRUST_PROXY` | Set to `1` when the app runs behind a proxy or host that sets `x-forwarded-for`. Then the sign-in limit and activity log use each person's real address. Leave it off when people reach the app directly, or they could fake their address | off |
 
 ## Setting things up
 
@@ -123,7 +124,7 @@ Cards land in To sort. A card sent from a teammate's email address is given to t
 - `OIDC_WORKSPACE` is set, which adds them to that workspace automatically, or
 - `SIGNUP=open` is set.
 
-People who already have a password account with the same email are linked to their work account.
+People who already have a password account with the same email are linked to their work account when the email can be trusted: either the provider says it checked the address, or `OIDC_DOMAINS` is set and the issuer is your own organization's. Otherwise they are asked to sign in with their password.
 
 **Arabic.** Each person chooses their language under their name on the home page, or in the account menu on a board.
 

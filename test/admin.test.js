@@ -13,7 +13,7 @@ process.env.AI_MOCK = '1';
 process.env.NODE_ENV = 'test';
 process.env.BACKUP_DIR = mkdtempSync(join(tmpdir(), 'tb-bk-'));
 process.env.BACKUP_KEEP = '2';
-const { server, runBackup } = await import('../server/index.js');
+const { server, runBackup, localPath } = await import('../server/index.js');
 
 /* a tiny OpenID Connect provider for the sign-in tests */
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -76,6 +76,7 @@ function client() {
     try { data = JSON.parse(text); } catch { data = text; }
     return { status: res.status, data, location: res.headers.get('location') };
   };
+  call.cookie = () => cookie;
   return call;
 }
 // Walk the sign-in redirects: our start -> provider -> our callback.
@@ -147,6 +148,27 @@ test('backups are complete database copies and old ones are pruned', async () =>
   assert.equal(readdirSync(process.env.BACKUP_DIR).length, 2);
 });
 
+test('view-only members can leave; removed members stop getting live updates at once', async () => {
+  const join = async (name, email) => {
+    const inv = await owner('POST', `/api/workspaces/${ws.id}/invites`, { role: 'viewer' });
+    const c = client();
+    await c('POST', '/api/auth/signup', { name, email, password: 'longpassword', invite: inv.data.token });
+    return { c, id: (await c('GET', '/api/me')).data.user.id };
+  };
+  const leaver = await join('Lee Leaver', 'lee@example.com');
+  assert.equal((await leaver.c('DELETE', `/api/workspaces/${ws.id}/members/${leaver.id}`)).status, 200);
+  assert.equal((await leaver.c('GET', `/api/boards/${boardId}`)).status, 404);
+
+  const removed = await join('Rae Removed', 'rae@example.com');
+  const res = await fetch(`${base}/api/boards/${boardId}/stream`, { headers: { cookie: removed.c.cookie() } });
+  const reader = res.body.getReader();
+  await reader.read(); // ": connected"
+  assert.equal((await owner('DELETE', `/api/workspaces/${ws.id}/members/${removed.id}`)).status, 200);
+  let text = '';
+  for (;;) { const { done, value } = await reader.read(); if (done) break; text += Buffer.from(value).toString(); }
+  assert.match(text, /"op":"removed"/, 'the open stream is told and then closed');
+});
+
 test('work-account sign-in: invite-only, allowed domains, linking existing accounts', async () => {
   const stranger = client();
   const refused = await ssoSignIn(stranger);
@@ -171,4 +193,35 @@ test('work-account sign-in: invite-only, allowed domains, linking existing accou
   assert.equal((await ana('GET', '/api/me')).data.user.name, 'Ana Owner');
   const replay = await client()('GET', `/api/auth/sso/callback?code=x&state=not-a-real-state`);
   assert.match(decodeURIComponent(replay.location), /expired/);
+});
+
+test('after sign-in, people only go to pages on this site', async () => {
+  for (const bad of ['//evil.example', '/\\evil.example', '/\t/evil.example', 'https://evil.example', 'evil']) assert.equal(localPath(bad), '/', bad);
+  assert.equal(localPath('/b/abc'), '/b/abc');
+  nextEmail = 'ana@example.com';
+  const r = await ssoSignIn(client(), '?next=' + encodeURIComponent('/\\evil.example'));
+  assert.equal(r.location, '/');
+});
+
+test('a work account is not joined to an existing account when its email cannot be trusted', async () => {
+  process.env.SIGNUP = 'open';
+  await client()('POST', '/api/auth/signup', { name: 'Pat Password', email: 'pat@other.org', password: 'longpassword' });
+  process.env.SIGNUP = '';
+  process.env.OIDC_DOMAINS = ''; // any domain, and the test provider doesn't say it checked the email
+  try {
+    nextEmail = 'pat@other.org';
+    const r = await ssoSignIn(client());
+    assert.match(decodeURIComponent(r.location), /already an account for pat@other\.org/);
+  } finally {
+    process.env.OIDC_DOMAINS = 'example.com';
+  }
+});
+
+// Last, because it uses up the sign-in attempts for this address.
+test('a made-up x-forwarded-for header does not get around the sign-in limit', async () => {
+  let last;
+  for (let i = 0; i < 25; i++) {
+    last = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.0.0.${i}` }, body: JSON.stringify({ email: 'ana@example.com', password: 'wrong' }) });
+  }
+  assert.equal(last.status, 429);
 });

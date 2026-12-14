@@ -147,6 +147,7 @@
       try { ev = JSON.parse(m.data); } catch { return; }
       if (ev.op === 'reload') return loadAll().catch(() => {});
       if (ev.op === 'gone') { location.href = '/?gone=1'; return; }
+      if (ev.op === 'removed') { es.close(); location.href = '/'; return; }
       if (ev.op === 'board') {
         const areasChanged = JSON.stringify(ev.board.areas) !== JSON.stringify(window.__BOARD.areas);
         window.__BOARD.name = ev.board.name;

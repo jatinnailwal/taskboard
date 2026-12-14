@@ -138,8 +138,13 @@ try:
         doc = f'{tmp}/Signed contract.pdf'
         open(doc, 'wb').write(b'%PDF-1.4 sample')
         pic = f'{tmp}/whiteboard.png'
-        from PIL import Image
-        Image.new('RGB', (120, 80), (224, 17, 95)).save(pic)
+        # a plain 120x80 picture, written with the standard library so no image package is needed
+        import struct, zlib
+        def chunk(kind, data):
+            return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+        rows = b''.join(b'\x00' + bytes((224, 17, 95)) * 120 for _ in range(80))
+        open(pic, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 120, 80, 8, 2, 0, 0, 0))
+                              + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
         ana.locator('.card', has_text='Chase Legal on the contract').click()
         ana.set_input_files('#fin', [doc, pic])
         expect(ana.locator('#fl li')).to_have_count(2, timeout=8000)

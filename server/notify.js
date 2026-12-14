@@ -1,6 +1,7 @@
 // Messages that leave the app: email (morning digest, assignment alerts) and
 // Teams / Slack / other webhooks for board activity.
 import { isIP } from 'node:net';
+import { lookup } from 'node:dns/promises';
 
 export const STATUS_NAMES = {
   sort: 'To sort', todo: 'Not started', doing: 'In progress', waiting: 'Pending / waiting',
@@ -85,6 +86,12 @@ export const hookKind = (url) => {
 
 export async function postHook(url, { text, link, event }) {
   const kind = hookKind(url);
+  // Check where the name points right before sending, so a public name can't be switched to an inside address.
+  if (process.env.WEBHOOK_ALLOW_HTTP !== '1') {
+    const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
+    const { address } = isIP(host) ? { address: host } : await lookup(host);
+    if (isPrivate(address)) throw new Error('The webhook address points inside your network');
+  }
   let body;
   if (kind === 'slack') body = { text: link ? `${text}\n<${link}|Open the board>` : text };
   else if (kind === 'teams') {

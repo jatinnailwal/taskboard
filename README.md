@@ -1,14 +1,38 @@
 # Taskboard
 
-A team task board in the spirit of Jira and Trello, built to be easy to start and easy to keep current.
+A team task board in the spirit of Jira and Trello. It's built to be easy to start, easy to keep current, and easy to run on your own servers, in English or Arabic.
 
-- **Board, Table, Timeline, Focus, Ideas and Insights** views, with drag and drop, epics and sub-tasks, P0–P3 priorities, start and due dates, repeating tasks, checklists, comments and simple automation rules.
-- **Teams:** sign-in, workspaces, invite links, owners on cards, a "My cards" filter, and a record of who changed what.
-- **Live updates:** when a teammate changes a card, everyone with the board open sees it straight away.
-- **Quick add in plain English:** `chase Legal on the contract fri p1 @sara #ops` creates a P1 card, due Friday, owned by Sara, in Ops.
-- **Paste notes:** paste a list (or, with AI on, meeting notes, an email or a photo of handwritten notes) and pick which cards to keep.
-- **Weekly update:** a status note drafted from what moved on the board in the last 7 days, ready to copy into an email or chat.
-- **Backups:** download any board as a file and restore it later, from the account menu on the board.
+**Working on cards**
+- Board, Table, Timeline, Focus, Ideas and Insights views, with drag and drop, epics and sub-tasks, P0–P3 priorities, start and due dates, repeating tasks, checklists, comments and simple automation rules.
+- Quick add in plain English or Arabic: `chase Legal on the contract fri p1 @sara #ops`, or `مراجعة العقد غدا p2 @me`.
+- Paste notes: paste a list (or, with AI on, meeting notes, an email or a photo of handwritten notes) and pick which cards to keep.
+- A weekly update drafted from what moved on the board, and a reminder message drafted for any card that is waiting on someone.
+
+**Teams**
+- Sign-in, workspaces, invite links, and three roles: admins, people who can edit, and people who can only view.
+- Card owners and a "My cards" filter.
+- Live updates: everyone with the board open sees changes as they happen.
+
+**Moving from Trello or Jira**
+- Import a Trello board (JSON export) or Jira issues (CSV export) when you create a board. Lists, labels, people, dates, checklists, comments and epics come across.
+
+**Outside the app**
+- A morning email on work days, sent only when cards need you.
+- An email when someone gives you a card.
+- Teams and Slack updates for each board.
+- A private address for adding cards from Power Automate, Zapier or forwarded email.
+- It can be installed on a phone or desktop like an app.
+
+**For IT and admins**
+- Sign in with Microsoft, Google or any OpenID Connect provider.
+- An audit log with CSV export.
+- An admin page showing usage and invite links.
+- A monthly AI allowance per workspace.
+- Automatic database backups.
+- One process and one database file, so it runs on your own servers or in-country hosting.
+
+**Language**
+- An Arabic interface with a right-to-left layout, chosen per person. Card text keeps whatever language it was typed in.
 
 ## Run it on your computer
 
@@ -18,12 +42,12 @@ You need Node.js 22.13 or newer. There is nothing to install.
 npm start
 ```
 
-Open http://localhost:3000. The first account you create becomes the owner. Invite teammates from the home page or from the account menu on a board.
+Open http://localhost:3000. The first account you create becomes the owner. Invite teammates from the home page.
 
-To try it with sample AI answers, without an API key:
+To try it with sample AI answers and emails printed to the console instead of sent:
 
 ```bash
-npm run dev
+EMAIL_PROVIDER=log npm run dev
 ```
 
 ## Settings
@@ -33,63 +57,143 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 | Setting | What it does | Default |
 | --- | --- | --- |
 | `PORT` | Port to listen on | `3000` |
+| `PUBLIC_URL` | The address people use, for links in emails, Teams messages and work-account sign-in | `http://localhost:PORT` |
 | `APP_NAME` | Name shown in the app | `Taskboard` |
 | `DB_FILE` | Where the database file lives | `./data/taskboard.db` |
 | `SIGNUP` | `invite`: only the first account, then invite links. `open`: anyone can sign up and gets their own workspace | `invite` |
 | `ANTHROPIC_API_KEY` | Turns on the AI features. Each use is billed to this key | off |
 | `AI_MODEL` | Model for the AI features | `claude-sonnet-5-5` |
+| `AI_MONTHLY_LIMIT` | Default monthly AI requests per workspace. Admins can set their own | no limit |
+| `EMAIL_PROVIDER` | `resend`, `postmark`, or `log` (print instead of sending) | off |
+| `EMAIL_FROM` | Sender, e.g. `Taskboard <tasks@yourcompany.com>` | |
+| `RESEND_API_KEY` / `POSTMARK_TOKEN` | Key for the email service you chose | |
+| `DEFAULT_TZ` | Time zone for people who haven't opened the app yet | `UTC` |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Turn on sign-in with a work account (see below) | off |
+| `OIDC_LABEL` | Name on the sign-in button, e.g. `Microsoft` | `your work account` |
+| `OIDC_DOMAINS` | Email domains allowed to sign in, comma separated | any |
+| `OIDC_WORKSPACE` | Workspace id that new work-account users join automatically | none |
+| `BACKUP_EVERY_HOURS` | How often to back up the database; `0` turns it off | `24` |
+| `BACKUP_KEEP` | How many backups to keep | `14` |
+| `BACKUP_DIR` | Where backups go | `data/backups` |
 | `COOKIE_SECURE` | Set to `1` when serving over HTTPS behind a proxy that doesn't send `x-forwarded-proto` | off |
 
-Without an API key, everything works except AI: paste notes then turns each line into a card, and the Ideas tab hides its suggestions button.
+## Setting things up
+
+**Email.** Create an account with [Resend](https://resend.com) or [Postmark](https://postmarkapp.com), verify your sending domain, and set `EMAIL_PROVIDER`, `EMAIL_FROM` and the key. Each person can change the time of their morning email, or turn it and the alerts off, under their name on the home page. The morning email skips the workspace's weekend, which admins set under **Workspace settings**.
+
+**Teams or Slack.** Open a board's settings from the home page (the ⋯ on the board), then paste a webhook address:
+- **Teams:** in the channel, open Workflows and choose "Post to a channel when a webhook request is received".
+- **Slack:** add an incoming webhook to the channel.
+
+Choose whether to send every change or only new and finished cards. **Send a test** checks the connection.
+
+**Adding cards from other apps.** In the same board settings, **Create an address**. Anything that can send a web request can then add cards, by posting JSON such as `{"title": "Renew the lease p1", "text": "details", "from": "name@company.com", "due": "2026-12-31"}`. Examples:
+- a Power Automate flow, such as "when I flag an email in Outlook"
+- a Zapier zap
+- an inbound email service such as Postmark inbound
+
+Cards land in To sort. A card sent from a teammate's email address is given to that teammate.
+
+**Sign in with Microsoft (Entra ID).**
+1. In the Entra admin center, go to **App registrations → New registration**.
+2. Add a **Web** redirect address: `https://your-address/api/auth/sso/callback`.
+3. Under **Certificates & secrets**, create a client secret.
+4. Set these values:
+   - `OIDC_ISSUER=https://login.microsoftonline.com/<your tenant id>/v2.0`
+   - `OIDC_CLIENT_ID` = the application (client) ID
+   - `OIDC_CLIENT_SECRET` = the secret
+   - `OIDC_LABEL=Microsoft`
+   - `OIDC_DOMAINS` = your company's email domain
+5. Set `PUBLIC_URL` to the same address you used in step 2.
+
+**Sign in with Google.**
+1. In Google Cloud, go to **APIs & Services → Credentials** and create an OAuth client of type Web application, with the same redirect address.
+2. Set `OIDC_ISSUER=https://accounts.google.com`, the client ID and secret, and `OIDC_LABEL=Google`.
+
+**Who can join with a work account.** New work-account users need an invite link, unless:
+- `OIDC_WORKSPACE` is set, which adds them to that workspace automatically, or
+- `SIGNUP=open` is set.
+
+People who already have a password account with the same email are linked to their work account.
+
+**Arabic.** Each person chooses their language under their name on the home page, or in the account menu on a board.
+
+## Roles
+
+| Role | Can do |
+| --- | --- |
+| Owner | Everything, and can't be removed |
+| Admin | Everything in the workspace: invites, roles, board connections, the admin page and audit log, deleting boards |
+| Can edit | Create boards and cards, change anything on boards |
+| Can only view | See boards, download a backup, nothing else |
 
 ## Host it for your team
 
-The app is one Node process with a SQLite file, so any host that keeps a file on a persistent disk will do. Always serve it over HTTPS.
+The app is one Node process with a SQLite file. Any host that keeps a file on a persistent disk will do, including servers inside your company or a cloud region in your country. Always serve it over HTTPS.
 
-- **Docker** on any server: `docker build -t taskboard .` then `docker run -d -p 3000:3000 -v taskboard-data:/data taskboard`.
+- **Docker** on any server:
+  ```bash
+  docker build -t taskboard .
+  docker run -d -p 3000:3000 -v taskboard-data:/data taskboard
+  ```
 - **Render, Railway or Fly.io:** deploy from this repository with `npm start` as the start command. Attach a persistent disk or volume and set `DB_FILE` to a path on it, for example `/data/taskboard.db`. Without a persistent disk, the data is lost on every deploy.
 
-Run a single instance. Live updates are passed between people inside that one process.
+Run a single instance. Live updates and sign-in hand-offs are kept inside that one process.
 
 ### Backups
 
-Each board can be downloaded from its account menu, under **Download a backup**. To back up everything, copy the database file while the app is stopped, or run `sqlite3 data/taskboard.db ".backup backup.db"` while it runs.
+- **Automatic:** a full copy of the database is saved every 24 hours to `data/backups`, and the latest 14 are kept. Copy that folder somewhere else as well, such as a different disk or cloud storage.
+- **On demand:** run `npm run admin -- backup`.
+- **Per board:** download a board from its account menu, under **Download a backup**.
+
+To restore, stop the app, replace the database file with a backup, and start it again.
 
 ### Admin tasks
 
 ```bash
 npm run admin -- users                              # list accounts
 npm run admin -- reset-password someone@example.com # print a temporary password
+npm run admin -- backup                             # back up the database now
 ```
-
-The app doesn't send email, so password resets go through this command.
 
 ## Tests
 
 ```bash
-npm test             # API tests: sign-up, invites, permissions between workspaces, live updates, import and export
-python3 test/e2e.py  # browser walk-through (needs: pip install playwright && playwright install chromium)
+npm test             # API tests: sign-up, roles, permissions between workspaces, live updates, import,
+                     # email, webhooks, card intake, morning email, AI allowance, audit log, backups, work-account sign-in
+python3 test/e2e.py  # browser walk-through in English and Arabic (needs: pip install playwright && playwright install chromium)
 ```
 
 ## How it's built
 
 ```
-server/index.js   HTTP server, routes, permissions, live updates (server-sent events)
-server/db.js      SQLite schema (Node's built-in node:sqlite)
-server/auth.js    passwords (scrypt), sessions, rate limiting
-server/ai.js      optional Anthropic API calls, with a mock mode for tests
-server/admin.js   command-line admin tasks
-public/index.html sign-in, sign-up, invites, boards and people
-public/app.html   the board itself
-public/js/store.js the board's data layer: reads and writes through the API, applies live updates
-test/             API tests (node:test) and a browser test (Playwright)
+server/index.js     HTTP server, routes, permissions, live updates, audit log, backups, morning email
+server/db.js        SQLite schema and upgrades (Node's built-in node:sqlite)
+server/auth.js      passwords (scrypt), sessions, rate limiting
+server/sso.js       sign-in with a work account (OpenID Connect)
+server/notify.js    email and Teams / Slack / webhook messages
+server/ai.js        optional Anthropic API calls, with a mock mode for tests
+server/admin.js     command-line admin tasks
+public/index.html   sign-in, boards, people, admin page
+public/app.html     the board itself
+public/js/store.js  the board's data layer: reads and writes through the API, applies live updates
+public/js/i18n.js   Arabic translation and right-to-left layout
+public/js/importers.js  Trello and Jira import
+public/sw.js        offline fallback and installing as an app
+test/               API tests (node:test) and a browser test (Playwright)
 ```
 
-Each board stores its data as JSON documents in four collections: `cards`, `moves` (the history behind every change), `ideas` and `meta` (board rules). The server checks workspace membership on every request. Writes must be same-origin JSON, which blocks cross-site form posts.
+Each board stores its data as JSON documents in four collections:
+- `cards`
+- `moves`: the history behind every change
+- `ideas`
+- `meta`: board rules
+
+The server checks workspace membership and role on every request. Writes must be same-origin JSON, which blocks cross-site form posts.
 
 ## Not built yet
 
-- Email: invitations, password resets and reminders are links or admin commands for now.
-- Reminders that reach you outside the app.
+- Billing and plans.
+- Sending email through your own mail server (SMTP). Email goes through Resend or Postmark for now.
 - File attachments on cards.
 - Running more than one server instance.

@@ -704,7 +704,8 @@ route('GET', '/api/workspaces/:ws/audit', ({ user, params, query, res }) => {
   const days = Math.min(3650, Math.max(1, Number(query.get('days')) || 90));
   const rows = db.prepare('SELECT at,user_name,action,target,detail,ip FROM audit WHERE workspace_id=? AND at>? ORDER BY at DESC LIMIT 20000').all(params.ws, Date.now() - days * 864e5);
   if (query.get('format') !== 'csv') return { rows: rows.slice(0, 300), total: rows.length };
-  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  // Quote every cell, and stop spreadsheet apps from treating text as a formula.
+  const cell = (v) => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
   const csv = ['Time (UTC),Person,Action,Target,Details,IP address', ...rows.map((r) => [new Date(r.at).toISOString(), r.user_name, r.action, r.target, r.detail || '', r.ip].map(cell).join(','))].join('\r\n');
   res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="audit-log-${new Date().toISOString().slice(0, 10)}.csv"`, 'cache-control': 'no-store' });
   res.end('﻿' + csv);

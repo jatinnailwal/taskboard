@@ -5,7 +5,7 @@ Taskboard: a team task board. Plain Node (22.13+) with no dependencies, SQLite v
 ## Commands
 - `npm start`: run on http://localhost:3000 (reads `.env` if present)
 - `npm run dev`: run with auto-restart, open sign-up and mock AI (`AI_MOCK=1`)
-- `npm test`: API tests in `test/*.test.js` (in-memory database)
+- `npm test`: API tests in `test/*.test.js` (in-memory database, mock AI, email in log mode)
 - `python3 test/e2e.py --shots /tmp/shots`: browser test with screenshots (Playwright)
 
 Run both test suites after any change. The browser test fails on any console error.
@@ -16,6 +16,12 @@ Run both test suites after any change. The browser test fails on any console err
 - Collections per board: `cards`, `moves`, `ideas`, `meta`. To add a collection, add it to `COLS` in both `server/index.js` and `public/js/store.js`.
 - Board areas (the colour tags) are per board, in `boards.areas`, and reach the page as `window.__BOARD.areas`.
 - The team features (owners, quick add parser, paste notes, weekly update, account menu) are in the block headed `team, quick add, paste a list, weekly update` in `app.html`.
+- Roles: owner > admin > member ("Can edit") > viewer ("Can only view"). Reads use `boardFor(id, user)`; writes use `boardFor(id, user, 'member')`; admin-only routes add `needRole(ws, user, 'admin')`.
+- Record admin-relevant actions with `audit(req, workspaceId, user, 'Past-tense action', target)`. Use `'*'` as the workspace to log to all of the user's workspaces.
+- `server/notify.js` sends email and webhook messages; `afterSave()` in `server/index.js` triggers them from card and history writes.
+- `server/sso.js` is the OpenID Connect sign-in. Tests in `test/admin.test.js` run a fake provider.
+- `public/js/importers.js` converts Trello and Jira exports; pure functions tested in `test/importers.test.js`.
+- `public/js/i18n.js` holds the Arabic dictionary (`AR`) and patterns for text with numbers. New UI text needs an entry there. Mark user content (titles, notes, comments, names) with `translate="no"` and `dir="auto"` so it isn't translated and shows in its own direction.
 
 ## Conventions
 - No build step and no frameworks. Keep pages working without npm installs.

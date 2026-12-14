@@ -4,6 +4,7 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 
 **Working on cards**
 - Board, Table, Timeline, Focus, Ideas and Insights views, with drag and drop, epics and sub-tasks, P0–P3 priorities, start and due dates, repeating tasks, checklists, comments and simple automation rules.
+- A ⋯ menu on every card to mark it done, move it, assign it, or set its due date or priority without opening it. Card details show the work on the left, properties on the right, and comments as a conversation.
 - Quick add in plain English or Arabic: `chase Legal on the contract fri p1 @sara #ops`, or `مراجعة العقد غدا p2 @me`.
 - Paste notes: paste a list (or, with AI on, meeting notes, an email or a photo of handwritten notes) and pick which cards to keep.
 - A weekly update drafted from what moved on the board, and a reminder message drafted for any card that is waiting on someone.

@@ -58,21 +58,11 @@ header .btn.line{border-color:#3a5290;color:#fff}
 <style>
 html[lang=ar] body,html[lang=ar] button,html[lang=ar] input,html[lang=ar] select,html[lang=ar] textarea,html[lang=ar] h1,html[lang=ar] h2,html[lang=ar] h3{font-family:"IBM Plex Sans Arabic","Red Hat Text",system-ui,sans-serif}
 input[type=text],input:not([type]),input[type=search],textarea{unicode-bidi:plaintext}
-.brand{display:flex;flex-direction:column;gap:2px}
-.brand .home{color:#c9d3ea;text-decoration:none;font-size:14px;font-weight:600;align-self:flex-start;padding:2px 0}
-.brand .home:hover{color:#fff}
-.hact{align-items:center}
 .mebtn{border:0;background:transparent;padding:0;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700}
 .av,.mlist span{unicode-bidi:isolate}
 .av{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font:700 11px/1 "Red Hat Text",system-ui,sans-serif;flex:none;letter-spacing:.02em}
 .av.lg{width:40px;height:40px;font-size:15px}
 .tr{display:inline-flex;align-items:center;gap:6px}
-.qrow{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
-.qrow input{flex:1 1 320px;min-height:46px;border-radius:10px;border:1px solid #3a5290;background:#13295c;color:#fff;padding:0 14px;font-size:16px}
-.qrow input::placeholder{color:#a9b8dc}
-.qrow input:focus{border-color:#fff}
-.qhint{min-height:26px;margin-top:6px;font-size:14px;color:#c9d3ea;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.qhint b{color:#fff;font-weight:600}
 .qc{display:inline-flex;align-items:center;gap:5px;background:#13295c;border-radius:8px;padding:2px 8px;color:#fff}
 .qc .av{width:18px;height:18px;font-size:9px}
 .qc.warn{background:#6b1d30;color:#ffe1e7}
@@ -91,9 +81,9 @@ input[type=text],input:not([type]),input[type=search],textarea{unicode-bidi:plai
 .mrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .mrow .fld{flex:1 1 240px;width:auto}
 #mmsg .btn{margin-top:8px}
-.tb-view .qrow,.tb-view .qhint,.tb-view #add,.tb-view #dump{display:none!important}
-.tb-view header .brand::after{content:'View only';display:inline-block;margin-top:6px;font-size:13px;font-weight:700;background:#13295c;color:#c9d3ea;border-radius:8px;padding:2px 8px;align-self:flex-start}
-html[lang=ar].tb-view header .brand::after{content:'للعرض فقط'}
+.tb-view .qrow,.tb-view #qopen,.tb-view #add,.tb-view #dump{display:none!important}
+.tb-view .bsw::after{content:'View only';font-size:12px;font-weight:700;background:#13295c;color:#c9d3ea;border-radius:8px;padding:2px 8px;white-space:nowrap}
+html[lang=ar].tb-view .bsw::after{content:'للعرض فقط'}
 .fz{border:1px dashed var(--line);border-radius:12px;padding:10px;margin-top:6px}
 .fz.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 6%,transparent)}
 .fdrop{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -104,27 +94,132 @@ html[lang=ar].tb-view header .brand::after{content:'للعرض فقط'}
 .fnm{flex:1 1 180px;display:flex;flex-direction:column;min-width:0}
 .fnm a{font-weight:600;color:inherit;overflow-wrap:anywhere}
 .fsm{min-height:36px;padding:6px 12px;font-size:14px}
+
+/* ---- slim header ---- */
+header{padding-top:0}
+.hbar{display:flex;align-items:center;gap:10px;min-height:60px;flex-wrap:nowrap}
+.home{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;flex:none}
+.home:hover{background:#13295c}
+.bsw{position:relative;display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto}
+.bsw-b{display:flex;align-items:center;gap:6px;background:transparent;border:0;color:#fff;font:700 19px/1.2 "Red Hat Display",system-ui,sans-serif;padding:8px 10px;border-radius:10px;min-width:0;max-width:300px;cursor:pointer}
+html[lang=ar] .bsw-b{font-family:"IBM Plex Sans Arabic","Red Hat Display",system-ui,sans-serif}
+.bsw-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bsw-b:hover,.bsw-b[aria-expanded=true]{background:#13295c}
+header .tabs{margin:0 0 0 8px;align-self:stretch;flex:1 1 auto;min-width:0;gap:0}
+header .tabs a{display:flex;align-items:center;padding:0 14px;border-radius:0;border-bottom:3px solid transparent;color:#c9d3ea}
+header .tabs a:hover{color:#fff;background:transparent}
+header .tabs a[aria-current=page]{background:transparent;color:#fff;border-bottom-color:var(--acc)}
+header .tabs .gap{width:1px;background:#27407a;margin:16px 6px;flex:none}
+.hact{display:flex;gap:6px;align-items:center;margin-inline-start:auto;flex:none}
+.hact .btn.pri{gap:6px;min-height:40px;padding:8px 14px}
+.ibtn{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:0;background:transparent;color:#fff;cursor:pointer}
+.ibtn:hover,.ibtn[aria-expanded=true]{background:#13295c}
+.mwrap{position:relative}
+.mebtn{width:40px;height:40px}
+.pop{position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:60;min-width:230px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(7,15,38,.22);padding:6px;display:flex;flex-direction:column}
+.pop[hidden]{display:none}
+.pop-r{inset-inline-start:auto;inset-inline-end:0}
+.pop>button,.pop>a{display:block;width:100%;text-align:start;padding:10px 12px;border:0;background:none;border-radius:8px;font:600 15px/1.3 inherit;color:inherit;text-decoration:none;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop>button:hover,.pop>a:hover,.pop>button:focus-visible,.pop>a:focus-visible{background:var(--col)}
+.pop>a[aria-current]{color:var(--acc)}
+.pop hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+/* ---- filter row: quick add, filters, numbers ---- */
+#tools.tools{padding-top:12px;padding-bottom:2px}
+.qwrap{position:relative;display:flex;align-items:center;flex:1 1 300px;max-width:460px;min-width:220px}
+.qplus{position:absolute;inset-inline-start:12px;color:var(--acc);display:grid;pointer-events:none}
+.tools .qwrap input{width:100%;padding-inline-start:36px;background:var(--card);border:1px solid var(--line)}
+.tools .qwrap input:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.qwrap #qadd{position:absolute;inset-inline-end:4px;min-height:36px;padding:6px 12px}
+.qhint{display:none;position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:40;width:max(100%,360px);margin:0;background:var(--navy);color:#c9d3ea;border-radius:10px;padding:10px 12px;box-shadow:0 12px 30px rgba(7,15,38,.25);font-size:14px;flex-wrap:wrap;gap:6px;align-items:center}
+.qwrap:focus-within .qhint{display:flex}
+.qhint b{color:#fff;font-weight:600}
+.fx{display:contents}
+#tools .fbtn{display:none;gap:6px;align-items:center}
+.fbtn.on::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.tg .cnt{margin-inline-start:6px;font-weight:800}
+.tg .cnt.bad{color:#d92d20}
+.tools .stats{margin:0;margin-inline-start:auto;gap:6px;flex-wrap:nowrap}
+.tools .st{background:transparent;border:1px solid var(--line);color:var(--mute);min-width:0;padding:6px 10px;border-radius:999px;font-size:13px;display:inline-flex;gap:6px;align-items:baseline;white-space:nowrap}
+.tools .st b{display:inline;font:800 15px/1 "Red Hat Display",sans-serif;color:var(--ink)}
+.tools .st.bad b{color:#d92d20}
+.tools .st:hover{background:var(--col)}
+/* ---- cards: priority edge and quick actions ---- */
+.card.pe{border-inline-start:4px solid var(--pc)}
+.card.p0{border-inline-start-width:4px}
+.qbtn{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--mute);cursor:pointer;opacity:0;transition:opacity .12s}
+.card:hover .qbtn,.card:focus-within .qbtn,.qbtn[aria-expanded=true]{opacity:1}
+.qbtn:hover,.qbtn[aria-expanded=true]{background:var(--col);color:var(--ink)}
+@media (hover:none){.qbtn{opacity:1}}
+.cardpop{position:fixed;width:310px;max-width:calc(100vw - 16px);padding:12px;gap:4px;max-height:calc(100vh - 16px);overflow:auto}
+.cph{font-weight:700;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpr{display:flex;gap:6px;margin-bottom:6px}
+.cpr .btn{flex:1;min-height:38px;padding:6px 10px;font-size:14px}
+.cpl{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-top:8px}
+.cpc{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.cardpop .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 10px;font:600 13px/1 inherit;cursor:pointer;min-height:32px}
+.cardpop .chip:hover{background:var(--col)}
+.cardpop .chip.on{border-color:var(--acc);color:var(--acc)}
+.cardpop .chip .av{width:20px;height:20px;font-size:9px}
+/* ---- card details: main area and side column ---- */
+#dw .dwp{width:min(1080px,100%)}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px;align-items:start}
+.dside{position:sticky;top:0;background:var(--col);border-radius:14px;padding:6px 14px 14px;display:flex;flex-direction:column}
+.dside .pf{margin-top:6px;display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;column-gap:8px}
+.dside .lnk{text-align:start;justify-self:start;padding:4px 0;min-height:0;font-size:14px}
+.dside .pf>label{margin:0;color:var(--mute);font-weight:600}
+.dside .pf>:not(label){grid-column:2}
+.dside .pf .dueline{margin-top:4px}
+.dside .pf .dueline .chip,.dside .pf .dueline button{min-height:30px;padding:4px 8px;font-size:12px}
+#nudgebox.pf{display:block}
+#dw .dside label{font-size:13px;margin-top:0}
+#dw .dside .fld{min-height:40px}
+.dside .dueline{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.dside .note{margin:4px 0 0}
+#dw .dmain #f-note{min-height:72px}
+.hist.convo{gap:12px}
+.hist.convo li{background:transparent;padding:0;white-space:normal;border-radius:0}
+.hist.convo li.cm{display:flex;gap:10px;align-items:flex-start}
+.convo .cmb{flex:1;min-width:0}
+.convo .cmh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.convo .bub{background:var(--col);border-radius:4px 12px 12px 12px;padding:8px 12px;margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+html[dir=rtl] .convo .bub{border-radius:12px 4px 12px 12px}
+.convo .cmx{font-size:12px;margin-top:2px}
+.hist.convo li.ev{display:flex;gap:8px;align-items:baseline;font-size:13px;padding-inline-start:9px}
+.convo .evd{width:6px;height:6px;border-radius:50%;background:var(--line);flex:none;transform:translateY(-2px)}
+.convo .ev .chg{display:inline}
+.convo .av.ph{background:var(--line)}
+.cbox{display:flex;gap:10px;align-items:flex-start;margin-top:12px}
+.cfld{flex:1}
+.cfld textarea{min-height:56px}
+@media (max-width:980px){
+  .dgrid{grid-template-columns:minmax(0,1fr)}
+  .dside{position:static;order:-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+  .dside .pf{grid-template-columns:minmax(0,1fr)}
+  .dside .pf>:not(label){grid-column:1}
+  #nudgebox{grid-column:1/-1}
+}
+@media (max-width:760px){
+  .hbar{flex-wrap:wrap;gap:6px;padding-top:6px}
+  header .tabs{order:5;flex-basis:100%;margin:0;height:44px}
+  header .tabs .gap{display:none}
+  .hlab{display:none}
+  .hact .btn.pri{width:40px;padding:0}
+  .bsw{flex:1 1 0}
+  .qwrap{max-width:none;flex-basis:100%}
+  #tools .fbtn{display:inline-flex}
+  #tools .fx{display:none}
+  #tools.fopen .fx{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%}
+  .tools .fx #q{flex:1 1 100%}
+  .tools .stats{margin-inline-start:0;overflow-x:auto;flex:1 1 0}
+  .dside{grid-template-columns:minmax(0,1fr)}
+}
 .tb-offline header::after{content:"Reconnecting. Your changes will sync when the connection is back.";display:block;background:#7a4b00;color:#fff;font-size:14px;padding:6px 16px;text-align:center}
-@media (max-width:600px){.qrow input{flex-basis:100%}.qrow .btn{flex:1}#wkup,#copy,#setb{display:none}.qhint.tip{display:none}.brand h1{font-size:26px}}
+
 </style>
-<header><div class="wrap">
-  <div class="hrow">
-    <div class="brand"><a class="home" href="/" aria-label="All boards">‹ All boards</a><h1 id="bname" translate="no" dir="auto">Board</h1></div>
-    <div class="hact">
-      <button class="btn line" id="wkup">Weekly update</button>
-      <button class="btn line" id="copy">Copy summary</button>
-      <button class="btn line" id="setb">Settings</button>
-      <button class="btn pri" id="add">New card</button>
-      <button class="mebtn" id="me" aria-label="Your account, people and backups"></button>
-    </div>
-  </div>
-  <div class="qrow">
-    <input id="qa" type="text" autocomplete="off" placeholder="Add a card: chase Legal on the contract fri p1 @me" aria-label="Quick add a card" aria-describedby="qap">
-    <button class="btn pri" id="qadd">Add</button>
-    <button class="btn line" id="dump">Paste notes</button>
-  </div>
-  <div class="qhint" id="qap"></div>
-  <div class="stats" id="stats"></div>
+<header><div class="wrap hbar">
+  <a class="home" href="/" aria-label="All boards"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13295c"/><rect x="12" y="14" width="11" height="36" rx="3" fill="#e0115f"/><rect x="27" y="14" width="11" height="26" rx="3" fill="#fff"/><rect x="42" y="14" width="11" height="17" rx="3" fill="#2fd17a"/></svg></a>
+  <div class="bsw"><button type="button" class="bsw-b" id="bsw" aria-haspopup="true" aria-expanded="false" aria-label="Switch board"><span id="bname" translate="no" dir="auto">Board</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="pop" id="bswp" hidden></div></div>
   <nav class="tabs" aria-label="Views">
     <a href="#board" data-v="board">Board</a>
     <a href="#table" data-v="table">Table</a>
@@ -134,6 +229,18 @@ html[lang=ar].tb-view header .brand::after{content:'للعرض فقط'}
     <a href="#ideas" data-v="ideas">Ideas</a>
     <a href="#insights" data-v="insights">Insights</a>
   </nav>
+  <div class="hact">
+    <button type="button" class="btn pri" id="qopen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="hlab">Add card</span></button>
+    <div class="mwrap"><button type="button" class="ibtn" id="more" aria-label="More actions" aria-haspopup="true" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      <div class="pop pop-r" id="morep" hidden>
+        <button type="button" id="add">New card with all details</button>
+        <button type="button" id="dump">Paste notes</button>
+        <button type="button" id="wkup">Weekly update</button>
+        <button type="button" id="copy">Copy summary</button>
+        <button type="button" id="setb">Board rules</button>
+      </div></div>
+    <button class="mebtn" id="me" aria-label="Your account, people and backups"></button>
+  </div>
 </div></header>
 <div id="msg" role="status"></div>
 
@@ -149,6 +256,14 @@ html[lang=ar].tb-view header .brand::after{content:'للعرض فقط'}
 .banner:empty{display:none}
 </style>
 <div class="wrap tools" id="tools">
+  <div class="qwrap qrow">
+    <span class="qplus" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+    <input id="qa" type="text" autocomplete="off" placeholder="Add a card: chase Legal on the contract fri p1 @me" aria-label="Quick add a card" aria-describedby="qap">
+    <button class="btn pri" id="qadd" hidden>Add</button>
+    <div class="qhint" id="qap"></div>
+  </div>
+  <button type="button" class="tg fbtn" id="fbtn" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filters</span></button>
+  <div class="fx" id="fx">
   <input id="q" type="search" placeholder="Search cards" aria-label="Search cards">
   <select id="fa" aria-label="Filter by area"></select>
   <select id="fp" aria-label="Filter by priority"></select>
@@ -158,7 +273,8 @@ html[lang=ar].tb-view header .brand::after{content:'للعرض فقط'}
   <button class="tg" data-f="stale" aria-pressed="false">Idle</button>
   <button class="tg" data-f="nonext" aria-pressed="false">No next action</button>
   <button class="tg" id="freset" hidden>Clear filters</button>
-  <span class="hint">/ to search · N for a new card</span>
+  </div>
+  <div class="stats" id="stats"></div>
 </div>
 
 <style>
@@ -638,11 +754,12 @@ function stats(){
   const doneMonth=new Set(moves.filter(m=>m.to==="done"&&m.from!=="done"&&dayKey(m.at).slice(0,7)===mk).map(m=>m.card)).size;
   const S=[
     {n:"In progress · limit "+settings.wip,v:doing,bad:doing>settings.wip,go:"doing"},
-    {n:"Overdue",v:overdue,bad:overdue>0,go:"overdue"},
     {n:"Due in 7 days",v:week,go:"timeline"},
-    {n:"Idle "+settings.stale+"+ days",v:idle,bad:idle>0,go:"idle"},
     {n:"Completed this month",v:doneMonth,go:"insights"}
   ];
+  const cnt=(f,v,bad)=>{const b=document.querySelector('.tg[data-f="'+f+'"]');if(!b)return;let n=b.querySelector(".cnt");if(!n){n=document.createElement("b");n.className="cnt";b.appendChild(n)}n.textContent=loaded?String(v):"";n.classList.toggle("bad",!!bad)};
+  cnt("overdue",overdue,overdue>0);cnt("stale",idle,idle>0);
+  if($("fbtn"))$("fbtn").classList.toggle("on",filtering());
   $("stats").innerHTML=loaded?S.map(s=>`<button class="st${s.bad?" bad":""}" data-go="${s.go}"><b>${s.v}</b>${esc(s.n)}</button>`).join(""):'<div class="st"><b>…</b>Loading</div>';
 }
 $("stats").addEventListener("click",e=>{
@@ -695,8 +812,9 @@ function cardHtml(c){
   if(x.comments)b.push(`<span class="b acc">${x.comments} comment${x.comments>1?"s":""}</span>`);
   if(Array.isArray(c.files)&&c.files.length)b.push(`<span class="b" title="${c.files.length} file${c.files.length>1?"s":""}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="vertical-align:-1px"><path d="M21 11.5 12.6 19.9a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg> ${c.files.length}</span>`);
   const pr=E?prog(c.id):null;
-  return `<div class="card${E?" epic":""}${c.priority==="P0"&&!FIN.includes(c.status)?" p0":""}${du&&du.n<0?" late":""}" draggable="${readOnly?"false":"true"}" tabindex="0" role="button" data-id="${esc(c.id)}">
-    <div class="top">${E?'<span class="etag">Epic</span>':tag(c.area)}<span class="tr">${pill(c.priority)}${av(c.assignee)}</span></div>
+  const pc=(PRI.find(p=>p.k===c.priority)||{}).c;
+  return `<div class="card${E?" epic":""}${c.priority==="P0"&&!FIN.includes(c.status)?" p0":""}${du&&du.n<0?" late":""}${pc?" pe":""}"${pc?` style="--pc:${pc}"`:""} draggable="${readOnly?"false":"true"}" tabindex="0" role="button" data-id="${esc(c.id)}">
+    <div class="top">${E?'<span class="etag">Epic</span>':tag(c.area)}<span class="tr">${pill(c.priority)}${av(c.assignee)}${readOnly?"":`<button type="button" class="qbtn" data-qcard="${esc(c.id)}" aria-haspopup="true" aria-label="Quick actions for ${esc(c.title)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`}</span></div>
     ${ep?`<div class="par" translate="no" dir="auto">${esc(ep.title)}</div>`:""}
     <h3 translate="no" dir="auto">${esc(c.title)}</h3>${line}
     ${E?`<div class="eprog"><div class="bar"><i style="width:${pr.total?pr.done/pr.total*100:0}%"></i></div><span>${pr.total?pr.done+" of "+pr.total+" done":"No sub-tasks yet"}</span></div>`:""}
@@ -1241,8 +1359,11 @@ Only include tasks the idea actually supports. Do not invent facts, names, numbe
 
 /* ================= card drawer ================= */
 function histHtml(id){
-  const list=moves.filter(m=>m.card===id).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-  return list.map(m=>`<li><div class="w">${esc(fmtDT(m.at))} · ${what(m)}</div>${m.comment?`<span translate="no" dir="auto">${esc(m.comment)}</span>`:""}</li>`).join("")||'<li class="w">No history yet.</li>';
+  const list=moves.filter(m=>m.card===id).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+  const who=m=>m._by?`<span translate="no">${esc(typeof whoName==="function"?(m._by===ME.id?ME.name:whoName(m._by)):"")}</span>`:"";
+  return list.map(m=>m.comment
+    ?`<li class="cm">${typeof av==="function"?av(m._by)||'<span class="av ph"></span>':""}<div class="cmb"><div class="cmh"><b>${who(m)}</b><span class="w">${esc(fmtDT(m.at))}</span></div><div class="bub" translate="no" dir="auto">${esc(m.comment)}</div><div class="w cmx">${what(m)}</div></div></li>`
+    :`<li class="ev"><span class="evd" aria-hidden="true"></span><span class="w">${what(m)}${m._by?` · ${who(m)}`:""} · ${esc(fmtDT(m.at))}</span></li>`).join("")||'<li class="w">No history yet.</li>';
 }
 function ckHtml(c){
   const ck=Array.isArray(c.checklist)?c.checklist:[];
@@ -1276,35 +1397,36 @@ function openCard(id,focusId,preset){
   $("dwp").innerHTML=`<div class="dwb">
     <div class="dwh"><div class="crumb">${E?'<span class="etag">Epic</span>':`<span class="w">${isNew?"New card":"Task"}</span>`}${ep?`<span class="w">in</span><button class="lnk" type="button" data-open="${esc(ep.id)}">${esc(ep.title)}</button>`:""}</div><button class="ic" id="dclose" aria-label="Close" style="font-size:24px">×</button></div>
     <label for="f-title" class="vh">Title</label>
-    <textarea class="ttl" id="f-title" rows="1" placeholder="Card title"${ro?" readonly":""}>${esc(c.title)}</textarea>
-    <div class="props">
-      <div><label for="f-status">Column</label><select class="fld" id="f-status"${ro?" disabled":""}>${colOpts(c.status)}</select></div>
-      <div><label for="f-pri">Priority</label><select class="fld" id="f-pri"${ro?" disabled":""}>${priOpts(c.priority||"")}</select></div>
-      <div class="s2"><label for="f-due">Due date</label><div class="dueline"><input class="fld" type="date" id="f-due" value="${esc(c.due||"")}"${ro?" readonly":""}>${ro?"":dchips("f-due")}</div></div>
+    <textarea class="ttl" id="f-title" rows="1" placeholder="Card title" dir="auto"${ro?" readonly":""}>${esc(c.title)}</textarea>
+    <div class="dgrid">
+    <div class="dmain">
+      <label for="f-next">Next action <span>the very next physical step</span></label>
+      <input class="fld" id="f-next" value="${esc(c.next||"")}" placeholder="e.g. Email the client the first draft" dir="auto"${ro?" readonly":""}>
+      <label for="f-note">Description</label>
+      <textarea class="fld" id="f-note" rows="3" placeholder="Background, links, what done looks like" dir="auto"${ro?" readonly":""}>${esc(c.note||"")}</textarea>
+      ${subOrCheck}
+      <h3>Files</h3>${isNew?'<p class="w">Save the card first, then add files.</p>':`<div class="fz" id="fz">${ro?"":`<input type="file" id="fin" multiple hidden><div class="fdrop" id="fdrop"><button type="button" class="btn line" id="fadd">Add files</button><span class="w">or drop them here, or paste a screenshot</span></div>`}<ul class="fl" id="fl"></ul><p class="w" id="fmsg" role="status"></p></div>`}
+      ${!isNew&&c.idea&&ideas.some(i=>i.id===c.idea)?`<p class="w" style="margin-top:8px">Created from an idea. <button class="lnk" type="button" data-iview="${esc(c.idea)}">View the idea</button></p>`:""}
+      ${isNew&&P.idea?'<p class="w" style="margin-top:8px">This card will be linked to its idea on the Ideas tab.</p>':""}
+      <h3>${isNew?"Comment":"Conversation"}</h3>
+      ${isNew?"":`<ul class="hist convo" id="dh">${histHtml(c.id)}</ul>`}
+      ${ro?"":`<div class="cbox">${av(ME.id)}<div class="cfld"><label for="f-com" class="vh">Comment</label><textarea class="fld" id="f-com" rows="2" dir="auto" placeholder="${isNew?"Anything to note as you add it (optional)":"Write a comment or an update. It's saved with the card."}">${isNew&&P.comment?esc(P.comment):""}</textarea></div></div>`}
     </div>
-    <label for="f-next">Next action <span>the very next physical step</span></label>
-    <input class="fld" id="f-next" value="${esc(c.next||"")}" placeholder="e.g. Email the client the first draft"${ro?" readonly":""}>
-    ${subOrCheck}
-    <h3>Files</h3>${isNew?'<p class="w">Save the card first, then add files.</p>':`<div class="fz" id="fz">${ro?"":`<input type="file" id="fin" multiple hidden><div class="fdrop" id="fdrop"><button type="button" class="btn line" id="fadd">Add files</button><span class="w">or drop them here, or paste a screenshot</span></div>`}<ul class="fl" id="fl"></ul><p class="w" id="fmsg" role="status"></p></div>`}
-    ${ro?"":`<label for="f-com" style="margin-top:18px">Comment <span>what happened</span></label>
-    <textarea class="fld" id="f-com" placeholder="What happened, or an update">${isNew&&P.comment?esc(P.comment):""}</textarea>`}
-    <h3>Details</h3>
-    <div class="props">
-      <div><label for="f-type">Type</label><select class="fld" id="f-type"${ro||nk?" disabled":""}><option value="task"${E?"":" selected"}>Task</option><option value="epic"${E?" selected":""}>Epic · groups sub-tasks</option></select>${nk?'<p class="note">Has sub-tasks, so it stays an epic.</p>':""}</div>
-      <div id="pp"${E?" hidden":""}><label for="f-parent">Epic</label><select class="fld" id="f-parent"${ro?" disabled":""}>${epicOpts(c.parent||"",c.id)}</select></div>
-      <div><label for="f-area">Area</label><select class="fld" id="f-area"${ro?" disabled":""}>${areaOpts(c.area)}</select></div>
-      <div><label for="f-who">Owner</label><select class="fld" id="f-who"${ro?" disabled":""}>${whoOpts(c.assignee!==undefined?c.assignee:(isNew?ME.id:""))}</select></div>
-      <div><label for="f-rep">Repeat</label><select class="fld" id="f-rep"${ro||E?" disabled":""}>${repOpts(c.repeat)}</select><p class="note" id="repn">${E?"Epics don't repeat.":"Completing it creates the next one."}</p></div>
-      <div><label for="f-start">Start date</label><input class="fld" type="date" id="f-start" value="${esc(c.start||"")}"${ro?" readonly":""}></div>
-      <div><label for="f-wait">Waiting on</label><input class="fld" id="f-wait" value="${esc(c.waiting||"")}" placeholder="Who or what, if anything"${ro?" readonly":""}>${c.waiting&&!isNew?'<button type="button" class="lnk" id="f-nudge">Draft a reminder to them</button>':""}</div>
-      <div class="s2" id="nudgebox" hidden><label for="f-nudge-t">Reminder <span>edit it, then copy it into email or chat</span></label><textarea class="fld" id="f-nudge-t" rows="4" dir="auto"></textarea><div class="row" style="justify-content:flex-start;margin-top:6px"><button type="button" class="btn line" id="f-nudge-c">Copy</button><span class="w" id="f-nudge-m" role="status"></span></div></div>
-      <div class="s2"><label for="f-rem">Remind me on <span>listed in that day's reminders</span></label><div class="dueline"><input class="fld" type="date" id="f-rem" value="${esc(c.remind||"")}"${ro?" readonly":""}>${ro?"":rchips("f-rem","f-due")}</div></div>
+    <aside class="dside" aria-label="Card properties">
+      <div class="pf"><label for="f-status">Column</label><select class="fld" id="f-status"${ro?" disabled":""}>${colOpts(c.status)}</select></div>
+      <div class="pf"><label for="f-pri">Priority</label><select class="fld" id="f-pri"${ro?" disabled":""}>${priOpts(c.priority||"")}</select></div>
+      <div class="pf"><label for="f-who">Owner</label><select class="fld" id="f-who"${ro?" disabled":""}>${whoOpts(c.assignee!==undefined?c.assignee:(isNew?ME.id:""))}</select></div>
+      <div class="pf"><label for="f-due">Due date</label><input class="fld" type="date" id="f-due" value="${esc(c.due||"")}"${ro?" readonly":""}>${ro?"":`<div class="dueline">${dchips("f-due")}</div>`}${!isNew&&dl&&c.due?`<button class="lnk" type="button" id="dics">Add to my calendar (.ics)</button>`:""}</div>
+      <div class="pf"><label for="f-start">Start date</label><input class="fld" type="date" id="f-start" value="${esc(c.start||"")}"${ro?" readonly":""}></div>
+      <div class="pf"><label for="f-area">Area</label><select class="fld" id="f-area"${ro?" disabled":""}>${areaOpts(c.area)}</select></div>
+      <div class="pf"><label for="f-type">Type</label><select class="fld" id="f-type"${ro||nk?" disabled":""}><option value="task"${E?"":" selected"}>Task</option><option value="epic"${E?" selected":""}>Epic · groups sub-tasks</option></select>${nk?'<p class="note">Has sub-tasks, so it stays an epic.</p>':""}</div>
+      <div class="pf" id="pp"${E?" hidden":""}><label for="f-parent">Epic</label><select class="fld" id="f-parent"${ro?" disabled":""}>${epicOpts(c.parent||"",c.id)}</select></div>
+      <div class="pf"><label for="f-wait">Waiting on</label><input class="fld" id="f-wait" value="${esc(c.waiting||"")}" placeholder="Who or what, if anything" dir="auto"${ro?" readonly":""}>${c.waiting&&!isNew?'<button type="button" class="lnk" id="f-nudge">Draft a reminder to them</button>':""}</div>
+      <div class="pf" id="nudgebox" hidden><label for="f-nudge-t">Reminder <span>edit, then copy into email or chat</span></label><textarea class="fld" id="f-nudge-t" rows="5" dir="auto"></textarea><div class="row" style="justify-content:flex-start;margin-top:6px"><button type="button" class="btn line" id="f-nudge-c">Copy</button><span class="w" id="f-nudge-m" role="status"></span></div></div>
+      <div class="pf"><label for="f-rep">Repeat</label><select class="fld" id="f-rep"${ro||E?" disabled":""}>${repOpts(c.repeat)}</select><p class="note" id="repn">${E?"Epics don't repeat.":"Completing it creates the next one."}</p></div>
+      <div class="pf"><label for="f-rem">Remind me on</label><input class="fld" type="date" id="f-rem" value="${esc(c.remind||"")}"${ro?" readonly":""}>${ro?"":`<div class="dueline">${rchips("f-rem","f-due")}</div>`}</div>
+    </aside>
     </div>
-    ${!isNew&&dl&&c.due?`<button class="lnk" type="button" id="dics">Add this due date to your calendar (.ics)</button>`:""}
-    ${!isNew&&c.idea&&ideas.some(i=>i.id===c.idea)?`<p class="w" style="margin-top:8px">Created from an idea. <button class="lnk" type="button" data-iview="${esc(c.idea)}">View the idea</button></p>`:""}
-    ${isNew&&P.idea?'<p class="w" style="margin-top:8px">This card will be linked to its idea on the Ideas tab.</p>':""}
-    ${!isNew&&c.note?`<details class="known"><summary>Earlier status${c.asOf?" ("+esc(c.asOf)+")":""}</summary>${esc(c.note)}</details>`:""}
-    ${isNew?"":`<h3>History</h3><ul class="hist" id="dh">${histHtml(c.id)}</ul>`}
   </div>
   ${ro?"":`<div class="dwf">${isNew?"":'<button class="btn danger left" id="ddel">Delete</button>'}<span class="dnote" id="dnote"></span><button class="btn line" id="dcancel">Cancel</button><button class="btn pri" id="dsave">${isNew?"Add card":"Save"}</button></div>`}`;
   const ttl=$("f-title"),fit=()=>{ttl.style.height="auto";ttl.style.height=ttl.scrollHeight+"px"};fit();ttl.addEventListener("input",fit);
@@ -1315,7 +1437,7 @@ function openCard(id,focusId,preset){
   if(!isNew)wireFiles(c.id,ro);
   if(ro)return;
   const dirty=()=>{drawer.dirty=true;$("dnote").textContent="Unsaved changes"};
-  for(const k of["f-title","f-status","f-pri","f-type","f-parent","f-area","f-who","f-rep","f-start","f-due","f-rem","f-next","f-wait","f-com"]){const el=$(k);if(el){el.addEventListener("input",dirty);el.addEventListener("change",dirty)}}
+  for(const k of["f-title","f-status","f-pri","f-type","f-parent","f-area","f-who","f-note","f-rep","f-start","f-due","f-rem","f-next","f-wait","f-com"]){const el=$(k);if(el){el.addEventListener("input",dirty);el.addEventListener("change",dirty)}}
   if($("f-nudge"))$("f-nudge").onclick=()=>{
     const since=moves.filter(m=>m.card===c.id&&m.to==="waiting"&&m.from!=="waiting").map(m=>String(m.at||"").slice(0,10)).sort().pop();
     $("f-nudge-t").value=`Hi ${firstName(c.waiting)||"there"}, a quick check on “${c.title}”. Is there an update you can share?${since?` I've been waiting on this since ${fmtD(since)}.`:""}\n\nThanks,\n${firstName(ME.name)}`;
@@ -1328,7 +1450,7 @@ function openCard(id,focusId,preset){
   $("dsave").onclick=async()=>{
     const t=$("f-title").value.replace(/\s*\n\s*/g," ").trim();if(!t){$("f-title").focus();$("dnote").textContent="Give the card a title";return}
     const ty=$("f-type").value;
-    const fv={title:t,status:$("f-status").value,priority:$("f-pri").value,type:ty,parent:ty==="epic"?"":$("f-parent").value,area:$("f-area").value,assignee:$("f-who").value,repeat:ty==="epic"?"":$("f-rep").value,start:$("f-start").value,due:$("f-due").value,remind:$("f-rem").value,next:$("f-next").value.trim(),waiting:$("f-wait").value.trim(),comment:$("f-com").value.trim()};
+    const fv={title:t,status:$("f-status").value,priority:$("f-pri").value,type:ty,parent:ty==="epic"?"":$("f-parent").value,area:$("f-area").value,assignee:$("f-who").value,note:$("f-note").value.trim(),repeat:ty==="epic"?"":$("f-rep").value,start:$("f-start").value,due:$("f-due").value,remind:$("f-rem").value,next:$("f-next").value.trim(),waiting:$("f-wait").value.trim(),comment:$("f-com").value.trim()};
     if(fv.start&&fv.due&&fv.start>fv.due){$("dnote").textContent="The start date is after the due date";return}
     $("dsave").disabled=true;
     if(isNew){closeDrawer(true);fv.idea=P.idea||"";const nid=await createCard(fv);if(nid&&fv.idea)await linkIdea(fv.idea,[nid])}
@@ -1375,7 +1497,7 @@ function step(d,r){const x=new Date(d);if(r==="daily")x.setDate(x.getDate()+1);e
 function nextOcc(due,r){let d=step(pd(due)||today(),r),g=0;while(d<today()&&g++<500)d=step(d,r);return toStr(d)}
 async function saveCard(c,f,opt){
   opt=opt||{};
-  const old={title:c.title||"",area:c.area||"",assignee:c.assignee||"",status:c.status||"",priority:c.priority||"",due:c.due||"",start:c.start||"",remind:c.remind||"",repeat:c.repeat||"",type:c.type||"task",parent:c.parent||"",next:c.next||"",waiting:c.waiting||""};
+  const old={title:c.title||"",note:c.note||"",area:c.area||"",assignee:c.assignee||"",status:c.status||"",priority:c.priority||"",due:c.due||"",start:c.start||"",remind:c.remind||"",repeat:c.repeat||"",type:c.type||"task",parent:c.parent||"",next:c.next||"",waiting:c.waiting||""};
   const upd={},back={},changes=[];
   for(const k of Object.keys(old))if(f[k]!==undefined&&f[k]!==old[k]){upd[k]=f[k];back[k]=old[k]}
   if(upd.type==="epic"){if(old.parent){upd.parent="";back.parent=old.parent}if(old.repeat){upd.repeat="";back.repeat=old.repeat}}
@@ -1392,6 +1514,7 @@ async function saveCard(c,f,opt){
   }
   if("type" in upd)changes.push(upd.type==="epic"?"Turned into an epic":"Turned into a task");
   if("assignee" in upd)changes.push(upd.assignee?"Owner: "+whoName(upd.assignee):"Owner removed");
+  if("note" in upd)changes.push("Description updated");
   if("parent" in upd&&!("type" in upd)){const e=cards.find(x=>x.id===upd.parent);changes.push(upd.parent?"Moved into epic "+(e?e.title:""):"Removed from its epic")}
   if("start" in upd)changes.push(upd.start?"Start "+fmtD(upd.start):"Start date removed");
   if("due" in upd&&!changes.some(x=>x.startsWith("Rule: due")))changes.push(upd.due?"Due "+fmtD(upd.due):"Due date removed");
@@ -1601,7 +1724,7 @@ document.addEventListener("keydown",e=>{
   if(!typing&&t&&t.dataset&&t.dataset.iview&&(e.key==="Enter"||e.key===" ")){e.preventDefault();viewIdea(t.dataset.iview);return}
   if(typing||e.metaKey||e.ctrlKey||e.altKey||$("ov").classList.contains("on")||$("dw").classList.contains("on"))return;
   if(e.key==="/"){e.preventDefault();if(!TOOLV.includes(view))location.hash="board";setTimeout(()=>$("q").focus(),0)}
-  else if(e.key==="n"||e.key==="N"){e.preventDefault();$("add").click()}
+  else if(e.key==="n"||e.key==="N"){e.preventDefault();$("qopen").click()}
 });
 /* ================= team, quick add, paste a list, weekly update ================= */
 const ME=window.__ME||{id:"",name:""},MEMBERS=window.__MEMBERS||[],WS=window.__WS||{};
@@ -1620,6 +1743,71 @@ $("me").innerHTML=av(ME.id,true)||esc(initials(ME.name));
 $("fw").innerHTML='<option value="all">Everyone</option><option value="me">My cards</option><option value="none">No owner</option>'+MEMBERS.filter(m=>m.id!==ME.id).map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
 $("fw").hidden=MEMBERS.length<2;
 $("fw").addEventListener("change",e=>{F.who=e.target.value;syncTools();renderView(true)});
+
+/* ---- header menus, board switcher, quick add, filters on phones ---- */
+function closePops(except){document.querySelectorAll(".pop").forEach(p=>{if(p!==except)p.hidden=true});document.querySelectorAll('[aria-haspopup][aria-expanded="true"]').forEach(b=>{if(!except||!except.contains(b))b.setAttribute("aria-expanded","false")})}
+function popToggle(btn,panel){const on=panel.hidden;closePops();panel.hidden=!on;btn.setAttribute("aria-expanded",String(on));if(on){const f=panel.querySelector("button,a");if(f)f.focus()}}
+document.addEventListener("click",e=>{if(!e.target.closest(".pop,[aria-haspopup]"))closePops()});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const open=[...document.querySelectorAll(".pop")].find(p=>!p.hidden);if(!open)return;const b=document.querySelector('[aria-haspopup][aria-expanded="true"]');closePops();if(b)b.focus();e.stopPropagation();e.preventDefault()},true);
+$("more").onclick=e=>{e.stopPropagation();popToggle($("more"),$("morep"))};
+$("morep").addEventListener("click",e=>{if(e.target.closest("button"))setTimeout(()=>closePops(),0)});
+$("bsw").onclick=e=>{
+  e.stopPropagation();
+  const list=window.__BOARDS||[];
+  $("bswp").innerHTML=list.map(b=>`<a href="/b/${esc(b.id)}"${b.id===(window.__BOARD||{}).id?' aria-current="true"':""} translate="no" dir="auto">${esc(b.name)}</a>`).join("")+'<hr><a href="/">All boards</a>';
+  popToggle($("bsw"),$("bswp"));
+};
+$("qopen").onclick=()=>{
+  if(readOnly||!db)return;
+  if(!TOOLV.includes(view))location.hash="board";
+  setTimeout(()=>$("qa").focus(),40);
+};
+$("qa").addEventListener("input",()=>{$("qadd").hidden=!$("qa").value.trim()});
+$("qa").addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("qa").value){$("qa").blur()}});
+$("fbtn").onclick=()=>{const on=$("tools").classList.toggle("fopen");$("fbtn").setAttribute("aria-expanded",String(on))};
+
+/* ---- quick actions on a card ---- */
+const cpop=document.createElement("div");
+cpop.className="pop cardpop";cpop.hidden=true;cpop.setAttribute("role","dialog");cpop.setAttribute("aria-label","Quick actions");
+document.body.appendChild(cpop);
+let cpopBtn=null;
+document.addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("[data-qcard]")&&(e.key==="Enter"||e.key===" "))e.stopPropagation()},true);
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-qcard]");if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  const c=cards.find(x=>x.id===b.dataset.qcard);if(!c)return;
+  if(!cpop.hidden&&cpopBtn===b){closePops();return}
+  openCpop(b,c);
+},true);
+function openCpop(btn,c){
+  closePops();cpopBtn=btn;
+  const chip=(attr,val,label,on)=>`<button type="button" class="chip${on?" on":""}" ${attr}="${esc(val)}">${label}</button>`;
+  const T=today();
+  cpop.innerHTML=`<div class="cph" translate="no" dir="auto">${esc(c.title)}</div>
+    <div class="cpr">${FIN.includes(c.status)?"":'<button type="button" class="btn pri" data-qdone="1">Mark complete</button>'}<button type="button" class="btn line" data-qopen="1">Open details</button></div>
+    <div class="cpl">Move to</div><div class="cpc">${COLS.filter(k=>k.k!==c.status&&k.k!=="done").map(k=>chip("data-qmove",k.k,esc(k.n))).join("")}</div>
+    ${MEMBERS.length?`<div class="cpl">Owner</div><div class="cpc">${MEMBERS.slice(0,12).map(m=>chip("data-qwho",m.id,`${av(m.id)}<span translate="no">${esc(firstName(m.name))}</span>`,c.assignee===m.id)).join("")}${c.assignee?chip("data-qwho","","Nobody"):""}</div>`:""}
+    <div class="cpl">Due date</div><div class="cpc">${[["Today",toStr(T)],["Tomorrow",plus(T,1)],["Next Monday",nextMon()],["In a week",plus(T,7)]].map(([n,v])=>chip("data-qdue",v,n,c.due===v)).join("")}${c.due?chip("data-qdue","","Clear"):""}</div>
+    <div class="cpl">Priority</div><div class="cpc">${PRI.map(p=>chip("data-qpri",p.k,`${p.k} · ${p.n}`,c.priority===p.k)).join("")}${c.priority?chip("data-qpri","","No priority"):""}</div>`;
+  cpop.hidden=false;btn.setAttribute("aria-expanded","true");
+  const rb=btn.getBoundingClientRect(),w=cpop.offsetWidth,h=cpop.offsetHeight;
+  let x=document.documentElement.dir==="rtl"?rb.left:rb.right-w;x=Math.max(8,Math.min(x,innerWidth-w-8));
+  let y=rb.bottom+6;if(y+h>innerHeight-8)y=Math.max(8,rb.top-h-6);
+  cpop.style.left=x+"px";cpop.style.top=y+"px";
+  const first=cpop.querySelector("button");if(first)first.focus();
+  cpop.onclick=async e=>{
+    const t=e.target.closest("button");if(!t)return;
+    e.stopPropagation();closePops();
+    const cur=cards.find(x=>x.id===c.id)||c;
+    if(t.dataset.qopen)return openCard(cur.id);
+    if(t.dataset.qdone)return openComplete(cur);
+    if(t.dataset.qmove!==undefined)return openMove(cur,t.dataset.qmove);
+    if(t.dataset.qwho!==undefined)return saveCard(cur,{assignee:t.dataset.qwho});
+    if(t.dataset.qdue!==undefined)return saveCard(cur,{due:t.dataset.qdue});
+    if(t.dataset.qpri!==undefined)return saveCard(cur,{priority:t.dataset.qpri});
+  };
+}
+window.addEventListener("scroll",()=>{if(!cpop.hidden)closePops()},true);
 
 /* ---- quick add: plain English with p1, fri, @name, #area, "waiting on X" ---- */
 const AR_DAYS=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];

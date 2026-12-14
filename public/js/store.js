@@ -239,6 +239,7 @@
     window.__AI = info.ai;
     window.__APP = info.appName;
     window.__FILES = info.files || { maxFileMb: 25 };
+    window.__BOARDS = info.boards || [];
     await loadAll();
     listen();
     window.__startBoard();

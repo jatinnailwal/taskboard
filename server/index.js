@@ -361,7 +361,8 @@ route('POST', '/api/workspaces/:ws/boards', ({ req, user, params, body }) => {
 route('GET', '/api/boards/:id', ({ user, params }) => {
   const b = boardFor(params.id, user);
   const ws = db.prepare('SELECT id,name,weekend FROM workspaces WHERE id=?').get(b.workspace_id);
-  return { board: boardOut(b), workspace: { ...ws, role: b.role }, members: membersOf(b.workspace_id), me: user, ai: aiEnabled(), email: emailEnabled(), appName: APP_NAME, files: { maxFileMb: maxFileMb() } };
+  return { board: boardOut(b), workspace: { ...ws, role: b.role }, members: membersOf(b.workspace_id), me: user, ai: aiEnabled(), email: emailEnabled(), appName: APP_NAME, files: { maxFileMb: maxFileMb() },
+    boards: db.prepare('SELECT id,name FROM boards WHERE workspace_id=? AND archived=0 ORDER BY created_at').all(b.workspace_id) };
 });
 route('PATCH', '/api/boards/:id', ({ req, user, params, body }) => {
   const b = boardFor(params.id, user, 'member');

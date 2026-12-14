@@ -27,5 +27,7 @@ Run both test suites after any change. The browser test fails on any console err
 ## Conventions
 - No build step and no frameworks. Keep pages working without npm installs.
 - Class names in `app.html` share one global stylesheet; search before adding one (`.qa`, `.big` and `.av` clashed before).
+- The newer styles sit in the `<style>` block just before `<header>`, which comes before the board's older styles. A newer rule with the same specificity loses, so prefix overrides with an id (`#dw`, `#tools`).
+- Layout: one header bar (`.hbar`: board switcher `#bsw`, tabs, `#qopen`, More menu `#morep`, `#me`); quick add `#qa` sits on the filter row `#tools`; card details are `.dmain` plus the `.dside` properties column; each card's ⋯ button (`[data-qcard]`) opens the quick-actions popover.
 - User-facing text is plain, sentence case, no jargon.
 - AI prompts start with a `TASK:` line so `server/ai.js` mock mode can answer them in tests.

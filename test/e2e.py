@@ -59,6 +59,7 @@ try:
         expect(ana.locator('.card', has_text='Book venue').locator('.b.amb', has_text='Waiting on Facilities')).to_be_visible()
 
         # paste notes -> cards (mock AI)
+        ana.click('#more')
         ana.click('#dump')
         ana.fill('#dt', '- Send Q1 numbers to finance\n- Draft the hiring plan\n- Chase IT for laptop access')
         ana.click('#dgo')
@@ -74,6 +75,7 @@ try:
         ana.keyboard.press('Escape')
 
         # weekly update
+        ana.click('#more')
         ana.click('#wkup')
         expect(ana.locator('#wkt')).to_have_value(lambda v: True) if False else None
         txt = ana.input_value('#wkt')
@@ -155,6 +157,21 @@ try:
         expect(ana.locator('#fl li')).to_have_count(1, timeout=5000)
         ana.keyboard.press('Escape')
 
+        # quick actions on a card: priority and due date without opening it
+        hp = ana.locator('.card', has_text='Draft the hiring plan')
+        hp.hover()
+        hp.locator('.qbtn').click()
+        expect(ana.locator('.cardpop')).to_be_visible()
+        shot(ana, '21_quick_actions')
+        ana.locator('.cardpop [data-qpri="P1"]').click()
+        expect(ana.locator('.card', has_text='Draft the hiring plan').locator('.flag')).to_contain_text('P1')
+        ana.locator('.card', has_text='Draft the hiring plan').locator('.qbtn').click()
+        ana.locator('.cardpop [data-qdue]').first.click()
+        expect(ana.locator('.card', has_text='Draft the hiring plan').locator('.b', has_text='Due')).to_be_visible()
+        ana.locator('.card', has_text='Draft the hiring plan').locator('.qbtn').click()
+        ana.keyboard.press('Escape')
+        expect(ana.locator('.cardpop')).to_be_hidden()
+
         # table and timeline still render
         for v in ['table', 'timeline', 'focus', 'insights', 'ideas']:
             ana.goto(BASE + ana.url.split('#')[0].replace(BASE, '') + '#' + v)
@@ -208,6 +225,9 @@ try:
         expect(imp).to_be_visible()
         expect(imp.locator('.av')).to_have_text('BM')
         expect(ana.locator('.card', has_text='Imported email copy')).to_be_visible()
+        ana.click('#bsw')
+        expect(ana.locator('#bswp')).to_contain_text('Delivery board')
+        ana.keyboard.press('Escape')
 
         # Arabic: switch from the board menu, layout flips, user content stays as typed
         ana.goto(BASE + '/')
@@ -245,7 +265,7 @@ try:
         ben_sel.select_option('viewer')
         expect(ana.locator('#toast')).to_contain_text('Role changed')
         ben.reload()
-        expect(ben.locator('header .brand')).to_be_visible()
+        expect(ben.locator('header .bsw')).to_be_visible()
         ben.wait_for_function('document.documentElement.classList.contains("tb-view")')
         assert not ben.locator('#qa').is_visible()
         shot(ben, '19_viewer_phone')

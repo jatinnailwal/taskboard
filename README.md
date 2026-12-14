@@ -52,6 +52,10 @@ To try it with sample AI answers and emails printed to the console instead of se
 EMAIL_PROVIDER=log npm run dev
 ```
 
+## A preview without a server
+
+`python3 tools/build_demo.py` writes `dist/preview.html`: one page with the board and sample cards, which opens in any browser with no server. Changes stay in that browser. Sign-in, email, AI, files and downloads only work in the full app.
+
 ## Settings
 
 Set these as environment variables, or copy `.env.example` to `.env`. All are optional.

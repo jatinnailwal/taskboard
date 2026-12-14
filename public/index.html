@@ -6,6 +6,7 @@
 <title>Taskboard</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script src="/js/i18n.js"></script>
+<script>try{const t=localStorage.getItem("tb_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(_){}</script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0b1f4b">
@@ -109,6 +110,29 @@ dialog.wide{width:min(900px,calc(100% - 24px))}
 .log th{position:sticky;top:0;background:var(--card)}
 .rolesel{min-height:40px;width:auto;padding:0 8px;font-size:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* your work: my cards and "for you" */
+.mine{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-bottom:40px}
+.mcol{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.mcol h2{font-size:21px;display:flex;align-items:baseline;gap:8px}
+.mcol .cnt{font-size:13px;font-weight:700;color:#fff;background:var(--acc);border-radius:999px;padding:2px 8px}
+.wh{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:16px 0 6px}
+.wl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
+.wi{display:flex;flex-direction:column;gap:2px;text-decoration:none;padding:8px 10px;border-radius:10px}
+.wi:hover{background:var(--bg)}
+.wi.new{background:light-dark(#fde7ef,#3a0e24)}
+.wt{font-weight:600;overflow-wrap:anywhere}
+.mcol .lnkb{border:0;background:none;color:var(--acc);font-weight:700;padding:0;margin-inline-start:auto;font-size:14px}
+@media (max-width:860px){.mine{grid-template-columns:1fr}}
+/* getting started */
+.start{background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--acc);border-radius:16px;padding:18px;margin-bottom:14px}
+.sth{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sth h2{font-size:20px}
+.start ol{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px;counter-reset:s}
+.start li{display:grid;grid-template-columns:28px 1fr;column-gap:10px;counter-increment:s}
+.start li::before{content:counter(s);grid-row:span 2;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--mute)}
+.start li.done::before{content:"✓";background:var(--ok);border-color:var(--ok);color:#fff}
+.start li.done b{text-decoration:line-through;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -168,9 +192,10 @@ function authPage(mode,invite){
       <button class="btn pri" style="width:100%" id="ago">${mode==='up'?(invite?'Create account and join':'Create account'):'Sign in'}</button>
       ${CFG.sso?`<div class="or"><span>or</span></div><a class="btn line" style="width:100%" id="sso" href="/api/auth/sso/start?${new URLSearchParams({invite:joinToken||'',next:nextUrl()||'/'})}">Continue with ${esc(CFG.sso.label)}</a>`:''}
       ${!canSignup?'<p class="note" style="margin-top:14px">New here? Ask a teammate for an invite link.</p>':''}
-      ${mode==='in'?'<p class="note" style="margin-top:14px">Forgot your password? Ask the person who runs this app to reset it.</p>':''}
+      ${mode==='in'?(CFG.email?'<p class="note" style="margin-top:14px"><a href="#" id="forgot">Forgot your password?</a></p>':'<p class="note" style="margin-top:14px">Forgot your password? Ask the person who runs this app to reset it.</p>'):''}
     </form></section></div>`;
   for(const b of document.querySelectorAll('[data-m]'))b.onclick=()=>authPage(b.dataset.m,invite);
+  if($('forgot'))$('forgot').onclick=e=>{e.preventDefault();forgotPage($('ae').value)};
   $('af').onsubmit=async e=>{
     e.preventDefault();$('aerr').textContent='';$('ago').disabled=true;
     try{
@@ -183,16 +208,104 @@ function authPage(mode,invite){
   setTimeout(()=>($('an')||$('ae')).focus(),30);
 }
 
+/* ---------- forgotten password: ask for a link, then choose a new password ---------- */
+function shell(form){
+  document.title=CFG.appName;
+  $('app').innerHTML=`<div class="auth"><section class="pitch"><div class="logo">${LOGO}${esc(CFG.appName)}</div><h1>Your team's work, in one place</h1></section>
+    <section class="formside"><form class="form" id="af" novalidate>${form}</form></section></div>`;
+}
+function forgotPage(email){
+  shell(`<h2>Reset your password</h2><p class="note">Enter the email you sign in with. We'll send you a link to choose a new password.</p>
+    <label for="fe">Work email</label><input class="fld" id="fe" type="email" autocomplete="email" required value="${esc(email||'')}">
+    <p class="err" id="aerr" role="alert"></p><button class="btn pri" style="width:100%" id="ago">Email me a link</button>
+    <p class="note" style="margin-top:14px"><a href="/">Back to sign in</a></p>`);
+  $('af').onsubmit=async e=>{
+    e.preventDefault();$('aerr').textContent='';const to=$('fe').value.trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)){$('aerr').textContent='Enter a valid email address.';return}
+    $('ago').disabled=true;
+    try{await api('POST','/api/auth/forgot',{email:to});
+      $('af').innerHTML=`<h2>Check your email</h2><p><b translate="no">${esc(to)}</b></p><p>If there's an account for that email, we've sent it a link to choose a new password. The link works for one hour.</p><p class="note">Nothing there after a few minutes? Check your spam folder.</p><p><a class="btn line" href="/">Back to sign in</a></p>`}
+    catch(err){$('aerr').textContent=err.message;$('ago').disabled=false}
+  };
+  setTimeout(()=>$('fe').focus(),30);
+}
+const resetToken=(location.pathname.match(/^\/reset\/([A-Za-z0-9_-]+)/)||[])[1];
+async function resetPage(){
+  try{await api('GET',`/api/auth/reset/${resetToken}`)}
+  catch(e){shell(`<h2>This link doesn't work</h2><p>${esc(e.message)}</p><p><a class="btn line" href="/">Go to sign in</a></p>`);return}
+  shell(`<h2>Choose a new password</h2>
+    <label for="np1">New password</label><input class="fld" id="np1" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="np2">Type it again</label><input class="fld" id="np2" type="password" autocomplete="new-password" required>
+    <p class="note">At least 8 characters. This signs you out on your other devices.</p>
+    <p class="err" id="aerr" role="alert"></p><button class="btn pri" style="width:100%" id="ago">Save and sign in</button>`);
+  $('af').onsubmit=async e=>{
+    e.preventDefault();$('aerr').textContent='';
+    if($('np1').value!==$('np2').value){$('aerr').textContent="The two passwords don't match.";return}
+    $('ago').disabled=true;
+    try{await api('POST','/api/auth/reset',{token:resetToken,password:$('np1').value});location.href='/'}
+    catch(err){$('aerr').textContent=err.message;$('ago').disabled=false}
+  };
+  setTimeout(()=>$('np1').focus(),30);
+}
+
+/* ---------- your work: open cards given to you on every board, and what happened on them ---------- */
+const pad2=n=>String(n).padStart(2,'0');
+const localDay=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`};
+const fmtDay=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString(undefined,{day:'numeric',month:'short'}):''};
+const agoT=ms=>{const s=(Date.now()-ms)/1000;return s<60?'Just now':s<3600?Math.floor(s/60)+' min ago':s<86400?Math.floor(s/3600)+' h ago':Math.floor(s/86400)===1?'Yesterday':Math.floor(s/86400)+' days ago'};
+const cardHref=(b,c)=>`/b/${encodeURIComponent(b)}?card=${encodeURIComponent(c)}`;
+function yourWorkHtml(work,fy){
+  if(!work.length&&!fy.items.length)return '';
+  const td=localDay(0),wk=localDay(7),g={late:[],today:[],doing:[],waiting:[],soon:[]};let later=0;
+  for(const c of work){if(c.due&&c.due<td)g.late.push(c);else if(c.due===td)g.today.push(c);else if(c.status==='doing')g.doing.push(c);else if(c.status==='waiting')g.waiting.push(c);else if(c.due&&c.due<=wk)g.soon.push(c);else later++}
+  const key=c=>(c.priority||'P9')+(c.due||'9999');
+  const item=c=>`<li><a class="wi" href="${cardHref(c.board,c.id)}"><span class="wt" translate="no" dir="auto">${esc(c.title)}</span><span class="note"><span translate="no" dir="auto">${esc(c.boardName)}</span>${c.priority?' · '+esc(c.priority):''}${c.due?` · <span>Due ${esc(fmtDay(c.due))}</span>`:''}${c.status==='waiting'&&c.waiting?` · <span dir="auto">Waiting on ${esc(c.waiting)}</span>`:''}</span></a></li>`;
+  const secs=[['Overdue','late'],['Due today','today'],['In progress','doing'],['Waiting on others','waiting'],['Due in the next 7 days','soon']].filter(([,k])=>g[k].length);
+  const mine=work.length
+    ?secs.map(([h,k])=>`<h3 class="wh">${h}</h3><ul class="wl">${g[k].sort((a,b)=>key(a).localeCompare(key(b))).slice(0,8).map(item).join('')}</ul>`).join('')+(later?`<p class="note">${later} more card${later===1?'':'s'} with later or no due dates</p>`:'')
+    :'<p class="note">No open cards are given to you right now.</p>';
+  const unseen=fy.items.filter(x=>!x.seen).length;
+  const forYou=fy.items.length
+    ?`<ul class="wl">${fy.items.slice(0,8).map(x=>`<li><a class="wi${x.seen?'':' new'}" href="${cardHref(x.board,x.card)}" data-seen="${x.id}"><span class="wt" translate="no" dir="auto">${esc(x.text)}</span><span class="note"><span translate="no" dir="auto">${esc(x.boardName)}</span> · <span>${esc(agoT(x.at))}</span></span></a></li>`).join('')}</ul>`
+    :'<p class="note">Nothing yet. When someone gives you a card, comments on one of yours or mentions you with @, it shows here.</p>';
+  return `<section class="mine" aria-label="Your work">
+    <div class="mcol"><h2>My cards</h2>${mine}</div>
+    <div class="mcol"><h2>For you ${unseen?`<span class="cnt">${unseen} new</span><button type="button" class="lnkb" id="fyall">Mark all as read</button>`:''}</h2>${forYou}</div>
+  </section>`;
+}
+function wireYourWork(){
+  for(const a of document.querySelectorAll('[data-seen]'))a.addEventListener('click',()=>{fetch('/api/notifications/seen',{method:'POST',keepalive:true,credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({ids:[+a.dataset.seen]})}).catch(()=>{})});
+  if($('fyall'))$('fyall').onclick=async()=>{try{await api('POST','/api/notifications/seen',{});home()}catch(e){toast(e.message)}};
+}
+
+/* ---------- getting started: three first steps, and the example board ---------- */
+function startHtml(w){
+  if(w.role==='viewer')return '';
+  try{if(localStorage.getItem('tb_start_hide_'+w.id))return ''}catch(_){}
+  const st=w.start||{};
+  const steps=[['card','Add your first card','Open a board and type a card in the box at the top.'],['moved','Move a card to another column','Drag it, or open it and change its column.']];
+  if(isAdm(w))steps.push(['invited','Invite a teammate','Use “Invite people” at the bottom of this page.']);
+  const done=steps.filter(([k])=>st[k]).length;
+  if(done===steps.length)return '';
+  const ex=w.boards.find(b=>b.name==='Example board');
+  return `<div class="start"><div class="sth"><h2>Getting started</h2><span class="note">${done} of ${steps.length} done</span></div>
+    <ol>${steps.map(([k,t,d])=>`<li class="${st[k]?'done':''}"><b>${t}</b><span class="note">${d}</span></li>`).join('')}</ol>
+    <div class="acts" style="justify-content:flex-start">${ex?`<a class="btn pri" href="/b/${esc(ex.id)}">Open the example board</a>`:`<button type="button" class="btn pri" data-example="${esc(w.id)}">Try the example board</button>`}<button type="button" class="btn ghost" data-starthide="${esc(w.id)}">Hide this</button></div>
+    <p class="note">The example board has cards that show how everything works. Delete it when you're done.</p></div>`;
+}
+async function makeExample(wsId){const r=await api('POST',`/api/workspaces/${wsId}/boards`,{name:'Example board',template:'example'});location.href='/b/'+r.id}
+
 /* ---------- home ---------- */
 async function home(){
-  const data=await api('GET','/api/me');ME=data.user;
+  const [data,work,fy]=await Promise.all([api('GET','/api/me'),api('GET','/api/my-work').catch(()=>({items:[]})),api('GET','/api/notifications').catch(()=>({items:[]}))]);ME=data.user;
   if(window.TB_I18N&&ME.lang&&ME.lang!==TB_I18N.lang){TB_I18N.set(ME.lang);return}
   const tz=myTz();if(tz&&ME.tz!==tz)api('PATCH','/api/me',{tz}).then(()=>{ME.tz=tz}).catch(()=>{});
   document.title=CFG.appName;
   const one=data.workspaces.length===1;
   $('app').innerHTML=`<header class="top"><div class="topin"><a class="logo" href="/" style="text-decoration:none;color:#fff">${LOGO}${esc(CFG.appName)}</a>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn line" id="acct" translate="no">${esc(ME.name)}</button><button class="btn line" id="out">Sign out</button></div></div></header>
-  <main class="wrap">${data.workspaces.length?data.workspaces.map(w=>wsHtml(w,one)).join(''):'<h1>You\'re not in a workspace yet</h1><p class="note">Ask a teammate for an invite link.</p>'}</main>`;
+  <main class="wrap">${yourWorkHtml(work.items||[],fy)}${data.workspaces.length?data.workspaces.map(w=>wsHtml(w,one)).join(''):'<h1>You\'re not in a workspace yet</h1><p class="note">Ask a teammate for an invite link.</p>'}</main>`;
+  wireYourWork();
   $('out').onclick=async()=>{await api('POST','/api/auth/logout',{}).catch(()=>{});location.href='/'};
   $('acct').onclick=account;
   for(const w of data.workspaces)wireWs(w);
@@ -203,6 +316,7 @@ function wsHtml(w,one){
   return `<section class="ws" aria-labelledby="wh-${esc(w.id)}">
     <div class="wshead"><div><p class="note" style="margin:0">${one?'Your workspace':'Workspace'}</p><h1 id="wh-${esc(w.id)}" translate="no" dir="auto">${esc(w.name)}</h1></div>
     ${isAdm(w)?`<div><button class="btn ghost" data-admin="${esc(w.id)}">Admin</button><button class="btn ghost" data-wsren="${esc(w.id)}">Workspace settings</button></div>`:''}</div>
+    ${startHtml(w)}
     <div class="grid">
       ${w.boards.map(b=>`<a class="bcard" href="/b/${esc(b.id)}"><h3 translate="no" dir="auto">${esc(b.name)}</h3><div class="chips" translate="no">${b.areas.slice(0,6).map(a=>`<span class="chip"><i style="background:${esc(a.c)}"></i>${esc(a.s||a.n)}</span>`).join('')}</div><button class="more" data-bmore="${esc(b.id)}" aria-label="Board options for ${esc(b.name)}">⋯</button></a>`).join('')}
       <button class="bcard newb" data-newb="${esc(w.id)}">+ New board</button>
@@ -216,6 +330,10 @@ function wsHtml(w,one){
 function wireWs(w){
   const scope=document.querySelector(`[aria-labelledby="wh-${w.id}"]`);
   scope.querySelector('[data-newb]').onclick=()=>boardDialog(w,null);
+  const exb=scope.querySelector('[data-example]');
+  if(exb)exb.onclick=async()=>{exb.disabled=true;try{await makeExample(w.id)}catch(e){toast(e.message);exb.disabled=false}};
+  const sh=scope.querySelector('[data-starthide]');
+  if(sh)sh.onclick=()=>{try{localStorage.setItem('tb_start_hide_'+w.id,'1')}catch(_){}sh.closest('.start').remove()};
   for(const b of scope.querySelectorAll('[data-bmore]'))b.onclick=e=>{e.preventDefault();e.stopPropagation();boardDialog(w,w.boards.find(x=>x.id===b.dataset.bmore))};
   const ren=scope.querySelector('[data-wsren]');
   if(ren)ren.onclick=()=>dialog(`<h2>Workspace settings</h2><label for="wn">Name</label><input class="fld" id="wn" maxlength="60" value="${esc(w.name)}">
@@ -244,7 +362,7 @@ function boardDialog(w,b){
   dialog(`<h2>${b?'Board settings':'New board'}</h2>
     <label for="bn">Board name</label><input class="fld" id="bn" maxlength="60" value="${esc(b?b.name:'')}" placeholder="e.g. Q1 delivery">
     ${b?`<label>Areas <span class="note">(the colour tags on cards)</span></label><div id="arows">${areaRows(areas)}</div><button type="button" class="btn ghost" id="aadd">+ Add an area</button>`
-      :`<label>Start with</label><div class="tpl"><label><input type="radio" name="tpl" value="team" checked><span>Team areas<span>Planning, Delivery, Ops, People, Admin</span></span></label><label><input type="radio" name="tpl" value="personal"><span>Personal areas<span>Work, Personal, Learning, Home, Admin</span></span></label><label class="wide"><input type="radio" name="tpl" value="import"><span>Import from Trello or Jira<span>Trello: board menu, Print, export and share, Export as JSON. Jira: search, Export, CSV (all fields).</span></span></label></div>
+      :`<label>Start with</label><div class="tpl"><label><input type="radio" name="tpl" value="team" checked><span>Team areas<span>Planning, Delivery, Ops, People, Admin</span></span></label><label><input type="radio" name="tpl" value="personal"><span>Personal areas<span>Work, Personal, Learning, Home, Admin</span></span></label><label class="wide"><input type="radio" name="tpl" value="example"><span>Example board<span>Cards that show how everything works. Delete it when you're done.</span></span></label><label class="wide"><input type="radio" name="tpl" value="import"><span>Import from Trello or Jira<span>Trello: board menu, Print, export and share, Export as JSON. Jira: search, Export, CSV (all fields).</span></span></label></div>
       <div id="impbox" hidden><label for="impf">Export file</label><input class="fld" type="file" id="impf" accept=".json,.csv,application/json,text/csv" style="padding-top:10px"><p class="note" id="impsum" role="status"></p></div>
       <p class="note">You can rename areas later.</p>`}
     ${b&&isAdm(w)?'<div id="conn"><p class="note">Loading connections…</p></div>':''}
@@ -260,7 +378,7 @@ function boardDialog(w,b){
         for(let i=0;i<all.length;i+=CHUNK){const part={cards:[],moves:[]};for(const [col,x] of all.slice(i,i+CHUNK))part[col].push(x);await api('POST',`/api/boards/${r.id}/import`,{docs:part})}
         location.href='/b/'+r.id;return;
       }
-      const r=await api('POST',`/api/workspaces/${w.id}/boards`,{name:$('bn').value,template:tpl});location.href='/b/'+r.id;return}
+      const r=await api('POST',`/api/workspaces/${w.id}/boards`,{name:$('bn').value.trim()||(tpl==='example'?'Example board':''),template:tpl});location.href='/b/'+r.id;return}
     read();await api('PATCH',`/api/boards/${b.id}`,{name:$('bn').value,areas});home();
   });
   let imported=null;
@@ -350,6 +468,7 @@ function account(){
   const tz=ME.tz||myTz();
   dialog(`<h2>Your account</h2><label for="un">Name</label><input class="fld" id="un" maxlength="60" value="${esc(ME.name)}">
   <label for="ulang">Language</label><select class="fld" id="ulang" style="max-width:220px"><option value="en"${ME.lang!=='ar'?' selected':''}>English</option><option value="ar"${ME.lang==='ar'?' selected':''}>العربية</option></select>
+  <label for="uth">Appearance</label><select class="fld" id="uth" style="max-width:220px"><option value="">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select>
   <h3 class="dh">Email</h3>
   ${CFG.email?`<label class="chk"><input type="checkbox" id="udg" ${ME.digest?'checked':''}> Morning email on work days, when cards need me</label>
   <label for="udt">Send it at</label><input class="fld" type="time" id="udt" value="${esc(ME.digestTime||'07:30')}" style="max-width:170px">
@@ -359,7 +478,9 @@ function account(){
   <label for="up1">Current password <span class="note">(only to change it)</span></label><input class="fld" id="up1" type="password" autocomplete="current-password">
   <label for="up2">New password</label><input class="fld" id="up2" type="password" autocomplete="new-password" minlength="8">
   <p class="err" id="derr"></p><div class="acts"><button class="btn line" data-close>Cancel</button><button class="btn pri" id="dok">Save</button></div>`,
-  async()=>{const body={name:$('un').value,lang:$('ulang').value};if($('udg')){body.digest=$('udg').checked;body.digestTime=$('udt').value||'07:30';body.alerts=$('ual').checked}if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);if(window.TB_I18N&&body.lang!==TB_I18N.lang){TB_I18N.set(body.lang);return}toast('Saved');home()});
+  async()=>{const th=$('uth').value;try{th?localStorage.setItem('tb_theme',th):localStorage.removeItem('tb_theme')}catch(_){}if(th)document.documentElement.dataset.theme=th;else delete document.documentElement.dataset.theme;
+    const body={name:$('un').value,lang:$('ulang').value};if($('udg')){body.digest=$('udg').checked;body.digestTime=$('udt').value||'07:30';body.alerts=$('ual').checked}if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);if(window.TB_I18N&&body.lang!==TB_I18N.lang){TB_I18N.set(body.lang);return}toast('Saved');home()});
+  $('uth').value=document.documentElement.dataset.theme||'';
 }
 
 function dialog(html,onOk){
@@ -374,6 +495,7 @@ function dialog(html,onOk){
 
 (async()=>{
   try{CFG=await api('GET','/api/config')}catch(_){}
+  if(resetToken)return resetPage();
   const signedIn=!!CFG.signedIn;
   if(joinToken){
     let ws;

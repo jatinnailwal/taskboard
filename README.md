@@ -9,10 +9,16 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 - Paste notes: paste a list (or, with AI on, meeting notes, an email or a photo of handwritten notes) and pick which cards to keep.
 - A weekly update drafted from what moved on the board, and a reminder message drafted for any card that is waiting on someone.
 - Files on cards: add them with a button, by dragging them in, or by pasting a screenshot. Pictures show as previews, and cards show a paperclip count.
+- Keyboard shortcuts: press `?` on a board to see them. `N` adds a card, `/` searches, `1` to `6` switch views.
+- Light, dark, or match your device: choose under Appearance in your account menu.
 
 **Teams**
-- Sign-in, workspaces, invite links, and three roles: admins, people who can edit, and people who can only view.
+- Sign-in, workspaces, invite links, a "Forgot your password?" email link (when email is set up), and three roles: admins, people who can edit, and people who can only view.
 - Card owners and a "My cards" filter.
+- "My cards" on the home page: your open cards from every board, grouped into overdue, due today, in progress, waiting on others and due this week.
+- @mentions in comments: type `@` and pick a teammate. The bell (and "For you" on the home page) shows when someone gives you a card, comments on or moves one of your cards, or mentions you.
+- "Since you were last here": after a few hours away, a board shows a short summary of what your teammates changed.
+- Getting started: new workspaces see three first steps and can add an example board whose cards show how everything works.
 - Live updates: everyone with the board open sees changes as they happen.
 
 **Moving from Trello or Jira**
@@ -51,6 +57,25 @@ To try it with sample AI answers, open sign-up, and emails printed in the termin
 ```bash
 npm run dev
 ```
+
+## Try it with sample data
+
+```bash
+npm run sample
+```
+
+This starts the app on http://localhost:3000 with a separate sample database in `data/sample`, filled fresh each time. Your own data is not touched. It has a workspace with four people (the password for each is `sample-password`):
+
+| Email | Role |
+| --- | --- |
+| `sam@example.com` | Owner |
+| `sara@example.com` | Admin |
+| `omar@example.com` | Can edit |
+| `priya@example.com` | Can only view |
+
+There are two boards with cards in every column: an epic with sub-tasks, overdue, repeating and idle cards, comments and history, attached files, ideas with a sketch, and a card that came in by email. Sign in as two people in different browsers to watch changes arrive live.
+
+`python test/sample_check.py` loads the same data into a temporary copy and checks it in a browser. It checks that every card shows in the right column, that cards move by dragging and from the card itself, that moves are saved and reach teammates live, and that view-only people can't move anything.
 
 ## A preview without a server
 
@@ -166,11 +191,14 @@ npm run admin -- reset-password someone@example.com # print a temporary password
 npm run admin -- backup                             # back up the database now
 ```
 
+When email is set up, people can also reset their own password from the sign-in page. The link works once, for one hour, and signs them out on their other devices. In log mode (`EMAIL_PROVIDER=log`, used by `npm run dev`) the link is printed in the server output.
+
 ## Tests
 
 ```bash
 npm test             # API tests: sign-up, roles, permissions between workspaces, live updates, import,
-                     # email, webhooks, card intake, morning email, AI allowance, audit log, backups, work-account sign-in, attachments
+                     # email, webhooks, card intake, morning email, AI allowance, audit log, backups, work-account sign-in, attachments,
+                     # forgotten passwords, the bell and @mentions, "My cards", the example board
 python3 test/e2e.py  # browser walk-through in English and Arabic (needs: pip install playwright && playwright install chromium)
 ```
 
@@ -182,6 +210,7 @@ server/db.js        SQLite schema and upgrades (Node's built-in node:sqlite)
 server/auth.js      passwords (scrypt), sessions, rate limiting
 server/sso.js       sign-in with a work account (OpenID Connect)
 server/notify.js    email and Teams / Slack / webhook messages
+server/example.js   the cards on the example board
 server/files.js     storing card attachments on disk
 server/ai.js        optional Anthropic API calls, with a mock mode for tests
 server/admin.js     command-line admin tasks

@@ -41,7 +41,7 @@ try:
         ana.click('#ago')
         expect(ana.get_by_role('heading', name='Data team')).to_be_visible()
         shot(ana, '02_home')
-        ana.click('text=Team board')
+        ana.click('.bcard:has-text("Team board")')
         expect(ana.locator('#bname')).to_have_text('Team board')
 
         # quick add with plain English
@@ -101,7 +101,7 @@ try:
         ben.fill('#an', 'Ben Mate'); ben.fill('#ae', 'ben@example.com'); ben.fill('#ap', 'longpassword')
         ben.click('#ago')
         expect(ben.get_by_role('heading', name='Data team')).to_be_visible()
-        ben.click('text=Team board')
+        ben.click('.bcard:has-text("Team board")')
         expect(ben.locator('.card', has_text='Chase Legal on the contract')).to_be_visible()
 
         # Ben adds a card; Ana sees it without reloading
@@ -236,7 +236,7 @@ try:
 
         # Arabic: switch from the board menu, layout flips, user content stays as typed
         ana.goto(BASE + '/')
-        ana.click('text=Delivery board')
+        ana.click('.bcard:has-text("Delivery board")')
         expect(ana.locator('#bname')).to_have_text('Delivery board')
         ana.fill('#qa', 'مراجعة عقد المورد غدا p2 @me')
         ana.press('#qa', 'Enter')

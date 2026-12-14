@@ -98,6 +98,24 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE INDEX IF NOT EXISTS files_card ON files(board_id, card_id);
 CREATE INDEX IF NOT EXISTS files_sha ON files(sha);
 CREATE INDEX IF NOT EXISTS files_ws ON files(workspace_id);
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  workspace_id TEXT NOT NULL,
+  board_id TEXT NOT NULL,
+  card_id TEXT NOT NULL,
+  kind TEXT NOT NULL,                   -- assigned | mention | comment | moved | updated
+  actor TEXT NOT NULL,                  -- name of the person who did it
+  text TEXT NOT NULL,                   -- one line, e.g. Sara commented on "Budget": ...
+  at INTEGER NOT NULL,
+  seen INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, at);
+CREATE TABLE IF NOT EXISTS password_resets (
+  token TEXT PRIMARY KEY,               -- sha256 of the link token
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
 `;
 
 export function openDb(file) {

@@ -22,7 +22,7 @@
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (res.status === 401) {
-      location.href = '/?next=' + encodeURIComponent(location.pathname + location.hash);
+      location.href = '/?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
       throw Object.assign(new Error('Please sign in.'), { code: 'signed_out' });
     }
     const data = await res.json().catch(() => ({}));
@@ -148,6 +148,7 @@
       if (ev.op === 'reload') return loadAll().catch(() => {});
       if (ev.op === 'gone') { location.href = '/?gone=1'; return; }
       if (ev.op === 'removed') { es.close(); location.href = '/'; return; }
+      if (ev.op === 'notify') { window.dispatchEvent(new CustomEvent('tb:notify')); return; }
       if (ev.op === 'board') {
         const areasChanged = JSON.stringify(ev.board.areas) !== JSON.stringify(window.__BOARD.areas);
         window.__BOARD.name = ev.board.name;

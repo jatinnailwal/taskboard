@@ -6,6 +6,7 @@
 <title>Board</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script src="/js/i18n.js"></script>
+<script>try{const t=localStorage.getItem("tb_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(_){}</script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0b1f4b">
@@ -214,6 +215,32 @@ html[dir=rtl] .convo .bub{border-radius:12px 4px 12px 12px}
   .dside{grid-template-columns:minmax(0,1fr)}
 }
 .tb-offline header::after{content:"Reconnecting. Your changes will sync when the connection is back.";display:block;background:#7a4b00;color:#fff;font-size:14px;padding:6px 16px;text-align:center}
+/* ---- the bell ("For you"), @mentions, since your last visit, shortcuts ---- */
+.bell{position:relative}
+.bdot{position:absolute;top:2px;inset-inline-end:0;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font:800 11px/18px "Red Hat Text",system-ui,sans-serif;padding:0 5px;text-align:center}
+#bellp{width:min(390px,calc(100vw - 16px));max-height:min(70vh,560px);overflow:auto;padding:8px}
+.bhd{padding:4px 8px 8px;font-weight:700}
+.blist{display:flex;flex-direction:column;gap:2px}
+.bi{display:flex;flex-direction:column;gap:2px;width:100%;text-align:start;border:0;background:none;border-radius:10px;padding:8px 10px;color:inherit;cursor:pointer;font:inherit}
+.bi:hover{background:var(--col)}
+.bi.new{background:var(--accs)}
+.bi .bt{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.bi .bm{font-size:12px;color:var(--mute)}
+.bempty{padding:6px 8px 10px;margin:0;color:var(--mute);font-size:14px}
+.mention{color:var(--acc);font-weight:700}
+.mpick{position:fixed;z-index:95;min-width:220px;max-width:320px;max-height:260px;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(7,15,38,.22);padding:6px}
+.mpick button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;border-radius:8px;padding:8px 10px;text-align:start;font:600 14px/1.2 inherit;color:inherit;cursor:pointer}
+.mpick button[aria-selected=true],.mpick button:hover{background:var(--col)}
+.mpick .w{font-weight:400;font-size:12px;margin-inline-start:auto}
+#since{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+#since:empty{display:none}
+#since .sp{display:inline-flex;gap:4px;align-items:baseline}
+#since .lnk{font-weight:700}
+.chg-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px;max-height:60vh;overflow:auto}
+.chg-list .bub{background:var(--col);border-radius:10px;padding:6px 10px;margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.keys{border-collapse:collapse;margin-top:8px}
+.keys td{padding:7px 14px 7px 0;vertical-align:middle}
+kbd{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;background:var(--col);font:700 13px/1.5 "Red Hat Text",system-ui,sans-serif;text-align:center}
 
 </style>
 <header><div class="wrap hbar">
@@ -238,11 +265,15 @@ html[dir=rtl] .convo .bub{border-radius:12px 4px 12px 12px}
         <button type="button" id="wkup">Weekly update</button>
         <button type="button" id="copy">Copy summary</button>
         <button type="button" id="setb">Board rules</button>
+        <button type="button" id="keys">Keyboard shortcuts</button>
       </div></div>
+    <div class="mwrap"><button type="button" class="ibtn bell" id="bell" aria-label="For you" aria-haspopup="true" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdot" id="bcount" hidden></span></button>
+      <div class="pop pop-r" id="bellp" hidden></div></div>
     <button class="mebtn" id="me" aria-label="Your account, people and backups"></button>
   </div>
 </div></header>
 <div id="msg" role="status"></div>
+<div class="banner" id="since" role="status"></div>
 
 <style>
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:14px}
@@ -823,7 +854,8 @@ function cardHtml(c){
 }
 function renderBoard(){
   const doing=tasks().filter(c=>c.status==="doing").length;
-  $("wip").textContent=doing>settings.wip?`${doing} cards are in progress against your limit of ${settings.wip}. Finish or pause one before starting another.`:"";
+  $("wip").textContent=doing>settings.wip?`${doing} cards are in progress against your limit of ${settings.wip}. Finish or pause one before starting another.`
+    :loaded&&!cards.length&&!readOnly&&db?"This board is empty. Type your first card in the box above, like “Send the report fri p1”, and press Enter.":"";
   $("bd").innerHTML=COLS.map(cl=>{
     const list=cards.filter(c=>c.status===cl.k&&visible(c)).sort(byPri);
     const over=cl.k==="doing"&&doing>settings.wip;
@@ -1362,7 +1394,7 @@ function histHtml(id){
   const list=moves.filter(m=>m.card===id).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
   const who=m=>m._by?`<span translate="no">${esc(typeof whoName==="function"?(m._by===ME.id?ME.name:whoName(m._by)):"")}</span>`:"";
   return list.map(m=>m.comment
-    ?`<li class="cm">${typeof av==="function"?av(m._by)||'<span class="av ph"></span>':""}<div class="cmb"><div class="cmh"><b>${who(m)}</b><span class="w">${esc(fmtDT(m.at))}</span></div><div class="bub" translate="no" dir="auto">${esc(m.comment)}</div><div class="w cmx">${what(m)}</div></div></li>`
+    ?`<li class="cm">${typeof av==="function"?av(m._by)||'<span class="av ph"></span>':""}<div class="cmb"><div class="cmh"><b>${who(m)}</b><span class="w">${esc(fmtDT(m.at))}</span></div><div class="bub" translate="no" dir="auto">${typeof hiMentions==="function"?hiMentions(esc(m.comment)):esc(m.comment)}</div><div class="w cmx">${what(m)}</div></div></li>`
     :`<li class="ev"><span class="evd" aria-hidden="true"></span><span class="w">${what(m)}${m._by?` · ${who(m)}`:""} · ${esc(fmtDT(m.at))}</span></li>`).join("")||'<li class="w">No history yet.</li>';
 }
 function ckHtml(c){
@@ -1410,7 +1442,7 @@ function openCard(id,focusId,preset){
       ${isNew&&P.idea?'<p class="w" style="margin-top:8px">This card will be linked to its idea on the Ideas tab.</p>':""}
       <h3>${isNew?"Comment":"Conversation"}</h3>
       ${isNew?"":`<ul class="hist convo" id="dh">${histHtml(c.id)}</ul>`}
-      ${ro?"":`<div class="cbox">${av(ME.id)}<div class="cfld"><label for="f-com" class="vh">Comment</label><textarea class="fld" id="f-com" rows="2" dir="auto" placeholder="${isNew?"Anything to note as you add it (optional)":"Write a comment or an update. It's saved with the card."}">${isNew&&P.comment?esc(P.comment):""}</textarea></div></div>`}
+      ${ro?"":`<div class="cbox">${av(ME.id)}<div class="cfld"><label for="f-com" class="vh">Comment</label><textarea class="fld" id="f-com" rows="2" dir="auto" data-mention placeholder="${isNew?"Anything to note as you add it (optional)":"Write a comment or an update. It's saved with the card."}">${isNew&&P.comment?esc(P.comment):""}</textarea></div></div>`}
     </div>
     <aside class="dside" aria-label="Card properties">
       <div class="pf"><label for="f-status">Column</label><select class="fld" id="f-status"${ro?" disabled":""}>${colOpts(c.status)}</select></div>
@@ -1587,7 +1619,7 @@ function openMove(c,to){
   openOv(`<h2>Move card</h2>
     <p class="sub">${esc(c.title)}<br><b>${esc(colName(c.status))}</b> → <b>${esc(colName(to))}</b></p>
     <label for="mc">What happened? <span>optional</span></label>
-    <textarea class="fld" id="mc" placeholder="e.g. Finished the first version, now waiting on feedback"></textarea>
+    <textarea class="fld" id="mc" data-mention placeholder="e.g. Finished the first version, now waiting on feedback"></textarea>
     <div class="fg"><div><label for="mp">Priority</label><select class="fld" id="mp">${priOpts(c.priority||"")}</select></div>
     ${to==="waiting"?`<div><label for="mw">Waiting on</label><input class="fld" id="mw" value="${esc(c.waiting||"")}"></div>`:""}</div>
     ${FIN.includes(to)?(c.repeat?`<p class="note" style="margin-top:10px">This card repeats ${esc(rep(c.repeat).n.toLowerCase())}. Completing it creates the next one.</p>`:""):`<label for="md">Due date</label><input class="fld" type="date" id="md" value="${esc(c.due||"")}">${dchips("md")}`}
@@ -1597,7 +1629,7 @@ function openMove(c,to){
 }
 function openComplete(c){
   openOv(`<h2>Mark complete</h2><p class="sub">${esc(c.title)}</p>
-    <label for="cc">What was the outcome? <span>optional</span></label><textarea class="fld" id="cc"></textarea>
+    <label for="cc">What was the outcome? <span>optional</span></label><textarea class="fld" id="cc" data-mention></textarea>
     ${c.repeat?`<p class="note">This card repeats ${esc(rep(c.repeat).n.toLowerCase())}. Completing it creates the next one.</p>`:""}
     <div class="row"><button class="btn line" id="cx">Cancel</button><button class="btn pri" id="co">Complete</button></div>`);
   $("cx").onclick=closeOv;
@@ -1725,6 +1757,8 @@ document.addEventListener("keydown",e=>{
   if(typing||e.metaKey||e.ctrlKey||e.altKey||$("ov").classList.contains("on")||$("dw").classList.contains("on"))return;
   if(e.key==="/"){e.preventDefault();if(!TOOLV.includes(view))location.hash="board";setTimeout(()=>$("q").focus(),0)}
   else if(e.key==="n"||e.key==="N"){e.preventDefault();$("qopen").click()}
+  else if(e.key==="?"||e.key==="؟"){e.preventDefault();openKeys()}
+  else if(/^[1-6]$/.test(e.key)){e.preventDefault();location.hash=KEY_VIEWS[+e.key-1]}
 });
 /* ================= team, quick add, paste a list, weekly update ================= */
 const ME=window.__ME||{id:"",name:""},MEMBERS=window.__MEMBERS||[],WS=window.__WS||{};
@@ -1765,6 +1799,139 @@ $("qopen").onclick=()=>{
 $("qa").addEventListener("input",()=>{$("qadd").hidden=!$("qa").value.trim()});
 $("qa").addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("qa").value){$("qa").blur()}});
 $("fbtn").onclick=()=>{const on=$("tools").classList.toggle("fopen");$("fbtn").setAttribute("aria-expanded",String(on))};
+
+/* ---- the bell: things given to you, comments and moves on your cards, and @mentions ---- */
+const BOARD_ID=(window.__BOARD||{}).id||"";
+const agoT=ms=>{const s=(Date.now()-ms)/1000;return s<60?"Just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":ago(ms)};
+let notes=[];
+async function loadNotes(){
+  try{
+    const r=await TB_API("GET","/api/notifications");notes=r.items||[];
+    const n=r.unseen||0;$("bcount").textContent=n>9?"9+":String(n);$("bcount").hidden=!n;
+    $("bell").setAttribute("aria-label",n?"For you, "+n+" new":"For you");
+    if(!$("bellp").hidden)renderBell();
+  }catch(_){}
+}
+function renderBell(){
+  $("bellp").innerHTML='<div class="bhd">For you</div>'+(notes.length
+    ?'<div class="blist">'+notes.map(x=>`<button type="button" class="bi${x.seen?"":" new"}" data-nb="${esc(x.board)}" data-nc="${esc(x.card)}"><span class="bt" translate="no" dir="auto">${esc(x.text)}</span><span class="bm">${x.board!==BOARD_ID?`<span translate="no" dir="auto">${esc(x.boardName)}</span> · `:""}<span>${esc(agoT(x.at))}</span></span></button>`).join("")+"</div>"
+    :'<p class="bempty">Nothing yet. When someone gives you a card, comments on one of yours or mentions you with @, it shows here.</p>');
+}
+$("bell").onclick=e=>{
+  e.stopPropagation();renderBell();popToggle($("bell"),$("bellp"));
+  // Opening the bell clears the count; new items stay highlighted until next time.
+  if(!$("bellp").hidden&&notes.some(x=>!x.seen)){TB_API("POST","/api/notifications/seen",{}).catch(()=>{});for(const x of notes)x.seen=true;$("bcount").hidden=true;$("bell").setAttribute("aria-label","For you")}
+};
+$("bellp").addEventListener("click",e=>{
+  const b=e.target.closest("[data-nb]");if(!b)return;closePops();
+  if(b.dataset.nb===BOARD_ID){if(cards.some(c=>c.id===b.dataset.nc))openCard(b.dataset.nc);else toast("That card has been deleted")}
+  else location.href="/b/"+encodeURIComponent(b.dataset.nb)+"?card="+encodeURIComponent(b.dataset.nc);
+});
+window.addEventListener("tb:notify",loadNotes);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadNotes()});
+setInterval(()=>{if(!document.hidden)loadNotes()},120000);
+loadNotes();
+
+/* ---- @mentions: type @ in a comment to pick a teammate ---- */
+// A teammate's handle is their first name, or the start of their email when two people share a first name.
+const handle=m=>{const f=firstName(m.name);return f&&MEMBERS.filter(x=>firstName(x.name).toLowerCase()===f.toLowerCase()).length===1?f:String(m.email||"").split("@")[0]||f};
+const MENTION_RE=/(^|[^\p{L}\p{N}_.@-])@([\p{L}\p{N}_][\p{L}\p{N}_.-]*)/gu;
+const handles=new Set(MEMBERS.flatMap(m=>[handle(m).toLowerCase(),String(m.email||"").split("@")[0].toLowerCase()]));
+// Highlight @handles of teammates in text that is already escaped.
+const hiMentions=html=>html.replace(MENTION_RE,(all,pre,h)=>handles.has(h.replace(/[.-]+$/,"").toLowerCase())?`${pre}<b class="mention">@${h}</b>`:all);
+const mpick=document.createElement("div");mpick.className="mpick";mpick.hidden=true;mpick.setAttribute("role","listbox");mpick.setAttribute("aria-label","Teammates");document.body.appendChild(mpick);
+let mp={ta:null,list:[],i:0,start:0};
+function mentionQuery(ta){const before=ta.value.slice(0,ta.selectionStart);const m=before.match(/(^|\s)@([\p{L}\p{N}_.-]*)$/u);return m?{q:m[2],start:before.length-m[2].length-1}:null}
+function showPick(ta){
+  const hit=mentionQuery(ta);if(!hit||!MEMBERS.length){mpick.hidden=true;return}
+  const q=hit.q.toLowerCase();
+  const list=MEMBERS.filter(m=>m.id!==ME.id&&(!q||m.name.toLowerCase().split(/\s+/).some(w=>w.startsWith(q))||String(m.email||"").toLowerCase().startsWith(q))).slice(0,8);
+  if(!list.length){mpick.hidden=true;return}
+  mp={ta:ta,list:list,i:0,start:hit.start};
+  mpick.innerHTML=list.map((m,i)=>`<button type="button" role="option" aria-selected="${i===0}" data-mi="${i}">${av(m.id)}<span translate="no" dir="auto">${esc(m.name)}</span><span class="w" translate="no">@${esc(handle(m))}</span></button>`).join("");
+  const r=ta.getBoundingClientRect();mpick.style.left=Math.max(8,Math.min(r.left,innerWidth-330))+"px";
+  mpick.hidden=false;const h=mpick.offsetHeight;mpick.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+"px";
+}
+function pickMention(i){
+  const m=mp.list[i],ta=mp.ta;if(!m||!ta)return;
+  const end=ta.selectionStart,ins="@"+handle(m)+" ";
+  ta.value=ta.value.slice(0,mp.start)+ins+ta.value.slice(end);
+  const pos=mp.start+ins.length;ta.setSelectionRange(pos,pos);ta.focus();mpick.hidden=true;
+  ta.dispatchEvent(new Event("input",{bubbles:true}));
+}
+document.addEventListener("input",e=>{if(e.target.matches&&e.target.matches("textarea[data-mention]"))showPick(e.target);else if(!mpick.hidden&&e.target!==mp.ta)mpick.hidden=true});
+document.addEventListener("keydown",e=>{
+  if(mpick.hidden||e.target!==mp.ta)return;
+  const n=mp.list.length;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();mp.i=(mp.i+(e.key==="ArrowDown"?1:n-1))%n;mpick.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-selected",String(i===mp.i)))}
+  else if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();e.stopPropagation();pickMention(mp.i)}
+  else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();mpick.hidden=true}
+},true);
+mpick.addEventListener("mousedown",e=>{const b=e.target.closest("[data-mi]");if(b){e.preventDefault();pickMention(+b.dataset.mi)}});
+document.addEventListener("focusout",e=>{if(e.target===mp.ta)setTimeout(()=>{if(document.activeElement!==mp.ta)mpick.hidden=true},150)});
+
+/* ---- since you were last here: a short summary after a break of a few hours ---- */
+const SEEN_KEY="tb_seen_"+BOARD_ID;
+let lastSeen=0;
+try{lastSeen=Number(localStorage.getItem(SEEN_KEY))||0;localStorage.setItem(SEEN_KEY,String(Date.now()))}catch(_){}
+setInterval(()=>{try{if(!document.hidden)localStorage.setItem(SEEN_KEY,String(Date.now()))}catch(_){}},300000);
+function sinceLast(){
+  if(!lastSeen||Date.now()-lastSeen<4*3600000)return;
+  const since=new Date(lastSeen).toISOString();
+  const theirs=moves.filter(m=>String(m.at||"")>since&&m._by&&m._by!==ME.id&&m.kind!=="check").sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  const mine=cards.filter(c=>c.assignee===ME.id&&LIVE.includes(c.status)&&!isEpic(c)),mineIds=new Set(mine.map(c=>c.id));
+  const n={
+    moved:new Set(theirs.filter(m=>m.kind==="move").map(m=>m.card)).size,
+    added:theirs.filter(m=>m.kind==="created").length,
+    said:theirs.filter(m=>m.comment).length,
+    given:new Set(theirs.filter(m=>mineIds.has(m.card)&&(m.kind==="created"||/(^|; )Owner: /.test(m.changes||""))).map(m=>m.card)).size,
+    late:mine.filter(c=>c.due&&c.due<toStr(today())&&c.due>=toStr(new Date(lastSeen))).length,
+  };
+  const s=(k,one,many)=>n[k]?`<span class="sp">${n[k]+" "+(n[k]===1?one:many)}</span>`:"";
+  const parts=[s("moved","card moved","cards moved"),s("added","new card","new cards"),s("said","new comment","new comments"),s("given","card given to you","cards given to you"),s("late","of your cards is now overdue","of your cards are now overdue")].filter(Boolean);
+  if(!parts.length)return;
+  $("since").innerHTML=`<b>Since you were last here</b><span class="w">${esc(ago(lastSeen))}</span>${parts.join('<span aria-hidden="true">·</span>')}${theirs.length?'<button type="button" class="lnk" id="sincego">See what changed</button>':""}<button type="button" class="lnk" id="sincex">Dismiss</button>`;
+  $("sincex").onclick=()=>{$("since").innerHTML=""};
+  if($("sincego"))$("sincego").onclick=()=>{
+    openOv(`<h2>What changed</h2><p class="sub">Changes by your teammates since ${esc(fmtDT(since))}.</p>
+      <ul class="chg-list">${theirs.slice(0,50).map(m=>`<li><button type="button" class="lnk" data-open="${esc(m.card)}" translate="no" dir="auto">${esc(m.title||"A card")}</button><div class="w">${what(m)} · <span translate="no">${esc(whoName(m._by))}</span> · ${esc(fmtDT(m.at))}</div>${m.comment?`<div class="bub" translate="no" dir="auto">${hiMentions(esc(m.comment))}</div>`:""}</li>`).join("")}</ul>
+      <div class="row"><button class="btn pri" id="scx">Close</button></div>`);
+    $("pn").classList.add("wide");$("scx").onclick=closeOv;
+  };
+}
+
+/* ---- once the board has loaded: open a card from a link (?card=…), then the summary above ---- */
+let gotCards=false,gotMoves=false,afterDone=false;
+function afterLoad(){
+  if(afterDone||!gotCards||!gotMoves)return;afterDone=true;
+  const want=new URLSearchParams(location.search).get("card");
+  if(want){
+    try{history.replaceState(null,"",location.pathname+location.hash)}catch(_){}
+    if(cards.some(c=>c.id===want))openCard(want);else toast("That card has been deleted");
+  }
+  sinceLast();
+}
+
+/* ---- keyboard shortcuts (press ?) ---- */
+const KEY_VIEWS=["board","table","timeline","focus","ideas","insights"];
+function openKeys(){
+  const row=(k,t)=>`<tr><td>${k}</td><td>${t}</td></tr>`;
+  openOv(`<h2>Keyboard shortcuts</h2><table class="keys"><tbody>
+    ${readOnly?"":row("<kbd>N</kbd>","Add a card")}
+    ${row("<kbd>/</kbd>","Search cards")}
+    ${row("<kbd>1</kbd> to <kbd>6</kbd>","Board, Table, Timeline, Focus, Ideas, Insights")}
+    ${row("<kbd>Enter</kbd>","Open the selected card")}
+    ${row("<kbd>Esc</kbd>","Close a card or dialog")}
+    ${readOnly?"":row("<kbd>@</kbd>","Mention a teammate in a comment")}
+    ${row("<kbd>?</kbd>","Show this list")}
+  </tbody></table><div class="row"><button class="btn pri" id="kx">Close</button></div>`);
+  $("kx").onclick=closeOv;
+}
+$("keys").onclick=openKeys;
+
+/* ---- light or dark ---- */
+function setTheme(t){try{t?localStorage.setItem("tb_theme",t):localStorage.removeItem("tb_theme")}catch(_){}if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+const themeNow=()=>document.documentElement.dataset.theme||"";
 
 /* ---- quick actions on a card ---- */
 const cpop=document.createElement("div");
@@ -2036,6 +2203,8 @@ function openMenu(){
   ${adm?'<button class="btn line" id="minv">Invite people</button><div id="minvo"></div>':'<p class="w">Ask a workspace admin to invite people.</p>'}
   <h3 class="mh">Language</h3>
   <div class="mrow"><select class="fld" id="mlang" aria-label="Language"><option value="en">English</option><option value="ar">العربية</option></select></div>
+  <h3 class="mh">Appearance</h3>
+  <div class="mrow"><select class="fld" id="mtheme" aria-label="Appearance"><option value="">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
   <h3 class="mh">This board</h3>
   <div class="mrow"><button class="btn line" id="mwk">Weekly update</button><button class="btn line" id="mcp">Copy summary</button><button class="btn line" id="mset">Board rules</button></div>
   <div class="mrow"><button class="btn line" id="mexp">Download a backup</button><button class="btn line" id="mimp">Restore from a backup</button><input type="file" id="mfile" accept="application/json,.json" hidden></div>
@@ -2043,6 +2212,8 @@ function openMenu(){
   <div class="row"><a class="btn line" href="/">All boards</a><button class="btn line" id="mout">Sign out</button><button class="btn pri" id="mx">Done</button></div>`);
   $("mx").onclick=closeOv;
   $("mlang").value=window.TB_I18N?TB_I18N.lang:"en";
+  $("mtheme").value=themeNow();
+  $("mtheme").onchange=()=>setTheme($("mtheme").value);
   $("mlang").onchange=async()=>{const l=$("mlang").value;try{await TB_API("PATCH","/api/me",{lang:l})}catch(_){}TB_I18N.set(l)};
   $("mwk").onclick=()=>openWeekly(false);
   $("mcp").onclick=()=>{closeOv();$("copy").click()};
@@ -2118,8 +2289,9 @@ syncTools();show(location.hash.slice(1));stats();
     cards=s.docs.map(d=>Object.assign({id:d.id},d.data()));
     if(!s.metadata.fromCache){loaded=true;clearTimeout(timer);if($("msg").textContent.startsWith("Can't reach"))say("")}
     draw();
+    if(!s.metadata.fromCache){gotCards=true;afterLoad()}
   },()=>{clearTimeout(timer);loaded=true;say("The board stopped syncing. Reload the page to reconnect.")});
-  db.collection("moves").onSnapshot(s=>{moves=s.docs.map(d=>Object.assign({id:d.id},d.data()));draw()},()=>{});
+  db.collection("moves").onSnapshot(s=>{moves=s.docs.map(d=>Object.assign({id:d.id},d.data()));draw();if(!s.metadata.fromCache){gotMoves=true;afterLoad()}},()=>{});
   db.collection("ideas").onSnapshot(s=>{ideas=s.docs.map(d=>Object.assign({id:d.id},d.data()));draw()},()=>{});
   db.doc("meta/reminders").onSnapshot(s=>{reminders=s.exists?s.data():null;draw()},()=>{});
   db.doc("meta/settings").onSnapshot(s=>{

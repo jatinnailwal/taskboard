@@ -5,10 +5,10 @@ Run: python3 tools/build_demo.py
 import pathlib, re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-app = (ROOT / 'public/app.html').read_text()
-i18n = (ROOT / 'public/js/i18n.js').read_text()
-store = (ROOT / 'tools/demo-store.js').read_text()
-fav = (ROOT / 'public/favicon.svg').read_text().strip().replace('"', "'").replace('#', '%23')
+app = (ROOT / 'public/app.html').read_text(encoding='utf-8')
+i18n = (ROOT / 'public/js/i18n.js').read_text(encoding='utf-8')
+store = (ROOT / 'tools/demo-store.js').read_text(encoding='utf-8')
+fav = (ROOT / 'public/favicon.svg').read_text(encoding='utf-8').strip().replace('"', "'").replace('#', '%23')
 
 def sub(old, new, s, count=1):
     assert s.count(old) == count, (old[:70], s.count(old))
@@ -30,5 +30,5 @@ s = sub('</body>', '''<div id="pvnote" role="note" style="position:fixed;inset-i
 </body>''', s)
 out = ROOT / 'dist' / 'preview.html'
 out.parent.mkdir(exist_ok=True)
-out.write_text(s)
+out.write_text(s, encoding='utf-8')
 print(out, len(s) // 1024, 'KB')

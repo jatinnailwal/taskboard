@@ -21,7 +21,11 @@ export async function sendEmail({ to, subject, text, html }) {
   if (provider === 'log') {
     outbox.push({ to, subject, text, html, at: Date.now() });
     if (outbox.length > 500) outbox.shift();
-    if (process.env.NODE_ENV !== 'test') console.log(`[email] to ${to}: ${subject}`);
+    if (process.env.NODE_ENV !== 'test') {
+      // The links too, so a password reset can be finished on a trial server.
+      const links = [...new Set(String(text || '').match(/https?:\/\/\S+/g) || [])].slice(0, 3);
+      console.log(`[email] to ${to}: ${subject}${links.map((l) => `\n        ${l}`).join('')}`);
+    }
     return true;
   }
   let res;

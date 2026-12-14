@@ -4,9 +4,11 @@ Taskboard: a team task board. Plain Node (22.13+) with no dependencies, SQLite v
 
 ## Commands
 - `npm start`: run on http://localhost:3000 (reads `.env` if present)
-- `npm run dev`: run with auto-restart, using `dev.env` (open sign-up, mock AI, emails printed) then `.env`; works on Windows too
+- `npm run dev`: run with auto-restart, reading `.env` then `dev.env` (open sign-up, mock AI, emails printed), so the dev settings win; works on Windows too
 - `npm test`: API tests in `test/*.test.js` (in-memory database, mock AI, email in log mode)
 - `python3 test/e2e.py --shots /tmp/shots`: browser test with screenshots (Playwright)
+- `npm run sample`: run with fresh sample data (`tools/sample.js`, own database in `data/sample`; password `sample-password`)
+- `python3 test/sample_check.py --shots /tmp/shots`: browser check that the sample data shows and moves correctly. Update it when you change the sample cards.
 
 Run both test suites after any change. The browser test fails on any console error.
 
@@ -19,6 +21,10 @@ Run both test suites after any change. The browser test fails on any console err
 - Roles: owner > admin > member ("Can edit") > viewer ("Can only view"). Reads use `boardFor(id, user)`; writes use `boardFor(id, user, 'member')`; admin-only routes add `needRole(ws, user, 'admin')`.
 - Record admin-relevant actions with `audit(req, workspaceId, user, 'Past-tense action', target)`. Use `'*'` as the workspace to log to all of the user's workspaces.
 - `server/notify.js` sends email and webhook messages; `afterSave()` in `server/index.js` triggers them from card and history writes.
+- The bell ("For you"): `notify()` in `server/index.js` stores a row in `notifications` and tells the person's open boards (`op:'notify'`, which `store.js` turns into a `tb:notify` event). `notifyMove()` decides who hears about a history record: people @mentioned (`mentionsIn()`: unique first name or the part of the email before the @) and the card's owner. Never the person who did it. Other destinations (Slack, for example) push a function onto `notifyHooks`.
+- Home page: `/api/my-work` (open cards given to you on every board) and `/api/notifications` feed "My cards" and "For you". `meData()` adds `start` (first steps) to each workspace; cards with `source:'example'` don't count. The example board's cards are in `server/example.js` (template `example` on board create).
+- Forgotten passwords: `/api/auth/forgot` and `/api/auth/reset`, tokens stored hashed in `password_resets`, one hour, single use; a reset or a password change signs out the person's other sessions. `/reset/<token>` serves `index.html`.
+- Board links can open a card: `/b/<id>?card=<cardId>` (handled in `afterLoad()` in `app.html`).
 - `server/sso.js` is the OpenID Connect sign-in. Tests in `test/admin.test.js` run a fake provider.
 - Card attachments: `server/files.js` stores each file once under `data/files`, named by its SHA-256; the `files` table links it to a card, and the card document keeps a `files` list that the server updates (never the browser). Only pictures and PDFs open in the browser; everything else downloads, with a sandboxing header. Uploads are raw bodies guarded by the `x-requested-with: taskboard` header (route option `upload: true`).
 - `public/js/importers.js` converts Trello and Jira exports; pure functions tested in `test/importers.test.js`.

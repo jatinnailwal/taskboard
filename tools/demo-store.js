@@ -109,6 +109,8 @@
   window.TB_API = async (method, path, body) => {
     if (path === '/api/auth/logout') { try { localStorage.removeItem(KEY); } catch (_) {} return { ok: true }; }
     if (path === '/api/me' && method === 'PATCH') return { ok: true };
+    if (path === '/api/notifications') return { items: [], unseen: 0 };
+    if (path === '/api/notifications/seen') return { ok: true };
     if (/\/invites$/.test(path) && method === 'POST') return { token: 'preview-only-link', role: (body && body.role) || 'member', days: 7 };
     throw new Error(NOT_HERE);
   };

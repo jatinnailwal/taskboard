@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
     "dev": "node --env-file-if-exists=.env --env-file=dev.env --disable-warning=ExperimentalWarning --watch server/index.js",
+    "sample": "node --disable-warning=ExperimentalWarning tools/sample.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "admin": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/admin.js"
   }

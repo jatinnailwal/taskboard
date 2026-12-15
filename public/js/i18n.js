@@ -164,6 +164,17 @@
     'Slack': 'Slack', 'Send me a Slack message for everything in my bell': 'أرسل لي رسالة في Slack عن كل ما يظهر في الجرس',
     "Messages come from your team's app in Slack and go to the Slack account with the same email as here.": 'تصل الرسائل من تطبيق فريقك في Slack إلى حساب Slack الذي يحمل البريد نفسه المستخدم هنا.',
     'Send me a test message': 'أرسل لي رسالة تجريبية', 'Sent. Check Slack.': 'أُرسلت. تحقق من Slack.', 'Sending…': 'جارٍ الإرسال…', 'Slack direct messages:': 'رسائل Slack المباشرة:',
+    // Ask about this board
+    'Ask about this board': 'اسأل عن هذه اللوحة', 'New conversation': 'محادثة جديدة', 'Ask': 'اسأل', 'Your question': 'سؤالك',
+    'Ask about cards, people or history': 'اسأل عن البطاقات أو الأشخاص أو السجل',
+    "Answers come from this board's cards, comments and history. Check anything important.": 'تأتي الإجابات من بطاقات هذه اللوحة وتعليقاتها وسجلها. تحقّق من أي أمر مهم.',
+    'Ask in your own words, or try one of these:': 'اسأل بكلماتك، أو جرّب أحد هذه الأسئلة:',
+    'What is overdue?': 'ما الذي تأخر موعده؟', 'What changed this week?': 'ما الذي تغيّر هذا الأسبوع؟', 'What is everyone working on?': 'على ماذا يعمل كل شخص؟',
+    'What are we waiting on, and from whom?': 'ماذا ننتظر، وممّن؟', 'Which cards have no next step?': 'ما البطاقات التي ليس لها خطوة تالية؟',
+    'Looking through the board…': 'جارٍ البحث في اللوحة…', 'Something went wrong. Try again.': 'حدث خطأ ما. حاول مرة أخرى.',
+    'Ask a question about this board': 'اطرح سؤالاً عن هذه اللوحة', 'Type a question.': 'اكتب سؤالاً.',
+    "AI isn't set up on this server, so here are the cards that match your words.": 'الذكاء الاصطناعي غير مُعدّ على هذا الخادم، لذا إليك البطاقات المطابقة لكلماتك.',
+    "AI isn't set up on this server, and no card matches your words.": 'الذكاء الاصطناعي غير مُعدّ على هذا الخادم، ولا توجد بطاقة تطابق كلماتك.',
   };
 
   const PATTERNS = [

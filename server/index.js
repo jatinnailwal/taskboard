@@ -9,7 +9,8 @@ import {
   COOKIE, newId, token, sha256, hashPassword, checkPassword, createSession, sessionUser,
   endSession, sessionCookie, readCookie, limiter,
 } from './auth.js';
-import { aiEnabled, askJson } from './ai.js';
+import { aiEnabled, askJson, askBoard } from './ai.js';
+import { boardContext, ASK_RULES, localDate } from './ask.js';
 import { filesDir, maxFileMb, storageLimitMb, blobPath, blockedName, serveType, isImage, cleanName, receive, removeBlob, backupBlobs } from './files.js';
 import { createReadStream } from 'node:fs';
 import { ssoConfig, startUrl as ssoStart, finish as ssoFinish } from './sso.js';
@@ -976,9 +977,8 @@ route('DELETE', '/api/boards/:id/inbox', ({ req, user, params }) => {
 });
 
 /* AI */
-route('POST', '/api/ai', async ({ req, user, body }) => {
-  if (!aiEnabled()) fail(503, 'AI is off. Add ANTHROPIC_API_KEY to turn it on.');
-  const b = boardFor(String(body.boardId || ''), user, 'member');
+// Checks the hourly limit and the workspace's monthly allowance. Call the returned function once the AI has answered.
+function aiAllowance(req, b, user) {
   if (!aiLimit(user.id)) fail(429, 'You have used the AI a lot in the last hour. Try again later.');
   const month = new Date().toISOString().slice(0, 7);
   const cap = aiCap(b.workspace_id);
@@ -988,10 +988,52 @@ route('POST', '/api/ai', async ({ req, user, body }) => {
     db.prepare('INSERT INTO ai_usage(workspace_id,month,count) VALUES(?,?,1) ON CONFLICT(workspace_id,month) DO UPDATE SET count=count+0').run(b.workspace_id, month);
     fail(429, `Your workspace has used its ${cap} AI requests for this month. A workspace admin can raise the allowance.`);
   }
+  return () => db.prepare('INSERT INTO ai_usage(workspace_id,month,count) VALUES(?,?,1) ON CONFLICT(workspace_id,month) DO UPDATE SET count=count+1').run(b.workspace_id, month);
+}
+route('POST', '/api/ai', async ({ req, user, body }) => {
+  if (!aiEnabled()) fail(503, 'AI is off. Add ANTHROPIC_API_KEY to turn it on.');
+  const b = boardFor(String(body.boardId || ''), user, 'member');
+  const counted = aiAllowance(req, b, user);
   const out = await askJson({ prompt: str(body.prompt, 40000, 'Prompt'), images: Array.isArray(body.images) ? body.images : [] });
-  db.prepare('INSERT INTO ai_usage(workspace_id,month,count) VALUES(?,?,1) ON CONFLICT(workspace_id,month) DO UPDATE SET count=count+1').run(b.workspace_id, month);
+  counted();
   return { result: out };
 }, { limit: 8_000_000 });
+
+/* Ask about this board: questions answered from the board's cards and history (text built in server/ask.js).
+   Anyone who can see the board may ask; the bot only reads. Without AI it answers with search results. */
+const ASK_SKIP = new Set('the and for are was were what which who whom whose when where why how does did has have had this that these those with from about into any all our your their there them they you can could should would will been being its it’s it\'s not but yet than then also just only some more most much many very card cards board'.split(' '));
+route('POST', '/api/boards/:id/ask', async ({ req, user, params, body }) => {
+  const b = boardFor(params.id, user);
+  const question = str(body.question, 2000, 'Question').trim();
+  if (!question) fail(400, 'Type a question.');
+  const rows = db.prepare('SELECT col,id,data,updated_by FROM docs WHERE board_id=? AND col IN (\'cards\',\'moves\')').all(b.id);
+  const cards = [], moves = [];
+  for (const r of rows) {
+    const d = JSON.parse(r.data);
+    if (r.col === 'cards') cards.push({ ...d, id: r.id });
+    else moves.push({ ...d, id: r.id, by: r.updated_by });
+  }
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const out = (ids) => [...new Set(ids)].filter((id) => byId.has(id)).slice(0, 12)
+    .map((id) => ({ id, title: String(byId.get(id).title || 'Untitled').slice(0, 200), status: byId.get(id).status || '' }));
+  // Cards whose words match the question: kept first when the board is too big to send whole, and the answer without AI.
+  const words = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])].filter((w) => !ASK_SKIP.has(w)).slice(0, 12);
+  const hits = words.length ? [...new Set(db.prepare('SELECT card_id FROM search WHERE search MATCH ? AND board_id=? ORDER BY bm25(search, 5.0, 1.0) LIMIT 80')
+    .all(words.map((w) => `"${w}"*`).join(' OR '), b.id).map((r) => r.card_id))] : [];
+  if (!aiEnabled()) {
+    const found = out(hits);
+    return { off: true, answer: found.length ? 'AI isn\'t set up on this server, so here are the cards that match your words.' : 'AI isn\'t set up on this server, and no card matches your words.', cards: found };
+  }
+  const counted = aiAllowance(req, b, user);
+  const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
+    .filter((t) => t && typeof t.q === 'string' && typeof t.a === 'string' && t.q.trim() && t.a.trim())
+    .map((t) => ({ q: t.q.slice(0, 2000), a: t.a.slice(0, 4000) }));
+  const context = boardContext({ board: b, cards, moves, people: membersOf(b.workspace_id), today: localDate(), focus: new Set(hits), max: Number(process.env.ASK_MAX_CHARS) || 200_000 });
+  const res = await askBoard({ rules: ASK_RULES, context, history, question, asker: user.name || user.email });
+  counted();
+  if (res.usage) log('info', 'ask', { board: b.id, input: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens, cacheWrite: res.usage.cache_creation_input_tokens, output: res.usage.output_tokens });
+  return { answer: res.answer.slice(0, 8000), cards: out(res.cards) };
+});
 
 /* ---------- card attachments ---------- */
 const FILES = filesDir(process.env.DB_FILE || join(ROOT, 'data', 'taskboard.db'));

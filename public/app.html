@@ -242,6 +242,31 @@ html[dir=rtl] .convo .bub{border-radius:12px 4px 12px 12px}
 .keys td{padding:7px 14px 7px 0;vertical-align:middle}
 kbd{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;background:var(--col);font:700 13px/1.5 "Red Hat Text",system-ui,sans-serif;text-align:center}
 
+/* ---- Ask about this board ---- */
+#askp{position:fixed;top:0;bottom:0;inset-inline-end:0;width:min(420px,100%);z-index:9;background:var(--bg);border-inline-start:1px solid var(--line);box-shadow:-12px 0 40px rgba(7,15,38,.18);display:flex;flex-direction:column}
+#askp[hidden]{display:none}
+#askp .ahd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+#askp .ahd h2{font-size:17px;margin:0;flex:1}
+#askp .ahd .ibtn{color:var(--ink);background:transparent}
+#askp .ahd .ibtn:hover{background:var(--col)}
+#asklog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+#asklog .aq{align-self:flex-end;max-width:85%;background:var(--accs);border-radius:14px 14px 4px 14px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+#asklog .aa{max-width:95%;background:var(--card);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:10px 12px;line-height:1.5;overflow-wrap:anywhere}
+#asklog .aa p{margin:0 0 6px}#asklog .aa p:last-child{margin:0}
+#asklog .aa ul{margin:4px 0 6px;padding-inline-start:20px}
+#asklog .aa.err{border-color:#c0392b;color:#c0392b}
+#asklog .aa.wait{color:var(--mute)}
+#asklog .acards{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#asklog .acard{border:1px solid var(--line);background:var(--col);color:inherit;border-radius:999px;padding:4px 10px;font:600 13px/1.3 inherit;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#asklog .acard:hover{border-color:var(--acc)}
+#askp .asug{display:flex;flex-direction:column;gap:6px}
+#askp .asug p{margin:0 0 4px;color:var(--mute);font-size:14px}
+#askp .asug button{text-align:start;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer}
+#askp .asug button:hover{border-color:var(--acc)}
+#askf{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line);align-items:flex-end}
+#askq{flex:1;resize:none;min-height:42px;max-height:140px;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+#askp .anote{font-size:12px;color:var(--mute);padding:0 14px 10px;margin:0}
+
 </style>
 <header><div class="wrap hbar">
   <a class="home" href="/" aria-label="All boards"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13295c"/><rect x="12" y="14" width="11" height="36" rx="3" fill="#e0115f"/><rect x="27" y="14" width="11" height="26" rx="3" fill="#fff"/><rect x="42" y="14" width="11" height="17" rx="3" fill="#2fd17a"/></svg></a>
@@ -267,12 +292,19 @@ kbd{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--l
         <button type="button" id="setb">Board rules</button>
         <button type="button" id="keys">Keyboard shortcuts</button>
       </div></div>
+    <div class="mwrap"><button type="button" class="ibtn" id="askb" aria-label="Ask about this board" title="Ask about this board" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.4"/><path d="M12 16.6h.01"/></svg></button></div>
     <div class="mwrap"><button type="button" class="ibtn bell" id="bell" aria-label="For you" aria-haspopup="true" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdot" id="bcount" hidden></span></button>
       <div class="pop pop-r" id="bellp" hidden></div></div>
     <button class="mebtn" id="me" aria-label="Your account, people and backups"></button>
   </div>
 </div></header>
 <div id="msg" role="status"></div>
+<aside id="askp" hidden aria-label="Ask about this board">
+  <div class="ahd"><h2>Ask about this board</h2><button type="button" class="lnk" id="asknew">New conversation</button><button type="button" class="ibtn" id="askx" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="asklog" aria-live="polite"></div>
+  <form id="askf"><textarea id="askq" rows="1" maxlength="2000" placeholder="Ask about cards, people or history" aria-label="Your question"></textarea><button class="btn pri" id="asks" type="submit">Ask</button></form>
+  <p class="anote">Answers come from this board's cards, comments and history. Check anything important.</p>
+</aside>
 <div class="banner" id="since" role="status"></div>
 
 <style>
@@ -1750,7 +1782,7 @@ document.addEventListener("click",e=>{
   const gf=e.target.closest("[data-gofilter]");if(gf){F={area:"all",pri:"all",epic:"all",q:"",overdue:false,stale:false,nonext:gf.dataset.gofilter==="nonext"};$("q").value="";syncTools();location.hash="board";if(gf.dataset.gofilter!=="nonext"){const k=gf.dataset.gofilter;collapsed.delete(k);saveCollapsed()}draw()}
 });
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){if($("ov").classList.contains("on"))closeOv();else if($("dw").classList.contains("on"))closeDrawer(false);return}
+  if(e.key==="Escape"){if($("ov").classList.contains("on"))closeOv();else if($("dw").classList.contains("on"))closeDrawer(false);else if(!$("askp").hidden)closeAsk();return}
   const t=e.target,typing=t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable);
   if(!typing&&view==="ideas"&&(e.ctrlKey||e.metaKey)&&(e.key==="z"||e.key==="Z")&&!$("ov").classList.contains("on")){e.preventDefault();strokes.pop();paint(cx,strokes,1);saveDraft();return}
   if(!typing&&t&&t.dataset&&t.dataset.iview&&(e.key==="Enter"||e.key===" ")){e.preventDefault();viewIdea(t.dataset.iview);return}
@@ -1758,6 +1790,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="/"){e.preventDefault();if(!TOOLV.includes(view))location.hash="board";setTimeout(()=>$("q").focus(),0)}
   else if(e.key==="n"||e.key==="N"){e.preventDefault();$("qopen").click()}
   else if(e.key==="?"||e.key==="؟"){e.preventDefault();openKeys()}
+  else if(e.key==="a"||e.key==="A"){e.preventDefault();openAsk()}
   else if(/^[1-6]$/.test(e.key)){e.preventDefault();location.hash=KEY_VIEWS[+e.key-1]}
 });
 /* ================= team, quick add, paste a list, weekly update ================= */
@@ -1919,6 +1952,7 @@ function openKeys(){
   openOv(`<h2>Keyboard shortcuts</h2><table class="keys"><tbody>
     ${readOnly?"":row("<kbd>N</kbd>","Add a card")}
     ${row("<kbd>/</kbd>","Search cards")}
+    ${row("<kbd>A</kbd>","Ask a question about this board")}
     ${row("<kbd>1</kbd> to <kbd>6</kbd>","Board, Table, Timeline, Focus, Ideas, Insights")}
     ${row("<kbd>Enter</kbd>","Open the selected card")}
     ${row("<kbd>Esc</kbd>","Close a card or dialog")}
@@ -1928,6 +1962,52 @@ function openKeys(){
   $("kx").onclick=closeOv;
 }
 $("keys").onclick=openKeys;
+
+/* ---- Ask about this board: questions answered from the cards and their history (POST /api/boards/:id/ask) ---- */
+const ASK_SUGGEST=["What is overdue?","What changed this week?","What is everyone working on?","What are we waiting on, and from whom?","Which cards have no next step?"];
+let askHist=[],askBusy=false;
+const askCard=c=>`<button type="button" class="acard" data-open="${esc(c.id)}" title="${esc(c.title)}" translate="no" dir="auto">${esc(c.title)}</button>`;
+// The answer is plain text: escape it, then turn lines starting with "- " into a list.
+function askText(t){
+  const out=[];let list=[];
+  const flush=()=>{if(list.length){out.push("<ul>"+list.map(x=>"<li>"+x+"</li>").join("")+"</ul>");list=[]}};
+  for(const raw of String(t).split("\n")){const l=raw.trim();if(!l){flush();continue}
+    const m=l.match(/^[-*•]\s+(.*)$/);if(m)list.push(esc(m[1]).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>"));else{flush();out.push("<p>"+esc(l).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")+"</p>")}}
+  flush();return out.join("");
+}
+function askStart(){
+  $("asklog").innerHTML=`<div class="asug"><p>Ask in your own words, or try one of these:</p>${ASK_SUGGEST.map(s=>`<button type="button" data-asug>${esc(s)}</button>`).join("")}</div>`;
+}
+// On wider screens the panel starts below the header, so the bell and the account menu stay usable.
+function placeAsk(){const h=document.querySelector("header");$("askp").style.top=innerWidth>720&&h?Math.max(0,h.getBoundingClientRect().bottom)+"px":""}
+addEventListener("resize",()=>{if(!$("askp").hidden)placeAsk()});
+function openAsk(){
+  closePops();placeAsk();$("askp").hidden=false;$("askb").setAttribute("aria-expanded","true");
+  if(!$("asklog").children.length)askStart();
+  setTimeout(()=>$("askq").focus(),0);
+}
+function closeAsk(){$("askp").hidden=true;$("askb").setAttribute("aria-expanded","false");$("askb").focus()}
+async function ask(q){
+  q=String(q||"").trim();if(!q||askBusy)return;
+  askBusy=true;$("asks").disabled=true;
+  const log=$("asklog");const sug=log.querySelector(".asug");if(sug)sug.remove();
+  log.insertAdjacentHTML("beforeend",`<div class="aq" translate="no" dir="auto">${esc(q)}</div><div class="aa wait">Looking through the board…</div>`);
+  const box=log.lastElementChild;log.scrollTop=log.scrollHeight;
+  try{
+    const r=await TB_API("POST",`/api/boards/${BOARD_ID}/ask`,{question:q,history:askHist.slice(-6)});
+    box.className="aa";
+    box.innerHTML=(r.off?`<p>${esc(r.answer)}</p>`:`<div translate="no" dir="auto">${askText(r.answer)}</div>`)+(r.cards&&r.cards.length?`<div class="acards">${r.cards.map(askCard).join("")}</div>`:"");
+    if(!r.off)askHist.push({q,a:r.answer});
+  }catch(e){box.className="aa err";box.textContent=e.message||"Something went wrong. Try again."}
+  askBusy=false;$("asks").disabled=false;log.scrollTop=log.scrollHeight;$("askq").focus();
+}
+$("askb").onclick=()=>$("askp").hidden?openAsk():closeAsk();
+$("askx").onclick=closeAsk;
+$("asknew").onclick=()=>{askHist=[];askStart();$("askq").focus()};
+$("askf").onsubmit=e=>{e.preventDefault();const q=$("askq").value;$("askq").value="";$("askq").style.height="";ask(q)};
+$("askq").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("askf").requestSubmit()}else if(e.key==="Escape"){e.stopPropagation();closeAsk()}});
+$("askq").addEventListener("input",e=>{e.target.style.height="";e.target.style.height=Math.min(e.target.scrollHeight,140)+"px"});
+$("asklog").addEventListener("click",e=>{const b=e.target.closest("[data-asug]");if(b)ask(b.textContent)});
 
 /* ---- light or dark ---- */
 function setTheme(t){try{t?localStorage.setItem("tb_theme",t):localStorage.removeItem("tb_theme")}catch(_){}if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}

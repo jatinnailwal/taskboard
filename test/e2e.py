@@ -120,6 +120,24 @@ try:
         shot(ana, '10_board_desktop')
         ana.select_option('#fw', 'all')
 
+        # Ask about this board: a suggested question, a question of her own, a card link that opens the card
+        ana.click('#askb')
+        expect(ana.locator('#askp')).to_be_visible()
+        ana.locator('#askp [data-asug]', has_text='What is overdue?').click()
+        expect(ana.locator('#asklog .aa').last).to_contain_text('Mock answer')
+        ana.fill('#askq', 'Tell me about the hiring plan')
+        ana.press('#askq', 'Enter')
+        expect(ana.locator('#asklog .acard', has_text='Draft the hiring plan')).to_be_visible()
+        assert ana.locator('#asklog .aq').count() == 2
+        shot(ana, '22_ask')
+        ana.locator('#asklog .acard', has_text='Draft the hiring plan').click()
+        expect(ana.locator('#dw.on')).to_be_visible()
+        ana.keyboard.press('Escape')
+        expect(ana.locator('#dw.on')).to_have_count(0)
+        expect(ana.locator('#askp')).to_be_visible()
+        ana.click('#askx')
+        expect(ana.locator('#askp')).to_be_hidden()
+
         # Ben moves a card through the drawer; Ana sees the move live
         ben.locator('.card', has_text='Draft the hiring plan').click()
         ben.select_option('#f-status', 'doing')

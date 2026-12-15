@@ -8,8 +8,9 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 - Quick add in plain English or Arabic: `chase Legal on the contract fri p1 @sara #ops`, or `مراجعة العقد غدا p2 @me`.
 - Paste notes: paste a list (or, with AI on, meeting notes, an email or a photo of handwritten notes) and pick which cards to keep.
 - A weekly update drafted from what moved on the board, and a reminder message drafted for any card that is waiting on someone.
+- Ask about this board: the speech-bubble button (or `A`) opens a panel where anyone on the board, view-only people too, can ask in their own words, such as "What is overdue?", "What is Sara working on?" or "Why is the contract card on hold?". Answers come from the board's cards, comments and history, and link to the cards they are about. Follow-up questions keep the conversation. The bot only reads; it can't change anything. Without AI set up, it shows the cards that match your words instead. Each question counts toward the workspace's monthly AI allowance.
 - Files on cards: add them with a button, by dragging them in, or by pasting a screenshot. Pictures show as previews, and cards show a paperclip count.
-- Keyboard shortcuts: press `?` on a board to see them. `N` adds a card, `/` searches, `1` to `6` switch views.
+- Keyboard shortcuts: press `?` on a board to see them. `N` adds a card, `/` searches, `A` asks about the board, `1` to `6` switch views.
 - Light, dark, or match your device: choose under Appearance in your account menu.
 
 **Teams**
@@ -99,6 +100,7 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 | `SIGNUP` | `invite`: only the first account, then invite links. `open`: anyone can sign up and gets their own workspace | `invite` |
 | `ANTHROPIC_API_KEY` | Turns on the AI features. Each use is billed to this key | off |
 | `AI_MODEL` | Model for the AI features | `claude-sonnet-5-5` |
+| `ASK_MAX_CHARS` | Most board text sent with one question. Bigger boards send open cards, the cards the question is about and the newest history first | `200000` |
 | `AI_MONTHLY_LIMIT` | Default monthly AI requests per workspace. Admins can set their own | no limit |
 | `EMAIL_PROVIDER` | `resend`, `postmark`, or `log` (print instead of sending) | off |
 | `EMAIL_FROM` | Sender, e.g. `Taskboard <tasks@yourcompany.com>` | |
@@ -243,6 +245,7 @@ server/queue.js     sending email, webhooks and Slack messages, with retries
 server/log.js       log lines (readable or JSON)
 server/files.js     storing card attachments on disk
 server/ai.js        optional Anthropic API calls, with a mock mode for tests
+server/ask.js       the board text that "Ask about this board" answers from
 server/admin.js     command-line admin tasks
 public/index.html   sign-in, boards, people, admin page
 public/app.html     the board itself

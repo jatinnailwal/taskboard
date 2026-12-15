@@ -15,6 +15,7 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 **Teams**
 - Sign-in, workspaces, invite links, a "Forgot your password?" email link (when email is set up), and three roles: admins, people who can edit, and people who can only view.
 - Card owners and a "My cards" filter.
+- Search across all your boards from the home page (press `/`). It looks in titles, notes, next actions, checklists and comments, puts title matches first, and highlights the words it found.
 - "My cards" on the home page: your open cards from every board, grouped into overdue, due today, in progress, waiting on others and due this week.
 - @mentions in comments: type `@` and pick a teammate. The bell (and "For you" on the home page) shows when someone gives you a card, comments on or moves one of your cards, or mentions you.
 - "Since you were last here": after a few hours away, a board shows a short summary of what your teammates changed.
@@ -35,6 +36,9 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 **For IT and admins**
 - Sign in with Microsoft, Google or any OpenID Connect provider.
 - An audit log with CSV export.
+- A list of your signed-in devices, with sign-out for each one or for all the others.
+- Health checks, a status page for monitoring tools, a reference number on every request, and JSON logs.
+- Email, webhook and Slack messages that fail are tried again for about 15 minutes, and survive a restart.
 - An admin page showing usage and invite links.
 - A monthly AI allowance per workspace.
 - Automatic database backups.
@@ -112,6 +116,9 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 | `BACKUP_KEEP` | How many backups to keep | `14` |
 | `BACKUP_DIR` | Where backups go | `data/backups` |
 | `COOKIE_SECURE` | Set to `1` when serving over HTTPS behind a proxy that doesn't send `x-forwarded-proto` | off |
+| `STATUS_TOKEN` | A secret of 16 or more characters. Turns on `GET /api/status` for monitoring tools (see below) | off |
+| `LOG_FORMAT` | `json` writes each log line as one JSON object, for log collectors | readable lines |
+| `LOG_REQUESTS` | `1` logs every request with its status, time taken and reference | off |
 | `TRUST_PROXY` | Set to `1` when the app runs behind a proxy or host that sets `x-forwarded-for`. Then the sign-in limit and activity log use each person's real address. Leave it off when people reach the app directly, or they could fake their address | off |
 
 ## Setting things up
@@ -183,7 +190,13 @@ The app is one Node process with a SQLite file. Any host that keeps a file on a 
   ```
 - **Render, Railway or Fly.io:** deploy from this repository with `npm start` as the start command. Attach a persistent disk or volume and set `DB_FILE` to a path on it, for example `/data/taskboard.db`. Without a persistent disk, the data is lost on every deploy.
 
-Run a single instance. Live updates and sign-in hand-offs are kept inside that one process. Attached files live next to the database (`data/files`), so keep that folder on the persistent disk too.
+Run a single instance. Live updates and sign-in hand-offs are kept inside that one process.
+
+**Health checks and monitoring.** Point your load balancer or uptime monitor at `/healthz` (the app answers) or `/readyz` (it can also use its database). For more detail, set `STATUS_TOKEN` and call `GET /api/status` with the header `Authorization: Bearer <STATUS_TOKEN>`. It returns the version, uptime, memory, database size, counts, live connections, backups, and messages waiting to be sent or failed. A growing `queue.waiting` or any `queue.failed` means email, webhooks or Slack aren't getting through.
+
+**Logs and support.** Every response carries an `x-request-id` header (a proxy's own id is kept). When something goes wrong on the server, the person sees a reference such as `3f9a1c2b7d10`, and the same reference is in the log line, so support can find exactly what happened. Set `LOG_FORMAT=json` for log collectors.
+
+**Security headers.** Pages are sent with a content security policy: they can only talk to this server, can't be shown inside other sites, and load nothing but Google Fonts from elsewhere. Over HTTPS the app also asks browsers to always use HTTPS (HSTS). Attached files live next to the database (`data/files`), so keep that folder on the persistent disk too.
 
 ### Backups
 
@@ -199,6 +212,8 @@ To restore, stop the app, replace the database file with a backup, copy `backups
 npm run admin -- users                              # list accounts
 npm run admin -- reset-password someone@example.com # print a temporary password
 npm run admin -- backup                             # back up the database now
+npm run admin -- status                             # accounts, database size, messages waiting or failed (and why)
+npm run admin -- retry                              # send the failed messages again
 ```
 
 When email is set up, people can also reset their own password from the sign-in page. The link works once, for one hour, and signs them out on their other devices. In log mode (`EMAIL_PROVIDER=log`, used by `npm run dev`) the link is printed in the server output.
@@ -208,7 +223,8 @@ When email is set up, people can also reset their own password from the sign-in 
 ```bash
 npm test             # API tests: sign-up, roles, permissions between workspaces, live updates, import,
                      # email, webhooks, card intake, morning email, AI allowance, audit log, backups, work-account sign-in, attachments,
-                     # forgotten passwords, the bell and @mentions, "My cards", the example board, Slack messages
+                     # forgotten passwords, the bell and @mentions, "My cards", the example board, Slack messages,
+                     # events, retries, health and status, security headers, search, signed-in devices
 python3 test/e2e.py  # browser walk-through in English and Arabic (needs: pip install playwright && playwright install chromium)
 ```
 
@@ -222,6 +238,9 @@ server/sso.js       sign-in with a work account (OpenID Connect)
 server/notify.js    email and Teams / Slack / webhook messages
 server/example.js   the cards on the example board
 server/slack.js     Slack direct messages
+server/events.js    one place where changes are announced; alerts, webhooks and Slack listen there
+server/queue.js     sending email, webhooks and Slack messages, with retries
+server/log.js       log lines (readable or JSON)
 server/files.js     storing card attachments on disk
 server/ai.js        optional Anthropic API calls, with a mock mode for tests
 server/admin.js     command-line admin tasks

@@ -66,6 +66,7 @@ CREATE INDEX IF NOT EXISTS members_user ON members(user_id);
 const COLUMNS = {
   users: { lang: "TEXT NOT NULL DEFAULT 'en'", tz: "TEXT NOT NULL DEFAULT ''", digest: 'INTEGER NOT NULL DEFAULT 1', digest_time: "TEXT NOT NULL DEFAULT '07:30'", alerts: 'INTEGER NOT NULL DEFAULT 1', slack: 'INTEGER NOT NULL DEFAULT 1', sso_sub: "TEXT NOT NULL DEFAULT ''" },
   boards: { hooks: "TEXT NOT NULL DEFAULT '[]'", inbox: "TEXT NOT NULL DEFAULT ''" },
+  sessions: { ua: "TEXT NOT NULL DEFAULT ''", ip: "TEXT NOT NULL DEFAULT ''", via: "TEXT NOT NULL DEFAULT ''", seen_at: 'INTEGER NOT NULL DEFAULT 0' },
   workspaces: { weekend: "TEXT NOT NULL DEFAULT '6,0'", ai_limit: 'INTEGER NOT NULL DEFAULT 0' },
 };
 const EXTRA = `
@@ -116,7 +117,47 @@ CREATE TABLE IF NOT EXISTS password_resets (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires_at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+-- Messages to other services (email, webhooks, Slack) waiting to be sent, or sent again after a failure.
+CREATE TABLE IF NOT EXISTS jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,                   -- email | webhook | slack
+  payload TEXT NOT NULL,                -- JSON
+  tries INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'waiting', -- waiting | failed (gave up; kept for a week so it can be looked at or retried)
+  next_at INTEGER NOT NULL,
+  last_error TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS jobs_due ON jobs(status, next_at);
 `;
+
+// Search: a full-text index of card text and comments, kept up to date by triggers on docs, so every way of
+// saving a card (the board, imports, the example board, the intake address) is covered. Its rowid is the doc's rowid.
+const CARD_BODY = (r) => `trim(IFNULL(json_extract(${r}.data,'$.note'),'') || ' ' || IFNULL(json_extract(${r}.data,'$.next'),'') || ' ' ||
+    IFNULL(json_extract(${r}.data,'$.waiting'),'') || ' ' ||
+    IFNULL(CASE WHEN json_type(${r}.data,'$.checklist')='array' THEN (SELECT group_concat(json_extract(value,'$.t'),' ') FROM json_each(${r}.data,'$.checklist') WHERE type='object') END,''))`;
+// r names the docs row: new (in a trigger) or d (when filling the index), with from = 'FROM docs d'.
+const ADD = (r, from = '') => `
+    INSERT INTO search(rowid,title,body,board_id,card_id,col) SELECT ${r}.rowid, IFNULL(json_extract(${r}.data,'$.title'),''), ${CARD_BODY(r)}, ${r}.board_id, ${r}.id, 'cards' ${from} WHERE ${r}.col='cards';
+    INSERT INTO search(rowid,title,body,board_id,card_id,col) SELECT ${r}.rowid, '', json_extract(${r}.data,'$.comment'), ${r}.board_id, CAST(json_extract(${r}.data,'$.card') AS TEXT), 'moves' ${from}
+      WHERE ${r}.col='moves' AND json_type(${r}.data,'$.comment')='text' AND json_extract(${r}.data,'$.comment')<>'';`;
+const SEARCH = `
+CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(title, body, board_id UNINDEXED, card_id UNINDEXED, col UNINDEXED, tokenize = 'unicode61 remove_diacritics 2');
+CREATE TRIGGER IF NOT EXISTS search_add AFTER INSERT ON docs WHEN new.col IN ('cards','moves') BEGIN ${ADD('new')}
+END;
+CREATE TRIGGER IF NOT EXISTS search_change AFTER UPDATE ON docs WHEN old.col IN ('cards','moves') BEGIN
+    DELETE FROM search WHERE rowid=old.rowid; ${ADD('new')}
+END;
+CREATE TRIGGER IF NOT EXISTS search_drop AFTER DELETE ON docs WHEN old.col IN ('cards','moves') BEGIN
+    DELETE FROM search WHERE rowid=old.rowid;
+END;
+`;
+// Fills the index for cards saved before search existed.
+function fillSearch(db) {
+  if (db.prepare('SELECT 1 FROM search LIMIT 1').get() || !db.prepare("SELECT 1 FROM docs WHERE col IN ('cards','moves') LIMIT 1").get()) return;
+  db.exec(ADD('d', 'FROM docs d'));
+}
 
 export function openDb(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
@@ -128,6 +169,8 @@ export function openDb(file) {
     for (const [name, type] of Object.entries(cols)) if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
   db.exec(EXTRA);
+  db.exec(SEARCH);
+  fillSearch(db);
   return db;
 }
 

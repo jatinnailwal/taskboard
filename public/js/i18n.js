@@ -91,7 +91,7 @@
     'Built from what moved on this board in the last 7 days. Edit it, then copy it into an email or chat.': 'مبني على ما تحرك في هذه اللوحة خلال آخر 7 أيام. عدّله ثم انسخه إلى بريد أو محادثة.',
     'Only my cards': 'بطاقاتي فقط', 'Polish with Claude': 'تحسين الصياغة بالذكاء الاصطناعي', 'Copied.': 'تم النسخ.', 'Check it before sending.': 'راجعه قبل الإرسال.',
     'People': 'الأشخاص', 'Invite people': 'دعوة أشخاص', 'Ask a workspace admin to invite people.': 'اطلب من مسؤول مساحة العمل دعوة الأشخاص.', 'This board': 'هذه اللوحة',
-    'Download a backup': 'تنزيل نسخة احتياطية', 'Restore from a backup': 'الاستعادة من نسخة احتياطية', 'Sign out': 'تسجيل الخروج', 'Invite link': 'رابط الدعوة', 'Copy link': 'نسخ الرابط', 'Invite link copied.': 'نُسخ رابط الدعوة.',
+    'Download a backup': 'تنزيل نسخة احتياطية', 'Restore from a backup': 'الاستعادة من نسخة احتياطية', 'Invite link': 'رابط الدعوة', 'Copy link': 'نسخ الرابط', 'Invite link copied.': 'نُسخ رابط الدعوة.',
     'Backup downloaded.': 'نُزّلت النسخة الاحتياطية.', "That file isn't a board backup.": 'هذا الملف ليس نسخة احتياطية للوحة.', 'Language': 'اللغة',
     '(you)': '(أنت)', 'owner': 'مالك', 'admin': 'مسؤول', 'member': 'عضو', 'viewer': 'مشاهد', 'you': 'أنت',
     'You can view this board but can\'t change it.': 'يمكنك عرض هذه اللوحة دون تعديلها.', 'This board couldn\'t load. Reload the page to try again.': 'تعذّر تحميل اللوحة. أعد تحميل الصفحة للمحاولة مجددًا.',
@@ -157,6 +157,10 @@
     'At least 8 characters. This signs you out on your other devices.': '8 أحرف على الأقل. سيؤدي هذا إلى تسجيل خروجك من أجهزتك الأخرى.', 'Save and sign in': 'الحفظ وتسجيل الدخول',
     "The two passwords don't match.": 'كلمتا المرور غير متطابقتين.',
     // Slack direct messages
+    // search, signed-in devices
+    'Search cards on all boards': 'ابحث في البطاقات على كل اللوحات', 'No cards match. Try fewer or different words.': 'لا توجد بطاقات مطابقة. جرّب كلمات أقل أو مختلفة.',
+    'Signed-in devices': 'الأجهزة المسجّل دخولها', 'This device': 'هذا الجهاز', 'Last used': 'آخر استخدام', 'Work account': 'حساب العمل', 'Sign out': 'تسجيل الخروج',
+    'Sign out everywhere else': 'تسجيل الخروج من كل الأجهزة الأخرى', 'Unknown device': 'جهاز غير معروف', 'Loading…': 'جارٍ التحميل…',
     'Slack': 'Slack', 'Send me a Slack message for everything in my bell': 'أرسل لي رسالة في Slack عن كل ما يظهر في الجرس',
     "Messages come from your team's app in Slack and go to the Slack account with the same email as here.": 'تصل الرسائل من تطبيق فريقك في Slack إلى حساب Slack الذي يحمل البريد نفسه المستخدم هنا.',
     'Send me a test message': 'أرسل لي رسالة تجريبية', 'Sent. Check Slack.': 'أُرسلت. تحقق من Slack.', 'Sending…': 'جارٍ الإرسال…', 'Slack direct messages:': 'رسائل Slack المباشرة:',
@@ -191,6 +195,7 @@
     [/^People \((\d+)\)$/, 'الأشخاص ($1)'],
     [/^People · (\d+)$/, 'الأشخاص · $1'],
     [/^Ideas · (\d+)$/, 'الأفكار · $1'],
+    [/^(.+) on (Windows|Mac|Linux|Android|iPhone or iPad)$/, (m, a, b) => a + ' على ' + ({ 'iPhone or iPad': 'iPhone أو iPad' }[b] || b)],
     [/^Created in (.+)$/, (m, a) => 'أُنشئت في ' + (AR[a.split(' · ')[0]] || a.split(' · ')[0]) + (a.includes(' · ') ? ' · ' + a.split(' · ').slice(1).join(' · ') : '')],
     [/^(.+) → (.+)$/, (m, a, b) => (AR[a] || a) + ' ← ' + (AR[b] || b)],
     [/^Join (.+)$/, 'انضم إلى $1'],

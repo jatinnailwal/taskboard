@@ -22,18 +22,22 @@ export function checkPassword(pw, stored) {
   return want.length === got.length && timingSafeEqual(want, got);
 }
 
-export function createSession(db, userId) {
+// meta: { ua, ip, via } for the "Signed-in devices" list (via is password, sso or reset).
+export function createSession(db, userId, meta = {}) {
   const raw = token();
   const now = Date.now();
-  db.prepare('INSERT INTO sessions(token,user_id,created_at,expires_at) VALUES(?,?,?,?)')
-    .run(sha256(raw), userId, now, now + SESSION_DAYS * 864e5);
+  db.prepare('INSERT INTO sessions(token,user_id,created_at,expires_at,ua,ip,via,seen_at) VALUES(?,?,?,?,?,?,?,?)')
+    .run(sha256(raw), userId, now, now + SESSION_DAYS * 864e5, String(meta.ua || '').slice(0, 300), String(meta.ip || '').slice(0, 60), String(meta.via || ''), now);
   return raw;
 }
 
 export function sessionUser(db, raw) {
   if (!raw) return null;
-  const row = db.prepare(`SELECT u.id,u.email,u.name,u.lang,u.tz,u.digest,u.digest_time,u.alerts,u.slack,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`).get(sha256(raw));
+  const hash = sha256(raw);
+  const row = db.prepare(`SELECT u.id,u.email,u.name,u.lang,u.tz,u.digest,u.digest_time,u.alerts,u.slack,s.expires_at,s.seen_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`).get(hash);
   if (!row || row.expires_at < Date.now()) return null;
+  // When each device was last used, to the nearest few minutes (so it isn't a write on every request).
+  if (Date.now() - row.seen_at > 5 * 60_000) db.prepare('UPDATE sessions SET seen_at=? WHERE token=?').run(Date.now(), hash);
   return { id: row.id, email: row.email, name: row.name, lang: row.lang, tz: row.tz, digest: Boolean(row.digest), digestTime: row.digest_time, alerts: Boolean(row.alerts), slack: Boolean(row.slack) };
 }
 

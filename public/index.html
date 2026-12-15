@@ -113,6 +113,17 @@ dialog.wide{width:min(900px,calc(100% - 24px))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 /* your work: my cards and "for you" */
 .mine{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-bottom:40px}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* search on all boards */
+.hsearch{margin-bottom:14px}
+.hsearch .fld{font-size:17px;padding:12px 14px}
+#hsr:empty{display:none}
+#hsr{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;margin-top:8px}
+#hsr mark{background:light-dark(#fff1a8,#5a4a00);color:inherit;border-radius:3px;padding:0 1px}
+#hsr .wsnip{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+/* signed-in devices */
+.devs{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.devs li{display:flex;align-items:center;gap:10px;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .mcol{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
 .mcol h2{font-size:21px;display:flex;align-items:baseline;gap:8px}
 .mcol .cnt{font-size:13px;font-weight:700;color:#fff;background:var(--acc);border-radius:999px;padding:2px 8px}
@@ -278,6 +289,26 @@ function wireYourWork(){
   if($('fyall'))$('fyall').onclick=async()=>{try{await api('POST','/api/notifications/seen',{});home()}catch(e){toast(e.message)}};
 }
 
+/* ---------- search: cards and comments on every board you can see ---------- */
+const COLN={sort:'To sort',todo:'Not started',doing:'In progress',waiting:'Pending / waiting',hold:'On hold',done:'Completed',dropped:'Dropped'};
+// The server marks the matching words with \u0001 … \u0002; escape first, then highlight.
+const hiSnip=s=>esc(s).replace(/\u0001/g,'<mark>').replace(/\u0002/g,'</mark>');
+function wireSearch(){
+  const box=$('hs'),out=$('hsr');if(!box)return;
+  let n=0,timer=0;
+  const run=async()=>{
+    const q=box.value.trim(),me=++n;
+    if(!q){out.innerHTML='';return}
+    let r;try{r=await api('GET','/api/search?q='+encodeURIComponent(q))}catch(e){if(me===n)out.innerHTML=`<p class="note">${esc(e.message)}</p>`;return}
+    if(me!==n)return; // a newer search is on its way
+    out.innerHTML=r.items.length?`<ul class="wl">${r.items.map(c=>`<li><a class="wi" href="${cardHref(c.board,c.id)}"><span class="wt" translate="no" dir="auto">${esc(c.title)}</span>${c.snippet?`<span class="wsnip" translate="no" dir="auto">${c.match==='comment'?'💬 ':''}${hiSnip(c.snippet)}</span>`:''}<span class="note"><span translate="no" dir="auto">${esc(c.boardName)}</span> · <span>${esc(COLN[c.status]||c.status)}</span>${c.priority?' · '+esc(c.priority):''}${c.due?` · <span>Due ${esc(fmtDay(c.due))}</span>`:''}</span></a></li>`).join('')}</ul>`
+      :'<p class="note">No cards match. Try fewer or different words.</p>';
+  };
+  box.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,180)});
+  box.addEventListener('keydown',e=>{if(e.key==='Escape'){box.value='';out.innerHTML=''}else if(e.key==='Enter'){const a=out.querySelector('a.wi');if(a)location.href=a.href}});
+}
+document.addEventListener('keydown',e=>{if(e.key==='/'&&$('hs')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();$('hs').focus()}});
+
 /* ---------- getting started: three first steps, and the example board ---------- */
 function startHtml(w){
   if(w.role==='viewer')return '';
@@ -304,8 +335,9 @@ async function home(){
   const one=data.workspaces.length===1;
   $('app').innerHTML=`<header class="top"><div class="topin"><a class="logo" href="/" style="text-decoration:none;color:#fff">${LOGO}${esc(CFG.appName)}</a>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn line" id="acct" translate="no">${esc(ME.name)}</button><button class="btn line" id="out">Sign out</button></div></div></header>
-  <main class="wrap">${yourWorkHtml(work.items||[],fy)}${data.workspaces.length?data.workspaces.map(w=>wsHtml(w,one)).join(''):'<h1>You\'re not in a workspace yet</h1><p class="note">Ask a teammate for an invite link.</p>'}</main>`;
+  <main class="wrap"><div class="hsearch" role="search"><label for="hs" class="vh">Search cards on all boards</label><input class="fld" type="search" id="hs" placeholder="Search cards on all boards" autocomplete="off"><div id="hsr" aria-live="polite"></div></div>${yourWorkHtml(work.items||[],fy)}${data.workspaces.length?data.workspaces.map(w=>wsHtml(w,one)).join(''):'<h1>You\'re not in a workspace yet</h1><p class="note">Ask a teammate for an invite link.</p>'}</main>`;
   wireYourWork();
+  wireSearch();
   $('out').onclick=async()=>{await api('POST','/api/auth/logout',{}).catch(()=>{});location.href='/'};
   $('acct').onclick=account;
   for(const w of data.workspaces)wireWs(w);
@@ -479,6 +511,7 @@ function account(){
   <label class="chk"><input type="checkbox" id="usl" ${ME.slack?'checked':''}> Send me a Slack message for everything in my bell</label>
   <p class="note">Messages come from your team's app in Slack and go to the Slack account with the same email as here.</p>
   <button type="button" class="btn line" id="uslt">Send me a test message</button><p class="note" id="uslm" role="status"></p>`:''}
+  <h3 class="dh">Signed-in devices</h3><ul class="devs" id="udev"><li class="note">Loading…</li></ul>
   <h3 class="dh">Password</h3>
   <label for="up1">Current password <span class="note">(only to change it)</span></label><input class="fld" id="up1" type="password" autocomplete="current-password">
   <label for="up2">New password</label><input class="fld" id="up2" type="password" autocomplete="new-password" minlength="8">
@@ -486,7 +519,18 @@ function account(){
   async()=>{const th=$('uth').value;try{th?localStorage.setItem('tb_theme',th):localStorage.removeItem('tb_theme')}catch(_){}if(th)document.documentElement.dataset.theme=th;else delete document.documentElement.dataset.theme;
     const body={name:$('un').value,lang:$('ulang').value};if($('udg')){body.digest=$('udg').checked;body.digestTime=$('udt').value||'07:30';body.alerts=$('ual').checked}if($('usl'))body.slack=$('usl').checked;if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);if(window.TB_I18N&&body.lang!==TB_I18N.lang){TB_I18N.set(body.lang);return}toast('Saved');home()});
   $('uth').value=document.documentElement.dataset.theme||'';
+  loadDevices();
   if($('uslt'))$('uslt').onclick=async()=>{const b=$('uslt');b.disabled=true;$('uslm').textContent='Sending…';try{await api('POST','/api/me/slack-test',{});$('uslm').textContent='Sent. Check Slack.'}catch(e){$('uslm').textContent=e.message}b.disabled=false};
+}
+
+async function loadDevices(){
+  const ul=$('udev');if(!ul)return;
+  let r;try{r=await api('GET','/api/me/sessions')}catch(e){ul.innerHTML=`<li class="note">${esc(e.message)}</li>`;return}
+  const others=r.items.filter(d=>!d.current).length;
+  ul.innerHTML=r.items.map(d=>`<li><span><b>${esc(d.device)}</b><br><span class="note">${d.current?'<span>This device</span>':`<span>Last used</span> <span>${esc(agoT(d.seen))}</span>`}${d.ip?` · <span translate="no">${esc(d.ip)}</span>`:''}${d.via==='sso'?' · <span>Work account</span>':''}</span></span>${d.current?'':`<button type="button" class="btn line" data-dev="${d.id}">Sign out</button>`}</li>`).join('')
+    +(others>1?'<li style="border:0;padding:0"><button type="button" class="btn line" id="udevall">Sign out everywhere else</button></li>':'');
+  ul.querySelectorAll('[data-dev]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('DELETE','/api/me/sessions/'+b.dataset.dev);loadDevices()}catch(e){toast(e.message);b.disabled=false}});
+  if($('udevall'))$('udevall').onclick=async()=>{try{await api('DELETE','/api/me/sessions');loadDevices()}catch(e){toast(e.message)}};
 }
 
 function dialog(html,onOk){

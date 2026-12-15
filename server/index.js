@@ -13,13 +13,19 @@ import { aiEnabled, askJson } from './ai.js';
 import { filesDir, maxFileMb, storageLimitMb, blobPath, blockedName, serveType, isImage, cleanName, receive, removeBlob, backupBlobs } from './files.js';
 import { createReadStream } from 'node:fs';
 import { ssoConfig, startUrl as ssoStart, finish as ssoFinish } from './sso.js';
-import { existsSync, readdirSync, unlinkSync, mkdirSync } from 'node:fs';
+import { existsSync, readdirSync, unlinkSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { emailEnabled, sendEmail, emailLayout, checkHookUrl, hookKind, postHook, describeMove, isMajor, publicUrl, STATUS_NAMES } from './notify.js';
 import { exampleDocs } from './example.js';
 import { slackEnabled, sendSlack } from './slack.js';
+import { on, emit } from './events.js';
+import { makeQueue } from './queue.js';
+import { log } from './log.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = join(ROOT, 'public');
+const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+const STARTED = Date.now();
 const PORT = Number(process.env.PORT || 3000);
 const APP_NAME = process.env.APP_NAME || 'Taskboard';
 // open: anyone can sign up and gets their own workspace. invite: only the very first account, then invite links.
@@ -113,6 +119,7 @@ const ipOf = (req) => {
 // and control characters, which browsers drop (so "/\t/x" would become "//x").
 export const localPath = (p) => (/^\/(?![/\\])[^\\\x00-\x1f\x7f]*$/.test(String(p)) ? String(p) : '/');
 const loginLimit = limiter(20, 15 * 60_000);
+const sessMeta = (req, via) => ({ ua: req.headers['user-agent'], ip: ipOf(req), via });
 const aiLimit = limiter(60, 60 * 60_000);
 
 /* ---------- data access ---------- */
@@ -207,10 +214,12 @@ function broadcast(boardId, event) {
 }
 setInterval(() => { for (const set of streams.values()) for (const res of set) res.write(': ping\n\n'); }, 25_000).unref();
 // Close the live updates of someone who has left or been removed from a workspace, so changes stop reaching them at once.
-function cutOff(wsId, userId) {
+function cutOff(wsId, userId) { endStreams((res) => res.tbWs === wsId && res.tbUser === userId); }
+// Ends the live connections that match; the page then goes to the home page (which asks to sign in if needed).
+function endStreams(match) {
   for (const [boardId, set] of streams) {
     for (const res of set) {
-      if (res.tbWs !== wsId || res.tbUser !== userId) continue;
+      if (!match(res)) continue;
       set.delete(res);
       res.end(`data: ${JSON.stringify({ op: 'removed' })}\n\n`);
     }
@@ -269,7 +278,7 @@ route('POST', '/api/auth/signup', async ({ req, body }) => {
   const newUser = { id: userId, name, email };
   if (invite) audit(req, invite.workspace_id, newUser, 'Joined with an invite link', email, { role: invite.role });
   else audit(req, '*', newUser, 'Created the workspace', email);
-  const raw = createSession(db, userId);
+  const raw = createSession(db, userId, sessMeta(req, 'password'));
   return { status: 201, body: { ok: true, boardId }, headers: { 'set-cookie': sessionCookie(raw, secureReq(req)) } };
 }, { public: true });
 
@@ -282,7 +291,7 @@ route('POST', '/api/auth/login', ({ req, body }) => {
     fail(401, 'That email and password don\'t match.');
   }
   audit(req, '*', u, 'Signed in', email);
-  const raw = createSession(db, u.id);
+  const raw = createSession(db, u.id, sessMeta(req, 'password'));
   return { body: { ok: true }, headers: { 'set-cookie': sessionCookie(raw, secureReq(req)) } };
 }, { public: true });
 
@@ -306,7 +315,7 @@ route('POST', '/api/auth/forgot', ({ req, body }) => {
     db.prepare('INSERT INTO password_resets(token,user_id,expires_at) VALUES(?,?,?)').run(sha256(raw), u.id, Date.now() + 3600_000);
     const { html, text } = emailLayout('Reset your password', [{ h: 'Choose a new password', items: [{ text: 'Set a new password', link: `${publicUrl()}/reset/${raw}`, meta: 'The link works once, for the next hour.' }] }],
       'If you didn\'t ask for this, you can ignore this email. Your password stays the same.');
-    sendEmail({ to: u.email, subject: `Reset your ${APP_NAME} password`, text, html }).catch(logErr);
+    queue.add('email', { to: u.email, subject: `Reset your ${APP_NAME} password`, text, html });
     audit(req, '*', u, 'Asked for a password reset link', email);
   }
   return { ok: true };
@@ -328,12 +337,42 @@ route('POST', '/api/auth/reset', ({ req, body }) => {
     db.prepare('DELETE FROM password_resets WHERE user_id=?').run(r.user_id);
     db.prepare('DELETE FROM sessions WHERE user_id=?').run(r.user_id); // signed out on every device
   });
+  endStreams((res) => res.tbUser === r.user_id);
   const u = db.prepare('SELECT id,name,email FROM users WHERE id=?').get(r.user_id);
   audit(req, '*', u, 'Reset their password', u.email);
-  return { body: { ok: true }, headers: { 'set-cookie': sessionCookie(createSession(db, u.id), secureReq(req)) } };
+  return { body: { ok: true }, headers: { 'set-cookie': sessionCookie(createSession(db, u.id, sessMeta(req, 'reset')), secureReq(req)) } };
 }, { public: true });
 
 route('GET', '/api/me', ({ user }) => meData(user));
+
+/* signed-in devices: see where you're signed in, and sign out of any of them */
+export function deviceName(ua) {
+  const s = String(ua || '');
+  const browser = /Edg\//.test(s) ? 'Edge' : /OPR\/|Opera/.test(s) ? 'Opera' : /Firefox\//.test(s) ? 'Firefox' : /Chrome\//.test(s) ? 'Chrome' : /Safari\//.test(s) ? 'Safari' : '';
+  const os = /iPhone|iPad/.test(s) ? 'iPhone or iPad' : /Android/.test(s) ? 'Android' : /Windows/.test(s) ? 'Windows' : /Mac OS X|Macintosh/.test(s) ? 'Mac' : /Linux/.test(s) ? 'Linux' : '';
+  return browser && os ? `${browser} on ${os}` : browser || os || 'Unknown device';
+}
+const mySession = (req) => sha256(readCookie(req, COOKIE));
+route('GET', '/api/me/sessions', ({ req, user }) => {
+  const mine = mySession(req);
+  const rows = db.prepare('SELECT rowid AS id, token, created_at, seen_at, ua, ip, via FROM sessions WHERE user_id=? AND expires_at>? ORDER BY seen_at DESC').all(user.id, Date.now());
+  return { items: rows.map((r) => ({ id: r.id, device: deviceName(r.ua), ip: r.ip, via: r.via, created: r.created_at, seen: r.seen_at || r.created_at, current: r.token === mine })) };
+});
+route('DELETE', '/api/me/sessions/:id', ({ req, user, params }) => {
+  const row = db.prepare('SELECT token FROM sessions WHERE rowid=? AND user_id=? AND token<>?').get(Number(params.id), user.id, mySession(req));
+  if (!row) fail(404, 'That device is already signed out.');
+  db.prepare('DELETE FROM sessions WHERE token=?').run(row.token);
+  endStreams((res) => res.tbSess === row.token);
+  audit(req, '*', user, 'Signed out a device');
+  return { ok: true };
+});
+route('DELETE', '/api/me/sessions', ({ req, user }) => {
+  const mine = mySession(req);
+  const r = db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(user.id, mine);
+  endStreams((res) => res.tbUser === user.id && res.tbSess !== mine);
+  if (r.changes) audit(req, '*', user, 'Signed out of all other devices', String(r.changes));
+  return { ok: true, count: r.changes };
+});
 
 route('PATCH', '/api/me', ({ req, user, body }) => {
   if (body.name !== undefined) db.prepare('UPDATE users SET name=? WHERE id=?').run(str(body.name, 60, 'Name'), user.id);
@@ -352,7 +391,9 @@ route('PATCH', '/api/me', ({ req, user, body }) => {
     if (String(body.newPassword).length < 8) fail(400, 'Use a password of at least 8 characters.');
     db.prepare('UPDATE users SET pass=? WHERE id=?').run(hashPassword(String(body.newPassword)), user.id);
     // Sign out every other device, in case the old password was known to someone else.
-    db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(user.id, sha256(readCookie(req, COOKIE)));
+    const mine = sha256(readCookie(req, COOKIE));
+    db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(user.id, mine);
+    endStreams((res) => res.tbUser === user.id && res.tbSess !== mine);
   }
   return { ok: true };
 });
@@ -525,6 +566,7 @@ route('DELETE', '/api/boards/:id/docs/:col/:doc', ({ user, params, src }) => {
   docPath(params);
   q.delDoc.run(b.id, params.col, params.doc);
   broadcast(b.id, { op: 'delete', col: params.col, id: params.doc, src });
+  if (params.col === 'cards') emit('card.deleted', { board: b, id: params.doc, user });
   if (params.col === 'cards') for (const f of db.prepare('SELECT id FROM files WHERE board_id=? AND card_id=?').all(b.id, params.doc)) dropFile(f.id);
   return { ok: true };
 });
@@ -535,6 +577,7 @@ route('GET', '/api/boards/:id/stream', ({ user, params, req, res }) => {
   res.write(': connected\n\n');
   res.tbUser = user.id;
   res.tbWs = b.workspace_id;
+  res.tbSess = sha256(readCookie(req, COOKIE));
   if (!streams.has(b.id)) streams.set(b.id, new Set());
   streams.get(b.id).add(res);
   req.on('close', () => {
@@ -582,7 +625,7 @@ route('POST', '/api/boards/:id/import', ({ req, user, params, body }) => {
 }, { limit: 25_000_000 });
 
 /* ---------- messages that leave the app ---------- */
-const logErr = (e) => console.error('[notify]', e.message || e);
+const logErr = (e) => log('error', String(e && e.message ? e.message : e));
 const userRow = db.prepare('SELECT id,email,name,tz,lang,digest,digest_time,alerts,slack FROM users WHERE id=?');
 const nameOf = (id) => (id === 'inbox' ? 'Email' : (userRow.get(id) || {}).name || 'Someone');
 const boardLink = (b) => `${publicUrl()}/b/${b.id}`;
@@ -592,19 +635,21 @@ export function validTz(tz) {
   try { new Intl.DateTimeFormat('en', { timeZone: tz }); return Boolean(tz); } catch { return false; }
 }
 
+// Every card and history write announces itself; what happens next (alerts, the bell, webhooks, Slack) listens.
 function afterSave(b, col, id, data, before, user) {
-  if (col === 'cards' && data.assignee && data.assignee !== user.id && (!before || before.assignee !== data.assignee) && !['done', 'dropped'].includes(data.status)) {
-    alertAssigned(b, id, data, user).catch(logErr);
-    if (roleIn(b.workspace_id, data.assignee)) {
-      const who = user.name || nameOf(user.id);
-      notify(b, data.assignee, id, 'assigned', who, `${who} gave you “${String(data.title || 'a card').slice(0, 120)}”`);
-    }
-  }
-  if (col === 'moves' && !before) {
-    fireHooks(b.id, data, user).catch(logErr);
-    notifyMove(b, data, user);
-  }
+  if (col === 'cards') emit('card.saved', { board: b, id, card: data, before, user });
+  if (col === 'moves' && !before) emit('history.added', { board: b, id, move: data, user });
 }
+on('card.saved', ({ board: b, id, card, before, user }) => {
+  if (!card.assignee || card.assignee === user.id || (before && before.assignee === card.assignee) || ['done', 'dropped'].includes(card.status)) return;
+  alertAssigned(b, id, card, user);
+  if (roleIn(b.workspace_id, card.assignee)) {
+    const who = user.name || nameOf(user.id);
+    notify(b, card.assignee, id, 'assigned', who, `${who} gave you “${String(card.title || 'a card').slice(0, 120)}”`);
+  }
+});
+on('history.added', ({ board, move, user }) => fireHooks(board.id, move, user));
+on('history.added', ({ board, move, user }) => notifyMove(board, move, user));
 
 /* ---------- "For you": what happened on your cards, and where you were mentioned ---------- */
 // @Sara or @sara.khan (the part of the email before the @). A first name only counts when no one else shares it.
@@ -623,13 +668,12 @@ export function mentionsIn(text, members) {
   return ids;
 }
 const noteStmt = db.prepare('INSERT INTO notifications(user_id,workspace_id,board_id,card_id,kind,actor,text,at) VALUES(?,?,?,?,?,?,?,?)');
-const notifyHooks = []; // other places a notification can go (Slack, for example) push a function here
 function notify(b, userId, cardId, kind, actor, text) {
   noteStmt.run(userId, b.workspace_id, b.id, String(cardId), kind, actor, text.slice(0, 400), Date.now());
   db.prepare('DELETE FROM notifications WHERE user_id=? AND id NOT IN (SELECT id FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 200)').run(userId, userId);
   // Tell their open boards, so the bell updates at once.
   for (const set of streams.values()) for (const res of set) if (res.tbUser === userId) res.write(`data: ${JSON.stringify({ op: 'notify' })}\n\n`);
-  for (const fn of notifyHooks) Promise.resolve().then(() => fn({ board: b, userId, cardId, kind, actor, text, link: cardLink(b.id, cardId) })).catch(logErr);
+  emit('notification', { board: b, userId, cardId, kind, actor, text, link: cardLink(b.id, cardId) });
 }
 // A history record (a move, comment or edit) tells the people it concerns: anyone mentioned, and the card's owner.
 function notifyMove(b, m, user) {
@@ -654,10 +698,10 @@ function notifyMove(b, m, user) {
   if (line) notify(b, owner, m.card, kind, who, line);
 }
 // Slack: everything that reaches the bell also goes to the person in Slack, unless they turned it off.
-notifyHooks.push(async ({ board, userId, text, link }) => {
+on('notification', ({ board, userId, text, link }) => {
   if (!slackEnabled()) return;
   const u = userRow.get(userId);
-  if (u && u.slack) await sendSlack(u.email, { text, boardName: board.name, link, appName: APP_NAME });
+  if (u && u.slack) queue.add('slack', { userId, text, boardName: board.name, link });
 });
 const slackTestLimit = limiter(5, 10 * 60_000);
 route('POST', '/api/me/slack-test', async ({ user }) => {
@@ -685,6 +729,50 @@ route('POST', '/api/notifications/seen', ({ user, body }) => {
   return { ok: true };
 });
 
+/* ---------- search: cards and comments on every board you can see (index in server/db.js) ---------- */
+// Each word must appear; the last one may be the start of a word, so results come as you type.
+export function ftsQuery(text) {
+  const words = String(text || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  return words.slice(0, 8).map((w, i, a) => `"${w}"${i === a.length - 1 ? '*' : ''}`).join(' ');
+}
+const searchLimit = limiter(120, 60_000);
+route('GET', '/api/search', ({ user, query }) => {
+  if (!searchLimit(user.id)) fail(429, 'Too many searches. Wait a moment and try again.');
+  const match = ftsQuery(query.get('q'));
+  if (!match) return { items: [] };
+  const boards = db.prepare('SELECT b.id, b.name FROM boards b JOIN members m ON m.workspace_id=b.workspace_id AND m.user_id=? WHERE b.archived=0').all(user.id);
+  const names = new Map(boards.map((b) => [b.id, b.name]));
+  const only = query.get('board');
+  const ids = only ? (names.has(only) ? [only] : []) : [...names.keys()];
+  if (!ids.length) return { items: [] };
+  // Matches in the title count five times as much as matches in the notes or comments.
+  const rows = db.prepare(`SELECT board_id, card_id, col, bm25(search, 5.0, 1.0) AS rank, snippet(search, 1, char(1), char(2), '…', 12) AS snip
+    FROM search WHERE search MATCH ? AND board_id IN (SELECT value FROM json_each(?)) ORDER BY rank LIMIT 400`).all(match, JSON.stringify(ids));
+  const status = String(query.get('status') || '');
+  const want = status === 'open' ? new Set(LIVE) : status ? new Set(status.split(',')) : null;
+  const owner = query.get('owner') === 'me' ? user.id : query.get('owner') || '';
+  const pri = query.get('priority') || '';
+  const max = Math.min(Math.max(Number(query.get('limit')) || 20, 1), 50);
+  const seen = new Set(), items = [];
+  for (const r of rows) {
+    const key = r.board_id + '/' + r.card_id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const doc = q.doc.get(r.board_id, 'cards', r.card_id);
+    if (!doc) continue; // a comment on a card that was deleted
+    const c = JSON.parse(doc.data);
+    if ((want && !want.has(c.status)) || (owner && c.assignee !== owner) || (pri && c.priority !== pri)) continue;
+    items.push({
+      board: r.board_id, boardName: names.get(r.board_id), id: r.card_id, title: String(c.title || 'Untitled').slice(0, 200),
+      status: c.status || '', priority: c.priority || '', due: c.due || '', assignee: c.assignee || '',
+      // The matching words are marked with \u0001 … \u0002; the page turns them into highlights.
+      match: r.col === 'moves' ? 'comment' : 'card', snippet: /\u0001/.test(r.snip || '') ? String(r.snip).replace(/\s+/g, ' ').trim().slice(0, 300) : '',
+    });
+    if (items.length >= max) break;
+  }
+  return { items };
+});
+
 /* "My work": the open cards given to you, from every board you can see */
 route('GET', '/api/my-work', ({ user }) => {
   const rows = db.prepare(`SELECT d.id, d.data, b.id AS board_id, b.name AS board FROM docs d JOIN boards b ON b.id=d.board_id AND b.archived=0
@@ -698,32 +786,51 @@ route('GET', '/api/my-work', ({ user }) => {
   return { items };
 });
 
-async function alertAssigned(b, id, card, by) {
+function alertAssigned(b, id, card, by) {
   if (!emailEnabled()) return;
   const u = userRow.get(card.assignee);
   if (!u || !u.alerts || !roleIn(b.workspace_id, u.id)) return;
   const meta = [b.name, card.due ? `due ${card.due}` : '', card.priority].filter(Boolean).join(' · ');
   const { html, text } = emailLayout(`${by.name} assigned you a card`, [{ h: 'Card', items: [{ text: card.title || 'Untitled', link: cardLink(b.id, id), meta }] }],
     'You get this email when someone gives you a card. Turn it off under your name on the home page.');
-  await sendEmail({ to: u.email, subject: `${by.name} assigned you: ${String(card.title || '').slice(0, 80)}`, text, html });
+  queue.add('email', { to: u.email, subject: `${by.name} assigned you: ${String(card.title || '').slice(0, 80)}`, text, html });
 }
 
-async function fireHooks(boardId, move, user) {
+function fireHooks(boardId, move, user) {
   const row = db.prepare('SELECT id,name,hooks FROM boards WHERE id=?').get(boardId);
   const hooks = JSON.parse(row.hooks || '[]');
   if (!hooks.length) return;
   const line = describeMove(move, user.name || nameOf(user.id));
   if (!line) return;
-  let changed = false;
   for (const h of hooks) {
     if (h.events === 'major' && !isMajor(move)) continue;
-    try { await postHook(h.url, { text: `${line} · ${row.name}`, link: `${publicUrl()}/b/${row.id}`, event: move.kind }); h.last = 'ok'; }
-    catch (e) { h.last = String(e.message || e).slice(0, 120); }
-    h.lastAt = Date.now();
-    changed = true;
+    queue.add('webhook', { board: row.id, hook: h.id, text: `${line} · ${row.name}`, link: `${publicUrl()}/b/${row.id}`, event: move.kind });
   }
-  if (changed) db.prepare('UPDATE boards SET hooks=? WHERE id=?').run(JSON.stringify(hooks), boardId);
 }
+
+/* ---------- sending to other services, with retries (server/queue.js) ---------- */
+export const queue = makeQueue(db);
+queue.handle('email', (m) => sendEmail(m));
+// The address is read when sending, so a removed connection gets nothing and the address isn't kept in the queue.
+queue.handle('webhook', async ({ board, hook, text, link, event }) => {
+  const find = () => { const r = db.prepare('SELECT hooks FROM boards WHERE id=? AND archived=0').get(board); return r ? JSON.parse(r.hooks || '[]') : []; };
+  const h = find().find((x) => x.id === hook);
+  if (!h) return;
+  let error = null;
+  try { await postHook(h.url, { text, link, event }); } catch (e) { error = e; }
+  // Record how it went on the connection, for the board settings (read again: it may have changed meanwhile).
+  const hooks = find();
+  const now = hooks.find((x) => x.id === hook);
+  if (now) { now.last = error ? String(error.message || error).slice(0, 120) : 'ok'; now.lastAt = Date.now(); db.prepare('UPDATE boards SET hooks=? WHERE id=?').run(JSON.stringify(hooks), board); }
+  if (error) { if (/inside your network/.test(error.message)) error.permanent = true; throw error; }
+});
+const SLACK_FOR_GOOD = new Set(['invalid_auth', 'not_authed', 'token_revoked', 'account_inactive', 'missing_scope', 'channel_not_found', 'user_not_found']);
+queue.handle('slack', async ({ userId, text, boardName, link }) => {
+  if (!slackEnabled()) return;
+  const u = userRow.get(userId);
+  if (!u || !u.slack) return; // turned off since
+  try { await sendSlack(u.email, { text, boardName, link, appName: APP_NAME }); } catch (e) { if (SLACK_FOR_GOOD.has(e.code)) e.permanent = true; throw e; }
+});
 
 /* morning email: one per person per work day, only when something needs them */
 function localParts(now, tz) {
@@ -774,7 +881,8 @@ export async function runDigests(now = new Date()) {
     if (!marked.changes) continue;
     const mail = buildDigest(u, t.day);
     if (!mail) continue;
-    try { await sendEmail({ to: u.email, ...mail }); sent++; } catch (e) { logErr(e); }
+    queue.add('email', { to: u.email, ...mail });
+    sent++;
   }
   return sent;
 }
@@ -1012,6 +1120,30 @@ export function runBackup() {
   for (const f of all.slice(0, Math.max(0, all.length - keep))) unlinkSync(join(dir, f));
   return file;
 }
+/* ---------- status for monitoring tools: GET /api/status with "Authorization: Bearer <STATUS_TOKEN>" ---------- */
+export function serverStatus() {
+  const count = (t) => db.prepare(`SELECT COUNT(*) n FROM ${t}`).get().n;
+  const dbFile = process.env.DB_FILE || join(ROOT, 'data', 'taskboard.db');
+  let dbMb = 0;
+  try { dbMb = Math.round((statSync(dbFile).size + (existsSync(dbFile + '-wal') ? statSync(dbFile + '-wal').size : 0)) / 1e5) / 10; } catch {}
+  const live = [...streams.values()].reduce((n, s) => n + s.size, 0);
+  const qc = queue.counts();
+  return {
+    ok: true, version: VERSION, node: process.version, uptimeSeconds: Math.round((Date.now() - STARTED) / 1000),
+    memoryMb: Math.round(process.memoryUsage().rss / 1e5) / 10, databaseMb: dbMb,
+    counts: { users: count('users'), workspaces: count('workspaces'), boards: db.prepare('SELECT COUNT(*) n FROM boards WHERE archived=0').get().n, liveConnections: live },
+    queue: { waiting: qc.waiting, failed: qc.failed, oldestWaitingSeconds: qc.oldestWaiting ? Math.round((Date.now() - qc.oldestWaiting) / 1000) : 0 },
+    email: emailEnabled(), slack: slackEnabled(), ai: aiEnabled(), sso: Boolean(ssoConfig()), backups: backupInfo(),
+  };
+}
+route('GET', '/api/status', ({ req }) => {
+  const want = process.env.STATUS_TOKEN || '';
+  const got = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  // Off unless STATUS_TOKEN is set (at least 16 characters); a wrong token looks the same as no such page.
+  if (want.length < 16 || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) fail(404, 'Not found.');
+  return serverStatus();
+}, { public: true });
+
 function backupInfo() {
   const dir = backupDir();
   const every = Number(process.env.BACKUP_EVERY_HOURS ?? 24);
@@ -1071,13 +1203,19 @@ route('GET', '/api/auth/sso/callback', async ({ req, query, res }) => {
     }
   }
   audit(req, '*', u, 'Signed in with a work account', who.email);
-  const raw = createSession(db, u.id);
+  const raw = createSession(db, u.id, sessMeta(req, 'sso'));
   res.writeHead(302, { location: localPath(who.extra.next || '/'), 'set-cookie': sessionCookie(raw, secureReq(req)), 'cache-control': 'no-store' });
   res.end();
   return { stream: true };
 }, { public: true });
 
 /* ---------- static files ---------- */
+// Pages may only talk to this server, load fonts from Google Fonts, and can't be framed by other sites.
+const PAGE_CSP = [
+  "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob:", "connect-src 'self'", "frame-src 'self' blob:",
+  "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 async function serveStatic(req, res, path) {
   let file = path === '/' ? '/index.html' : path;
@@ -1090,6 +1228,7 @@ async function serveStatic(req, res, path) {
     if (!s.isFile()) return false;
     const data = await readFile(full);
     res.writeHead(200, {
+      ...(extname(full) === '.html' ? { 'content-security-policy': PAGE_CSP } : {}),
       'content-type': TYPES[extname(full)] || 'application/octet-stream',
       'cache-control': extname(full) === '.html' || file === '/sw.js' ? 'no-cache' : 'public, max-age=300',
     });
@@ -1101,14 +1240,27 @@ async function serveStatic(req, res, path) {
 }
 
 /* ---------- server ---------- */
+// A reference for each request: sent back in x-request-id and shown with server errors, so a person can quote it
+// and support can find the matching log line. A proxy's own x-request-id is kept.
+const requestId = (req) => { const h = String(req.headers['x-request-id'] || ''); return /^[\w.-]{6,64}$/.test(h) ? h : randomBytes(6).toString('hex'); };
 export const server = http.createServer(async (req, res) => {
+  const rid = requestId(req);
+  const t0 = Date.now();
+  res.setHeader('x-request-id', rid);
   res.setHeader('x-content-type-options', 'nosniff');
   res.setHeader('referrer-policy', 'same-origin');
   res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  if (secureReq(req)) res.setHeader('strict-transport-security', 'max-age=15552000');
   const url = new URL(req.url, 'http://x');
   const path = url.pathname;
+  if (process.env.LOG_REQUESTS === '1') res.on('finish', () => log('info', 'request', { rid, method: req.method, path, status: res.statusCode, ms: Date.now() - t0 }));
   try {
+    // Health checks for load balancers and monitors: /healthz = the process answers; /readyz = it can also use its database.
     if (path === '/healthz') return send(res, 200, { ok: true });
+    if (path === '/readyz') {
+      try { db.prepare('SELECT 1').get(); return send(res, 200, { ok: true }); } catch { return send(res, 503, { ok: false, error: 'The database is not available.' }); }
+    }
     if (!path.startsWith('/api/')) {
       if (req.method === 'GET' && await serveStatic(req, res, path)) return;
       res.writeHead(404, { 'content-type': 'text/plain' });
@@ -1137,14 +1289,16 @@ export const server = http.createServer(async (req, res) => {
     send(res, 200, out);
   } catch (e) {
     const status = e.status || 500;
-    if (status >= 500) console.error(e);
-    if (!res.headersSent) send(res, status, { error: status >= 500 && !e.status ? 'Something went wrong on the server.' : e.message });
+    const unexpected = status >= 500 && !e.status;
+    if (status >= 500) log('error', e.message || String(e), { rid, method: req.method, path, status, stack: unexpected ? e.stack : undefined });
+    if (!res.headersSent) send(res, status, { error: unexpected ? `Something went wrong on the server. If it keeps happening, quote reference ${rid}.` : e.message, ...(status >= 500 ? { ref: rid } : {}) });
     else res.end();
   }
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   setInterval(() => runDigests().catch(logErr), 60_000).unref();
+  queue.start();
   const every = Number(process.env.BACKUP_EVERY_HOURS ?? 24);
   if (every > 0 && backupDir()) {
     const backup = () => { try { console.log('[backup]', runBackup()); } catch (e) { console.error('[backup] failed:', e.message); } };

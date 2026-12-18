@@ -47,7 +47,7 @@ function moveLine(m, who) {
   let what;
   if (m.kind === 'created') what = `added it to ${s(m.to)}`;
   else if (m.kind === 'move') what = `moved it from ${s(m.from)} to ${s(m.to)}`;
-  else if (m.kind === 'note') what = 'commented';
+  else if (m.kind === 'note') what = m.re ? 'replied to a comment' : 'commented';
   else if (m.kind === 'priority') what = `set priority to ${m.pTo || 'none'}`;
   else if (m.kind === 'check') what = 'ticked a checklist step';
   else what = 'updated it';

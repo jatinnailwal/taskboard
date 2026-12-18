@@ -36,6 +36,7 @@ a{color:inherit}
 .fld{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-size:16px}
 label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
 .err{color:#c0123f;font-weight:600;font-size:14px;min-height:22px;margin:10px 0 0}
+.ok{color:light-dark(#11804a,#3ddc84);font-weight:700;font-size:15px;margin:10px 0 0}
 .note{color:var(--mute);font-size:14px}
 /* sign in */
 .auth{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}
@@ -334,12 +335,13 @@ async function home(){
   document.title=CFG.appName;
   const one=data.workspaces.length===1;
   $('app').innerHTML=`<header class="top"><div class="topin"><a class="logo" href="/" style="text-decoration:none;color:#fff">${LOGO}${esc(CFG.appName)}</a>
-    <div style="display:flex;gap:8px;align-items:center"><button class="btn line" id="acct" translate="no">${esc(ME.name)}</button><button class="btn line" id="out">Sign out</button></div></div></header>
+    <div style="display:flex;gap:8px;align-items:center">${data.serverAdmin?'<button class="btn line" id="shealth">Server health</button>':''}<button class="btn line" id="acct" translate="no">${esc(ME.name)}</button><button class="btn line" id="out">Sign out</button></div></div></header>
   <main class="wrap"><div class="hsearch" role="search"><label for="hs" class="vh">Search cards on all boards</label><input class="fld" type="search" id="hs" placeholder="Search cards on all boards" autocomplete="off"><div id="hsr" aria-live="polite"></div></div>${yourWorkHtml(work.items||[],fy)}${data.workspaces.length?data.workspaces.map(w=>wsHtml(w,one)).join(''):'<h1>You\'re not in a workspace yet</h1><p class="note">Ask a teammate for an invite link.</p>'}</main>`;
   wireYourWork();
   wireSearch();
   $('out').onclick=async()=>{await api('POST','/api/auth/logout',{}).catch(()=>{});location.href='/'};
   $('acct').onclick=account;
+  if($('shealth'))$('shealth').onclick=serverHealth;
   for(const w of data.workspaces)wireWs(w);
   if(params.get('gone'))toast('That board was deleted.');
 }
@@ -478,24 +480,79 @@ async function adminDialog(w){
   $('aisave').onclick=async()=>{try{await api('PATCH',`/api/workspaces/${w.id}`,{aiLimit:Number($('ailim').value)});toast('AI allowance saved')}catch(e){$('derr').textContent=e.message}};
   d.querySelectorAll('[data-ioff]').forEach(b=>b.onclick=async()=>{try{await api('DELETE',`/api/workspaces/${w.id}/invites/${b.dataset.ioff}`,{});adminDialog(w)}catch(e){$('derr').textContent=e.message}});
 }
+/* Server health: for the people who run this server (GET /api/server/health) */
+const KINDN={email:'Email',webhook:'Webhook',slack:'Slack message'};
+function since(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d} d ${h} h`:h?`${h} h ${m} min`:`${m} min`}
+async function serverHealth(){
+  const d=$('dlg');d.classList.add('wide');
+  d.innerHTML='<p class="note">Loading…</p>';if(!d.open)d.showModal();
+  let s;try{s=await api('GET','/api/server/health')}catch(e){d.innerHTML=`<p class="err">${esc(e.message)}</p><div class="acts"><button class="btn line" data-close>Close</button></div>`;d.querySelector('[data-close]').onclick=()=>d.close();return}
+  const fmt=t=>new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  // Things worth acting on, in plain words. None means all is well.
+  const warn=[];
+  if(s.queue.failed)warn.push(`${s.queue.failed} message(s) could not be sent. See below.`);
+  if(s.queue.oldestWaitingSeconds>900)warn.push('Messages have been waiting more than 15 minutes to be sent.');
+  if(!s.backups.on)warn.push('Automatic backups are off.');
+  else if(!s.backups.count)warn.push('No backup has been made yet. The first one is made a few minutes after the app starts.');
+  if(!s.email)warn.push('Email is off, so password resets and email alerts are not sent.');
+  d.innerHTML=`<h2>Server health</h2>
+  <p class="${warn.length?'err':'ok'}" id="hsum">${warn.length?'Needs attention':'All good'}</p>
+  ${warn.length?`<ul class="plain">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}
+  <div class="tiles">
+    <div class="tile"><b>${since(s.uptimeSeconds)}</b>running without a restart</div>
+    <div class="tile"><b>${s.counts.users}</b>accounts</div>
+    <div class="tile"><b>${s.counts.workspaces}</b>workspaces</div>
+    <div class="tile"><b>${s.counts.boards}</b>boards</div>
+    <div class="tile"><b>${s.counts.liveConnections}</b>boards open right now</div>
+    <div class="tile"><b>${s.databaseMb} MB</b>database</div>
+    <div class="tile"><b>${s.memoryMb} MB</b>memory in use</div>
+  </div>
+  <h3 class="dh">Messages being sent</h3>
+  <p class="note">Email, webhook and Slack messages are tried again for about 15 minutes before they count as failed.</p>
+  <ul class="plain"><li>Waiting to be sent: <b>${s.queue.waiting}</b>${s.queue.waiting?` (oldest ${since(s.queue.oldestWaitingSeconds)})`:''}</li><li>Failed: <b>${s.queue.failed}</b></li></ul>
+  ${s.failed.length?`<ul class="hl">${s.failed.map(j=>`<li><span><b>${esc(KINDN[j.kind]||j.kind)}</b> · <span>${fmt(j.at)}</span> · <span>${j.tries===1?'1 try':j.tries+' tries'}</span><br><span class="note" translate="no" dir="auto">${esc(j.error)}</span></span></li>`).join('')}</ul><button type="button" class="btn line" id="hretry">Send failed messages again</button>`:''}
+  <h3 class="dh">Set-up</h3>
+  <ul class="plain">
+    <li>Version: <b translate="no">${esc(s.version)}</b> (Node ${esc(s.node)})</li>
+    <li>Email: <b>${s.email?'on':'off'}</b></li>
+    <li>Slack direct messages: <b>${s.slack?'on':'off'}</b></li>
+    <li>AI: <b translate="no">${esc(s.aiLabel)}</b></li>
+    <li>Sign in with a work account: <b>${s.sso?'on':'off'}</b></li>
+    <li>Automatic backups: <b>${s.backups.on?`every ${s.backups.every} hours, ${s.backups.count} kept${s.backups.latest?`, latest ${esc(s.backups.latest)}`:''}`:'off'}</b></li>
+  </ul>
+  <p class="err" id="herr"></p>
+  <div class="acts"><button class="btn line" id="hagain">Refresh</button><button class="btn pri" data-close>Done</button></div>`;
+  d.querySelector('[data-close]').onclick=()=>d.close();
+  d.addEventListener('close',()=>d.classList.remove('wide'),{once:true});
+  $('hagain').onclick=serverHealth;
+  const r=$('hretry');if(r)r.onclick=async()=>{r.disabled=true;try{const x=await api('POST','/api/server/retry',{});toast(x.retried+' message(s) will be sent again');setTimeout(serverHealth,1500)}catch(e){$('herr').textContent=e.message;r.disabled=false}};
+}
 const KIND={teams:'Microsoft Teams',slack:'Slack',json:'Webhook'};
 async function connections(b){
   const box=$('conn');if(!box)return;
   let info;try{info=await api('GET',`/api/boards/${b.id}/integrations`)}catch(e){box.innerHTML=`<p class="note">${esc(e.message)}</p>`;return}
   box.innerHTML=`<h3 class="dh">Send updates to Teams or Slack</h3>
   <p class="note">Paste a webhook address. In Teams, open the channel's Workflows and choose "Post to a channel when a webhook request is received". In Slack, add an incoming webhook to the channel.</p>
-  <ul class="hl">${info.hooks.map(h=>`<li><span><b>${esc(KIND[h.kind])}</b> · ${esc(h.url)}<br><span class="note">${h.events==='major'?'New and finished cards only':'Every change'}${h.lastAt?` · last message ${h.last==='ok'?'delivered':'failed: '+esc(h.last)}`:''}</span></span><span class="r"><button type="button" class="btn ghost" data-ht="${esc(h.id)}">Send a test</button><button type="button" class="btn ghost" data-hd="${esc(h.id)}">Remove</button></span></li>`).join('')}</ul>
+  <ul class="hl">${info.hooks.map(h=>`<li><span><b>${esc(KIND[h.kind])}</b> · ${esc(h.url)}<br><span class="note">${h.events==='major'?'New and finished cards only':'Every change'}${h.kind==='json'?` · ${h.signed?'Signed':'Not signed'}`:''}${h.lastAt?` · last message ${h.last==='ok'?'delivered':'failed: '+esc(h.last)}`:''}</span></span><span class="r">${h.kind==='json'?`<button type="button" class="btn ghost" data-hs="${esc(h.id)}" data-signed="${h.signed?1:''}">${h.signed?'New signing secret':'Make a signing secret'}</button>`:''}<button type="button" class="btn ghost" data-ht="${esc(h.id)}">Send a test</button><button type="button" class="btn ghost" data-hd="${esc(h.id)}">Remove</button></span></li>`).join('')}</ul>
   <div class="invrow"><input class="fld" id="hurl" placeholder="https://…" aria-label="Webhook address"><select class="fld" id="hev" style="flex:0 1 220px" aria-label="Which updates"><option value="all">Every change</option><option value="major">New and finished cards only</option></select><button type="button" class="btn line" id="hadd">Add</button></div>
+  <div id="hsec"></div>
   <h3 class="dh">Add cards from email or other apps</h3>
   <p class="note">A private address that turns messages into cards in To sort. Use it with Power Automate or Zapier (for example, flagged Outlook emails), or with an inbound email service so forwarded emails become cards. Cards from a teammate's email address are given to them.</p>
   <div id="inbx">${info.inbox?'<p class="note">An address is active.</p><div class="invrow"><button type="button" class="btn line" id="inew">Make a new address</button><button type="button" class="btn ghost" id="ioff">Turn off</button></div>':'<button type="button" class="btn line" id="inew">Create an address</button>'}</div>
   <p class="note" id="cmsg" role="status"></p>`;
   const msg=t=>{$('cmsg').textContent=t};
-  $('hadd').onclick=async()=>{try{await api('POST',`/api/boards/${b.id}/hooks`,{url:$('hurl').value,events:$('hev').value});connections(b)}catch(e){msg(e.message)}};
+  // The signing secret is shown once. Teams and Slack don't check signatures, so it is only shown for other webhooks.
+  const showSecret=s=>{$('hsec').innerHTML=`<p class="note">Signing secret. Copy it now: it won't be shown again. The receiving app uses it to check that each message really comes from this board (the webhook-signature header, in the Standard Webhooks format).</p><div class="invrow"><input class="fld" readonly id="hsurl" value="${esc(s)}" aria-label="Signing secret" translate="no"><button type="button" class="btn line" id="hscp">Copy</button></div>`;$('hscp').onclick=async()=>{try{await navigator.clipboard.writeText(s);msg('Copied.')}catch(_){$('hsurl').select()}}};
+  $('hadd').onclick=async()=>{try{const r=await api('POST',`/api/boards/${b.id}/hooks`,{url:$('hurl').value,events:$('hev').value});const i=await connections(b);const h=i&&i.hooks[i.hooks.length-1];if(h&&h.kind==='json'&&r.secret)showSecret(r.secret)}catch(e){msg(e.message)}};
+  box.querySelectorAll('[data-hs]').forEach(x=>x.onclick=async()=>{
+    // Replacing a secret breaks the receiver until it has the new one, so ask for a second click.
+    if(x.dataset.signed&&!x.dataset.sure){x.dataset.sure=1;x.textContent='Click again: the old secret stops working';return}
+    try{const r=await api('POST',`/api/boards/${b.id}/hooks/${x.dataset.hs}/secret`,{});await connections(b);showSecret(r.secret)}catch(e){msg(e.message)}});
   box.querySelectorAll('[data-ht]').forEach(x=>x.onclick=async()=>{msg('Sending…');try{await api('POST',`/api/boards/${b.id}/hooks/${x.dataset.ht}/test`,{});msg('Test message sent. Check the channel.')}catch(e){msg(e.message)}});
   box.querySelectorAll('[data-hd]').forEach(x=>x.onclick=async()=>{try{await api('DELETE',`/api/boards/${b.id}/hooks/${x.dataset.hd}`,{});connections(b)}catch(e){msg(e.message)}});
   $('inew').onclick=async()=>{try{const r=await api('POST',`/api/boards/${b.id}/inbox`,{});$('inbx').innerHTML=`<p class="note">Copy it now: it won't be shown again. Anyone with this address can add cards to this board. Making a new one stops the old one.</p><div class="invrow"><input class="fld" readonly id="iurl" value="${esc(r.url)}" aria-label="Card intake address"><button type="button" class="btn line" id="icp">Copy</button></div><p class="note">Send JSON such as {"title": "Renew the lease p1", "text": "details", "from": "name@company.com", "due": "2026-12-31"}.</p>`;$('icp').onclick=async()=>{try{await navigator.clipboard.writeText(r.url);msg('Copied.')}catch(_){$('iurl').select()}}}catch(e){msg(e.message)}};
   const off=$('ioff');if(off)off.onclick=async()=>{try{await api('DELETE',`/api/boards/${b.id}/inbox`,{});connections(b)}catch(e){msg(e.message)}};
+  return info;
 }
 function account(){
   const tz=ME.tz||myTz();
@@ -519,6 +576,8 @@ function account(){
   async()=>{const th=$('uth').value;try{th?localStorage.setItem('tb_theme',th):localStorage.removeItem('tb_theme')}catch(_){}if(th)document.documentElement.dataset.theme=th;else delete document.documentElement.dataset.theme;
     const body={name:$('un').value,lang:$('ulang').value};if($('udg')){body.digest=$('udg').checked;body.digestTime=$('udt').value||'07:30';body.alerts=$('ual').checked}if($('usl'))body.slack=$('usl').checked;if($('up2').value){body.password=$('up1').value;body.newPassword=$('up2').value}await api('PATCH','/api/me',body);if(window.TB_I18N&&body.lang!==TB_I18N.lang){TB_I18N.set(body.lang);return}toast('Saved');home()});
   $('uth').value=document.documentElement.dataset.theme||'';
+  // The language changes as soon as it is picked, like on the board (it doesn't wait for Save).
+  $('ulang').onchange=async()=>{const l=$('ulang').value;try{await api('PATCH','/api/me',{lang:l})}catch(_){}if(window.TB_I18N&&l!==TB_I18N.lang)TB_I18N.set(l)};
   loadDevices();
   if($('uslt'))$('uslt').onclick=async()=>{const b=$('uslt');b.disabled=true;$('uslm').textContent='Sending…';try{await api('POST','/api/me/slack-test',{});$('uslm').textContent='Sent. Check Slack.'}catch(e){$('uslm').textContent=e.message}b.disabled=false};
 }

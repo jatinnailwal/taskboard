@@ -2,6 +2,7 @@
 // Teams / Slack / other webhooks for board activity.
 import { isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
+import { createHmac, randomBytes } from 'node:crypto';
 
 export const STATUS_NAMES = {
   sort: 'To sort', todo: 'Not started', doing: 'In progress', waiting: 'Pending / waiting',
@@ -88,7 +89,16 @@ export const hookKind = (url) => {
   return 'json';
 };
 
-export async function postHook(url, { text, link, event }) {
+// Signed the Standard Webhooks way (standardwebhooks.com), so receivers can use a ready-made library:
+// webhook-signature is "v1," + base64 HMAC-SHA256 of "<webhook-id>.<webhook-timestamp>.<body>", keyed with the secret after "whsec_".
+export const newHookSecret = () => 'whsec_' + randomBytes(24).toString('base64');
+export function signHook(secret, id, timestamp, body) {
+  const key = Buffer.from(String(secret).replace(/^whsec_/, ''), 'base64');
+  return 'v1,' + createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64');
+}
+
+// id stays the same when a message is sent again, so the receiver can drop repeats.
+export async function postHook(url, { text, link, event }, { secret = '', id = 'msg_' + randomBytes(12).toString('hex') } = {}) {
   const kind = hookKind(url);
   // Check where the name points right before sending, so a public name can't be switched to an inside address.
   if (process.env.WEBHOOK_ALLOW_HTTP !== '1') {
@@ -111,7 +121,13 @@ export async function postHook(url, { text, link, event }) {
       }],
     };
   } else body = { text, link, event };
-  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000), redirect: 'error' });
+  const raw = JSON.stringify(body);
+  const headers = { 'content-type': 'application/json' };
+  if (secret) {
+    const ts = String(Math.floor(Date.now() / 1000));
+    Object.assign(headers, { 'webhook-id': id, 'webhook-timestamp': ts, 'webhook-signature': signHook(secret, id, ts, raw) });
+  }
+  const res = await fetch(url, { method: 'POST', headers, body: raw, signal: AbortSignal.timeout(10_000), redirect: 'error' });
   if (!res.ok) throw new Error(`Webhook answered ${res.status}`);
 }
 
@@ -121,7 +137,7 @@ export function describeMove(m, who) {
   const say = (s) => s + (m.comment ? `: ${String(m.comment).slice(0, 300)}` : '');
   if (m.kind === 'created') return say(`${who} added ${t} to ${STATUS_NAMES[m.to] || 'the board'}`);
   if (m.kind === 'move') return say(`${who} moved ${t} from ${STATUS_NAMES[m.from] || m.from} to ${STATUS_NAMES[m.to] || m.to}`);
-  if (m.kind === 'note') return `${who} commented on ${t}: ${String(m.comment || '').slice(0, 300)}`;
+  if (m.kind === 'note') return `${who} ${m.re ? 'replied to a comment on' : 'commented on'} ${t}: ${String(m.comment || '').slice(0, 300)}`;
   if (m.kind === 'priority') return say(`${who} changed the priority of ${t} to ${m.pTo || 'none'}`);
   if (m.kind === 'edit') return say(`${who} updated ${t}${m.changes ? ` (${String(m.changes).slice(0, 200)})` : ''}`);
   return '';

@@ -131,6 +131,19 @@
     },
   };
 
+  // Who else is here: the server gives this page's live connection an id (op 'hello'); the page says which
+  // card it has open with window.TB_HERE(cardId), and everyone's list arrives as a 'tb:here' event.
+  let sid = '', hereCard = '';
+  function sendHere() {
+    if (sid) api('POST', `/api/boards/${boardId}/here`, { sid, card: hereCard }).catch(() => {});
+  }
+  window.TB_HERE = (card) => {
+    card = card || '';
+    if (card === hereCard) return;
+    hereCard = card;
+    sendHere();
+  };
+
   function listen() {
     let broken = false;
     const es = new EventSource(`/api/boards/${boardId}/stream`);
@@ -149,9 +162,12 @@
       if (ev.op === 'gone') { location.href = '/?gone=1'; return; }
       if (ev.op === 'removed') { es.close(); location.href = '/'; return; }
       if (ev.op === 'notify') { window.dispatchEvent(new CustomEvent('tb:notify')); return; }
+      if (ev.op === 'hello') { sid = ev.sid; if (hereCard) sendHere(); return; }
+      if (ev.op === 'here') { window.dispatchEvent(new CustomEvent('tb:here', { detail: ev.people || [] })); return; }
       if (ev.op === 'board') {
         const areasChanged = JSON.stringify(ev.board.areas) !== JSON.stringify(window.__BOARD.areas);
         window.__BOARD.name = ev.board.name;
+        if (ev.board.rules) window.__BOARD.rules = ev.board.rules;
         if (areasChanged) { location.reload(); return; }
         window.dispatchEvent(new CustomEvent('tb:board'));
         return;

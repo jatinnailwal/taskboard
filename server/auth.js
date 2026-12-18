@@ -61,15 +61,39 @@ export function readCookie(req, name) {
   return '';
 }
 
-// At most `max` attempts per key in a sliding window.
+// At most `max` attempts per key in a sliding window. A refused attempt isn't counted, so trying again
+// while refused doesn't push the wait further out.
 export function limiter(max, windowMs) {
   const hits = new Map();
   return (key) => {
     const now = Date.now();
     const list = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < windowMs)) hits.delete(k);
+    if (list.length >= max) { hits.set(key, list); return false; }
     list.push(now);
     hits.set(key, list);
-    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < windowMs)) hits.delete(k);
-    return list.length <= max;
+    return true;
+  };
+}
+
+// Counts only failures (wrong passwords). `wait(key)` is the milliseconds until the key may try again
+// (0 = now); `fail(key)` records a failure; `clear(key)` forgets them, after a successful sign-in.
+export function failLimiter(max, windowMs) {
+  const hits = new Map();
+  const live = (key, now) => (hits.get(key) || []).filter((t) => now - t < windowMs);
+  return {
+    wait(key) {
+      const now = Date.now();
+      const list = live(key, now);
+      return list.length >= max ? list[list.length - max] + windowMs - now : 0;
+    },
+    fail(key) {
+      const now = Date.now();
+      const list = live(key, now);
+      list.push(now);
+      hits.set(key, list);
+      if (hits.size > 5000) for (const [k] of hits) if (!live(k, now).length) hits.delete(k);
+    },
+    clear(key) { hits.delete(key); },
   };
 }

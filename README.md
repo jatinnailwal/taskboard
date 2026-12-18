@@ -9,12 +9,14 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 - Paste notes: paste a list (or, with AI on, meeting notes, an email or a photo of handwritten notes) and pick which cards to keep.
 - A weekly update drafted from what moved on the board, and a reminder message drafted for any card that is waiting on someone.
 - Ask about this board: the speech-bubble button (or `A`) opens a panel where anyone on the board, view-only people too, can ask in their own words, such as "What is overdue?", "What is Sara working on?" or "Why is the contract card on hold?". Answers come from the board's cards, comments and history, and link to the cards they are about. Follow-up questions keep the conversation. The bot only reads; it can't change anything. Without AI set up, it shows the cards that match your words instead. Each question counts toward the workspace's monthly AI allowance.
-- Files on cards: add them with a button, by dragging them in, or by pasting a screenshot. Pictures show as previews, and cards show a paperclip count.
-- Keyboard shortcuts: press `?` on a board to see them. `N` adds a card, `/` searches, `A` asks about the board, `1` to `6` switch views.
+- Files on cards: add them with a button, by dragging them in, or by pasting a screenshot. Pictures show as previews, and cards show a paperclip count. Adding a file with the same name again makes it the new version; earlier versions stay one click away. A comment can carry its own files (Attach files, next to Send), so the proof sits with what was said about it.
+- Keyboard shortcuts: press `?` on a board to see them. `N` adds a card, `/` searches cards and their comments, `A` asks about the board, `1` to `6` switch views.
+- Due dates can have a time. A card turns overdue once that time has passed, so same-day hand-offs show up as late. Cards can also be flagged as idle after a number of hours (Board rules), for work that should move within the day.
+- The in-progress limit counts each person's cards, so a team isn't warned because of the sum of everyone's work. Board rules can switch it to one number for the whole board.
 - Light, dark, or match your device: choose under Appearance in your account menu.
 
 **Teams**
-- Sign-in, workspaces, invite links, a "Forgot your password?" email link (when email is set up), and three roles: admins, people who can edit, and people who can only view.
+- Sign-in, workspaces, invite links (only wrong passwords count toward the sign-in limit, per account, so a team on one network isn't locked out together), a "Forgot your password?" email link (when email is set up), and three roles: admins, people who can edit, and people who can only view.
 - Card owners and a "My cards" filter.
 - Search across all your boards from the home page (press `/`). It looks in titles, notes, next actions, checklists and comments, puts title matches first, and highlights the words it found.
 - "My cards" on the home page: your open cards from every board, grouped into overdue, due today, in progress, waiting on others and due this week.
@@ -22,6 +24,9 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 - "Since you were last here": after a few hours away, a board shows a short summary of what your teammates changed.
 - Getting started: new workspaces see three first steps and can add an example board whose cards show how everything works.
 - Live updates: everyone with the board open sees changes as they happen.
+- Who's here: the faces of teammates who have the board open sit in the header, and a card shows who else has it open, so two people don't change it at once.
+- Board rules everyone must follow, set by workspace admins and checked by the server for every save: finish the checklist before completing, give started work an owner, and approval before a card is completed. With approvals on, members ask; admins see **Waiting for approval** and approve the card or send it back, and the person who asked hears the answer in their bell. Asking needs a finished checklist too, and unticking a step takes the request back.
+- Replies: answer a comment on a card and the reply sits under it. The person who wrote the comment, and others who replied, hear about it in their bell.
 
 **Moving from Trello or Jira**
 - Import a Trello board (JSON export) or Jira issues (CSV export) when you create a board. Lists, labels, people, dates, checklists, comments and epics come across.
@@ -30,7 +35,7 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 - A morning email on work days, sent only when cards need you.
 - An email when someone gives you a card.
 - Slack direct messages for everything in your bell: a card given to you, comments and moves on your cards, and @mentions.
-- Teams and Slack updates for each board.
+- Teams and Slack updates for each board, and signed webhooks for your own apps.
 - A private address for adding cards from Power Automate, Zapier or forwarded email.
 - It can be installed on a phone or desktop like an app.
 
@@ -39,6 +44,7 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 - An audit log with CSV export.
 - A list of your signed-in devices, with sign-out for each one or for all the others.
 - Health checks, a status page for monitoring tools, a reference number on every request, and JSON logs.
+- A Server health page in the app for the people who run the server.
 - Email, webhook and Slack messages that fail are tried again for about 15 minutes, and survive a restart.
 - An admin page showing usage and invite links.
 - A monthly AI allowance per workspace.
@@ -81,6 +87,8 @@ This starts the app on http://localhost:3000 with a separate sample database in 
 
 There are two boards with cards in every column: an epic with sub-tasks, overdue, repeating and idle cards, comments and history, attached files, ideas with a sketch, and a card that came in by email. Sign in as two people in different browsers to watch changes arrive live.
 
+The AI gives sample answers here. To try real answers on this data (the Ask panel, paste notes, the weekly update), put `OPENROUTER_API_KEY` (or `ANTHROPIC_API_KEY`) in `.env` and run `npm run sample -- --real-ai`. With the free model this costs nothing.
+
 `python test/sample_check.py` loads the same data into a temporary copy and checks it in a browser. It checks that every card shows in the right column, that cards move by dragging and from the card itself, that moves are saved and reach teammates live, and that view-only people can't move anything.
 
 ## A preview without a server
@@ -98,8 +106,11 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 | `APP_NAME` | Name shown in the app | `Taskboard` |
 | `DB_FILE` | Where the database file lives | `./data/taskboard.db` |
 | `SIGNUP` | `invite`: only the first account, then invite links. `open`: anyone can sign up and gets their own workspace | `invite` |
-| `ANTHROPIC_API_KEY` | Turns on the AI features. Each use is billed to this key | off |
-| `AI_MODEL` | Model for the AI features | `claude-sonnet-5-5` |
+| `OPENROUTER_API_KEY` | Turns on the AI features through [OpenRouter](https://openrouter.ai), with open-source models (see "AI" below) | off |
+| `ANTHROPIC_API_KEY` | Turns on the AI features with Claude, through the Anthropic API instead. Each use is billed to this key | off |
+| `AI_PROVIDER` | `openrouter` or `anthropic`, when both keys are set | OpenRouter |
+| `AI_MODEL` | Model for the AI features. On OpenRouter, a model name such as `z-ai/glm-5.3:free` | `nvidia/nemotron-3.5-super-vl:free` on OpenRouter, `claude-sonnet-5-5` on Anthropic |
+| `OPENROUTER_ALLOW_TRAINING` | `1` lets OpenRouter use hosts that may keep and learn from what they are sent. Free models may need it | off |
 | `ASK_MAX_CHARS` | Most board text sent with one question. Bigger boards send open cards, the cards the question is about and the newest history first | `200000` |
 | `AI_MONTHLY_LIMIT` | Default monthly AI requests per workspace. Admins can set their own | no limit |
 | `EMAIL_PROVIDER` | `resend`, `postmark`, or `log` (print instead of sending) | off |
@@ -119,6 +130,7 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 | `BACKUP_DIR` | Where backups go | `data/backups` |
 | `COOKIE_SECURE` | Set to `1` when serving over HTTPS behind a proxy that doesn't send `x-forwarded-proto` | off |
 | `STATUS_TOKEN` | A secret of 16 or more characters. Turns on `GET /api/status` for monitoring tools (see below) | off |
+| `SERVER_ADMINS` | Emails (comma-separated) of the people who run this server. They see **Server health** on the home page | the first account made |
 | `LOG_FORMAT` | `json` writes each log line as one JSON object, for log collectors | readable lines |
 | `LOG_REQUESTS` | `1` logs every request with its status, time taken and reference | off |
 | `TRUST_PROXY` | Set to `1` when the app runs behind a proxy or host that sets `x-forwarded-for`. Then the sign-in limit and activity log use each person's real address. Leave it off when people reach the app directly, or they could fake their address | off |
@@ -133,9 +145,35 @@ Set these as environment variables, or copy `.env.example` to `.env`. All are op
 
 Choose whether to send every change or only new and finished cards. **Send a test** checks the connection.
 
+**Other webhooks (your own app, Zapier, Power Automate).** Any other address gets JSON: `{"text": "...", "link": "...", "event": "move"}`. Each message is signed in the [Standard Webhooks](https://www.standardwebhooks.com) format, so the receiving app can check that it really came from your board and wasn't changed:
+- When you add the address, the board settings show a **signing secret** (`whsec_...`) once. Copy it into the receiving app. **New signing secret** replaces it; the old one stops working at once. Addresses added before signing existed show **Make a signing secret**.
+- Each message has the headers `webhook-id`, `webhook-timestamp` (seconds) and `webhook-signature` (`v1,` and a base64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<body>`, keyed with the part of the secret after `whsec_`, base64-decoded).
+- The receiver should reject messages whose timestamp is more than 5 minutes off, and ignore a `webhook-id` it has already seen: a message that is sent again after a failure keeps its id.
+- The Standard Webhooks libraries (JavaScript, Python, Go, PHP and others) do these checks for you. In plain Node:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+function fromTaskboard(secret, headers, rawBody) {
+  const id = headers['webhook-id'], ts = headers['webhook-timestamp'];
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const want = 'v1,' + createHmac('sha256', Buffer.from(secret.replace(/^whsec_/, ''), 'base64')).update(`${id}.${ts}.${rawBody}`).digest('base64');
+  const got = String(headers['webhook-signature'] || '').split(' ').find((s) => s.length === want.length) || '';
+  return got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
+}
+```
+
+**AI.** The AI features (paste notes, the weekly update, idea suggestions, Ask about this board) are off until you add a key. The simplest is a free open-source model through OpenRouter:
+1. Make an account at [openrouter.ai](https://openrouter.ai) and create an API key (Keys). A separate account just for Taskboard keeps it apart from your own.
+2. Put `OPENROUTER_API_KEY=...` in `.env` and restart. The default model is `nvidia/nemotron-3.5-super-vl:free`: open source, free, and it reads photos.
+
+Things to know about free models:
+- **Limits.** OpenRouter allows free models only a limited number of requests a day. When it runs out, people see "The AI has reached its limit for now". Adding a little credit to the account raises the limit; a paid model (set `AI_MODEL`) removes it.
+- **Your data.** Each request sends board text (cards and comments) to the model's host. Taskboard asks OpenRouter for hosts that don't keep it. Hosts of free models often do keep it and may learn from it; if no host of the model promises otherwise, people see a message naming `OPENROUTER_ALLOW_TRAINING`. Set it to `1` only if that's acceptable for what your team writes on its boards. Your OpenRouter account has privacy settings that can also block such hosts.
+- **Switching later.** Change `AI_MODEL` to any model on OpenRouter, or set `ANTHROPIC_API_KEY` (and `AI_PROVIDER=anthropic`) to use Claude. Nothing else changes.
+
 **Slack direct messages.** Each person gets a private Slack message for everything that reaches their bell: a card given to them, a comment on or move of one of their cards, and @mentions. Never for things they did themselves. This is separate from the channel webhooks above.
-1. Go to [api.slack.com/apps](https://api.slack.com/apps), **Create New App**, **From scratch**, and pick your Slack workspace.
-2. Under **OAuth & Permissions**, add the bot scopes `chat:write`, `users:read` and `users:read.email`.
+1. Go to [api.slack.com/apps](https://api.slack.com/apps), **Create New App**, **From a manifest**, pick your Slack workspace, and paste [docs/slack-app-manifest.yml](docs/slack-app-manifest.yml). It sets everything below. (Or choose **From scratch** and, under **OAuth & Permissions**, add the bot scopes `chat:write`, `users:read` and `users:read.email`.)
+2. The bot can only send messages and look people up by email. It can't read messages or channels.
 3. **Install to Workspace** (a Slack admin may need to approve it), then copy the **Bot User OAuth Token** (`xoxb-…`).
 4. Set `SLACK_BOT_TOKEN` to it and restart the app. Also set `PUBLIC_URL`, so the "Open the card" button in each message leads to your app.
 
@@ -190,11 +228,14 @@ The app is one Node process with a SQLite file. Any host that keeps a file on a 
   docker build -t taskboard .
   docker run -d -p 3000:3000 -v taskboard-data:/data taskboard
   ```
+- **AWS EC2:** a step-by-step guide, with HTTPS, backups to S3 and monitoring, is in [docs/deploy-aws-ec2.md](docs/deploy-aws-ec2.md).
 - **Render, Railway or Fly.io:** deploy from this repository with `npm start` as the start command. Attach a persistent disk or volume and set `DB_FILE` to a path on it, for example `/data/taskboard.db`. Without a persistent disk, the data is lost on every deploy.
 
 Run a single instance. Live updates and sign-in hand-offs are kept inside that one process.
 
 **Health checks and monitoring.** Point your load balancer or uptime monitor at `/healthz` (the app answers) or `/readyz` (it can also use its database). For more detail, set `STATUS_TOKEN` and call `GET /api/status` with the header `Authorization: Bearer <STATUS_TOKEN>`. It returns the version, uptime, memory, database size, counts, live connections, backups, and messages waiting to be sent or failed. A growing `queue.waiting` or any `queue.failed` means email, webhooks or Slack aren't getting through.
+
+The same details are on the home page under **Server health**, for the people in `SERVER_ADMINS` (without it, the person who made the first account). It says in plain words what needs attention, lists messages that could not be sent with the reason, and has a button to send them again. Other people don't see the button, and the page answers them with "not found".
 
 **Logs and support.** Every response carries an `x-request-id` header (a proxy's own id is kept). When something goes wrong on the server, the person sees a reference such as `3f9a1c2b7d10`, and the same reference is in the log line, so support can find exactly what happened. Set `LOG_FORMAT=json` for log collectors.
 
@@ -244,7 +285,7 @@ server/events.js    one place where changes are announced; alerts, webhooks and 
 server/queue.js     sending email, webhooks and Slack messages, with retries
 server/log.js       log lines (readable or JSON)
 server/files.js     storing card attachments on disk
-server/ai.js        optional Anthropic API calls, with a mock mode for tests
+server/ai.js        optional AI calls (OpenRouter or Anthropic), with a mock mode for tests
 server/ask.js       the board text that "Ask about this board" answers from
 server/admin.js     command-line admin tasks
 public/index.html   sign-in, boards, people, admin page

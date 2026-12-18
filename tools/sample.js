@@ -7,13 +7,28 @@
 //
 // The sample lives in its own folder (data/sample), filled fresh on every run. Your real database is not touched.
 // SAMPLE_DIR and PORT change the folder and the port. Dates are relative to today, so "overdue" and "due today" stay true.
-import { rmSync, mkdirSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { rmSync, mkdirSync, existsSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, crc32 } from 'node:zlib';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const DIR = resolve(process.env.SAMPLE_DIR || join(ROOT, 'data', 'sample'));
+// --real-ai: real AI answers on the sample data, with the AI settings from .env (OPENROUTER_API_KEY or ANTHROPIC_API_KEY,
+// and AI_PROVIDER, AI_MODEL, OPENROUTER_ALLOW_TRAINING if set). Paid models bill each AI request to that key.
+const REAL_AI = process.argv.includes('--real-ai');
+if (REAL_AI) {
+  let file = {};
+  try { file = parseEnv(readFileSync(join(ROOT, '.env'), 'utf8')); } catch { /* no .env */ }
+  for (const k of ['OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'AI_PROVIDER', 'AI_MODEL', 'OPENROUTER_ALLOW_TRAINING']) {
+    if (!process.env[k] && file[k]) process.env[k] = file[k];
+  }
+  if (!process.env.OPENROUTER_API_KEY && !process.env.ANTHROPIC_API_KEY) {
+    console.error('--real-ai needs an AI key. Add OPENROUTER_API_KEY=... (or ANTHROPIC_API_KEY=...) to the .env file, then run this again.');
+    process.exit(1);
+  }
+}
 const PORT = Number(process.env.PORT || 3000);
 const BASE = `http://localhost:${PORT}`;
 const SEED_ONLY = process.argv.includes('--seed-only');
@@ -38,10 +53,11 @@ writeFileSync(join(DIR, MARK), 'Made by tools/sample.js. Deleted and filled agai
 
 Object.assign(process.env, {
   DB_FILE: join(DIR, 'taskboard.db'), FILES_DIR: join(DIR, 'files'), BACKUP_DIR: join(DIR, 'backups'),
-  PORT: String(PORT), PUBLIC_URL: BASE, SIGNUP: 'invite', AI_MOCK: '1', EMAIL_PROVIDER: 'log',
+  PORT: String(PORT), PUBLIC_URL: BASE, SIGNUP: 'invite', AI_MOCK: REAL_AI ? '' : '1', EMAIL_PROVIDER: 'log',
   NODE_ENV: 'test', // no "[email]" lines while filling; switched back on once the data is in
 });
 const { server } = await import('../server/index.js');
+const { aiLabel } = await import('../server/ai.js');
 
 /* ---------- dates relative to today ---------- */
 const pad = (n) => String(n).padStart(2, '0');
@@ -154,7 +170,7 @@ async function seed() {
   ];
   await sara('PUT', `/api/boards/${team}/docs/ideas/idea-pipeline`, { title: 'Bookings pipeline view', text: 'One page per region: bookings so far, forecast to month end, and the deals at risk in red.', strokes: sketch, w: 1200, h: 700, status: 'new', taskIds: [], createdAt: at(-2, 10), updatedAt: at(-2, 10) });
   await omar('PUT', `/api/boards/${team}/docs/ideas/idea-churn`, { title: 'Churn early-warning score', text: 'Score each account weekly on logins, tickets and late payments, and flag the riskiest to account managers.', strokes: [], w: 1200, h: 700, status: 'tasked', taskIds: ['churn'], createdAt: at(-9, 14), updatedAt: at(-7, 9) });
-  await sam('PUT', `/api/boards/${team}/docs/meta/settings`, { wip: 3, stale: 14, rules: {} });
+  await sam('PUT', `/api/boards/${team}/docs/meta/settings`, { wip: 1, wipEach: true, stale: 14, rules: {} });
 
   // a card that came in by email, through the board's intake address
   const inbox = await sam('POST', `/api/boards/${team}/inbox`, {});
@@ -198,6 +214,6 @@ Open ${BASE} and sign in with any of these. The password for all of them is: ${P
   priya@example.com   Priya Nair    Can only view
 
 Boards: "Team board" (${made.boards.team}) and "Website launch" (${made.boards.web}).
-AI gives sample answers and emails are printed here instead of sent.`);
+${REAL_AI ? `AI is real (${aiLabel()}).` : 'AI gives sample answers (add --real-ai to use your AI key).'} Emails are printed here instead of sent.`);
 if (SEED_ONLY) { server.closeAllConnections(); server.close(); }
 else console.log('\nPress Ctrl+C to stop. Running "npm run sample" again starts over with fresh data.');

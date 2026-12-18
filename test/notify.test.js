@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { createHmac } from 'node:crypto';
 
 process.env.DB_FILE = ':memory:';
 process.env.EMAIL_PROVIDER = 'log';
@@ -16,7 +17,7 @@ const received = [];
 const hookServer = http.createServer((req, res) => {
   let b = '';
   req.on('data', (c) => (b += c));
-  req.on('end', () => { received.push(JSON.parse(b)); res.end('ok'); });
+  req.on('end', () => { received.push(Object.assign(JSON.parse(b), { _headers: req.headers, _raw: b })); res.end('ok'); });
 });
 before(async () => {
   await new Promise((r) => server.listen(0, r));
@@ -88,6 +89,42 @@ test('board activity goes to a webhook; only admins manage webhooks', async () =
   const t = await ana('POST', `/api/boards/${boardId}/hooks/${list.data.hooks[0].id}/test`, {});
   assert.equal(t.status, 200);
   assert.ok(await until(() => received.some((r) => r.event === 'test')));
+});
+
+// What a receiving app does (Standard Webhooks): HMAC-SHA256 of "id.timestamp.body" with the secret after "whsec_".
+function verify(secret, r) {
+  const h = r._headers;
+  const want = createHmac('sha256', Buffer.from(secret.slice(6), 'base64')).update(`${h['webhook-id']}.${h['webhook-timestamp']}.${r._raw}`).digest('base64');
+  return h['webhook-signature'] === 'v1,' + want;
+}
+
+test('webhook messages are signed with a secret shown once; admins can replace it', async () => {
+  const add = await ana('POST', `/api/boards/${boardId}/hooks`, { url: hookBase + '/signed' });
+  assert.match(add.data.secret, /^whsec_[A-Za-z0-9+/]{32}$/);
+  const list = await ana('GET', `/api/boards/${boardId}/integrations`);
+  const h = list.data.hooks[list.data.hooks.length - 1];
+  assert.ok(h.signed && !JSON.stringify(list.data).includes('whsec_'), 'the list says it is signed but never shows the secret');
+
+  const n = received.length;
+  assert.equal((await ana('POST', `/api/boards/${boardId}/hooks/${h.id}/test`, {})).status, 200);
+  assert.ok(await until(() => received.length > n));
+  const msg = received[received.length - 1];
+  assert.ok(verify(add.data.secret, msg), 'the signature checks out with the secret');
+  assert.match(msg._headers['webhook-id'], /^msg_/);
+  assert.ok(Math.abs(Number(msg._headers['webhook-timestamp']) - Date.now() / 1000) < 60);
+  assert.ok(!verify('whsec_' + Buffer.alloc(24).toString('base64'), msg), 'a wrong secret does not');
+
+  // Only admins make a new secret; the old one stops working.
+  assert.equal((await ben('POST', `/api/boards/${boardId}/hooks/${h.id}/secret`, {})).status, 403);
+  assert.equal((await ana('POST', `/api/boards/${boardId}/hooks/nope/secret`, {})).status, 404);
+  const again = await ana('POST', `/api/boards/${boardId}/hooks/${h.id}/secret`, {});
+  assert.notEqual(again.data.secret, add.data.secret);
+  const m = received.length;
+  await ana('POST', `/api/boards/${boardId}/hooks/${h.id}/test`, {});
+  assert.ok(await until(() => received.length > m));
+  const next = received[received.length - 1];
+  assert.ok(verify(again.data.secret, next) && !verify(add.data.secret, next));
+  await ana('DELETE', `/api/boards/${boardId}/hooks/${h.id}`);
 });
 
 test('webhook addresses inside the network are refused in normal mode', async () => {

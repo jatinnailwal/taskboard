@@ -7,16 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { openDb, tx } from './db.js';
 import {
   COOKIE, newId, token, sha256, hashPassword, checkPassword, createSession, sessionUser,
-  endSession, sessionCookie, readCookie, limiter,
+  endSession, sessionCookie, readCookie, limiter, failLimiter,
 } from './auth.js';
-import { aiEnabled, askJson, askBoard } from './ai.js';
+import { aiEnabled, aiLabel, askJson, askBoard } from './ai.js';
 import { boardContext, ASK_RULES, localDate } from './ask.js';
 import { filesDir, maxFileMb, storageLimitMb, blobPath, blockedName, serveType, isImage, cleanName, receive, removeBlob, backupBlobs } from './files.js';
 import { createReadStream } from 'node:fs';
 import { ssoConfig, startUrl as ssoStart, finish as ssoFinish } from './sso.js';
 import { existsSync, readdirSync, unlinkSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { emailEnabled, sendEmail, emailLayout, checkHookUrl, hookKind, postHook, describeMove, isMajor, publicUrl, STATUS_NAMES } from './notify.js';
+import { emailEnabled, sendEmail, emailLayout, checkHookUrl, hookKind, postHook, newHookSecret, describeMove, isMajor, publicUrl, STATUS_NAMES } from './notify.js';
 import { exampleDocs } from './example.js';
 import { slackEnabled, sendSlack } from './slack.js';
 import { on, emit } from './events.js';
@@ -120,6 +120,11 @@ const ipOf = (req) => {
 // and control characters, which browsers drop (so "/\t/x" would become "//x").
 export const localPath = (p) => (/^\/(?![/\\])[^\\\x00-\x1f\x7f]*$/.test(String(p)) ? String(p) : '/');
 const loginLimit = limiter(20, 15 * 60_000);
+// Sign-in counts only wrong passwords: per account, and (higher, so a team behind one address isn't locked
+// out together) per network address. A successful sign-in clears the account's count.
+const failByEmail = failLimiter(8, 15 * 60_000);
+const failByIp = failLimiter(40, 15 * 60_000);
+const minutes = (ms) => Math.max(1, Math.ceil(ms / 60_000));
 const sessMeta = (req, via) => ({ ua: req.headers['user-agent'], ip: ipOf(req), via });
 const aiLimit = limiter(60, 60 * 60_000);
 
@@ -151,7 +156,42 @@ function boardFor(id, user, min = 'viewer') {
   const role = needRole(b.workspace_id, user, min);
   return { ...b, areas: JSON.parse(b.areas), role };
 }
-const boardOut = (b) => ({ id: b.id, name: b.name, areas: typeof b.areas === 'string' ? JSON.parse(b.areas) : b.areas, workspaceId: b.workspace_id });
+const boardOut = (b) => ({ id: b.id, name: b.name, areas: typeof b.areas === 'string' ? JSON.parse(b.areas) : b.areas, workspaceId: b.workspace_id, rules: boardRules(b) });
+
+/* ---------- board rules: checked here on every card write, so no page, app or script gets around them ---------- */
+// checklist: no completing with unticked steps. owner: no In progress without an owner.
+// approve: only workspace admins complete cards; others ask, and an admin approves or sends it back.
+const RULE_KEYS = ['checklist', 'owner', 'approve'];
+export function boardRules(b) {
+  let r = {};
+  try { r = JSON.parse(b.rules || '{}') || {}; } catch { /* keep none */ }
+  return Object.fromEntries(RULE_KEYS.map((k) => [k, r[k] === true]));
+}
+const isApprover = (b, user) => ROLES[roleIn(b.workspace_id, user.id)] >= ROLES.admin;
+function checkRules(b, card, before, user) {
+  const r = boardRules(b);
+  if (card.approval && typeof card.approval === 'object') {
+    // A request to complete: recorded as the person who sent it (admins may put one back, as an undo does).
+    if (!isApprover(b, user) && (!before || !before.approval || before.approval.by !== card.approval.by)) card.approval = { to: 'done', by: user.id, at: String(card.approval.at || new Date().toISOString()).slice(0, 30) };
+  } else if (card.approval) card.approval = null;
+  if (!card.approval && before && before.approval && before.approval.by !== user.id && !isApprover(b, user)) {
+    fail(403, 'Only an admin, or the person who asked, can withdraw a request for approval.');
+  }
+  const openSteps = r.checklist && Array.isArray(card.checklist) && card.checklist.some((s) => s && typeof s === 'object' && !s.d);
+  if (card.approval && openSteps) {
+    // Asking to complete a card counts as completing it; unticking a step afterwards takes the request back.
+    if (!before || !before.approval) fail(409, "Tick off every checklist step before asking for approval. This board's rules ask for it.");
+    card.approval = null;
+  }
+  if (before && before.status === card.status) return;
+  const to = card.status;
+  if (to === 'done' && openSteps) {
+    fail(409, "Tick off every checklist step before completing this card. This board's rules ask for it.");
+  }
+  if (to === 'doing' && r.owner && !card.assignee) fail(409, "Give this card an owner before moving it to In progress. This board's rules ask for it.");
+  if (to === 'done' && r.approve && !isApprover(b, user)) fail(409, 'Completing cards on this board needs approval from an admin. Ask for approval instead.');
+  if (to === 'done' && card.approval) card.approval = null;
+}
 
 /* ---------- audit log: who did what, for workspace admins ---------- */
 const auditStmt = db.prepare('INSERT INTO audit(at,workspace_id,user_id,user_name,action,target,detail,ip) VALUES(?,?,?,?,?,?,?,?)');
@@ -202,6 +242,7 @@ function meData(user) {
         start: firstSteps(w.id, members.length),
       };
     }),
+    serverAdmin: isServerAdmin(user),
   };
 }
 
@@ -223,9 +264,25 @@ function endStreams(match) {
       if (!match(res)) continue;
       set.delete(res);
       res.end(`data: ${JSON.stringify({ op: 'removed' })}\n\n`);
+      herePing(boardId);
     }
     if (!set.size) streams.delete(boardId);
   }
+}
+// Who has the board open, and which card each person has open. Sent to everyone on the board,
+// a moment after a change so a burst of changes makes one message. Only people who can see the board get it.
+const hereTimers = new Map();
+function herePing(boardId) {
+  if (hereTimers.has(boardId)) return;
+  hereTimers.set(boardId, setTimeout(() => {
+    hereTimers.delete(boardId);
+    const people = new Map();
+    for (const res of streams.get(boardId) || []) {
+      const p = people.get(res.tbUser);
+      if (!p || (res.tbCardAt || 0) > p.at) people.set(res.tbUser, { id: res.tbUser, card: res.tbCard || '', at: res.tbCardAt || 0 });
+    }
+    broadcast(boardId, { op: 'here', people: [...people.values()].map(({ id, card }) => ({ id, card })) });
+  }, Number(process.env.HERE_DELAY_MS ?? 300)));
 }
 
 /* ---------- routes ---------- */
@@ -284,13 +341,20 @@ route('POST', '/api/auth/signup', async ({ req, body }) => {
 }, { public: true });
 
 route('POST', '/api/auth/login', ({ req, body }) => {
-  if (!loginLimit(ipOf(req))) fail(429, 'Too many attempts. Wait a few minutes and try again.');
   const email = String(body.email || '').trim().toLowerCase();
+  const ip = ipOf(req);
+  const byEmail = failByEmail.wait(email);
+  if (byEmail) fail(429, `Too many wrong passwords for this account. Try again in ${minutes(byEmail)} min, or reset your password.`);
+  const byIp = failByIp.wait(ip);
+  if (byIp) fail(429, `Too many wrong passwords from this network. Try again in ${minutes(byIp)} min.`);
   const u = q.userByEmail.get(email);
   if (!u || !checkPassword(String(body.password || ''), u.pass)) {
+    failByEmail.fail(email);
+    failByIp.fail(ip);
     if (u) audit(req, '*', u, 'Failed sign-in attempt', email);
     fail(401, 'That email and password don\'t match.');
   }
+  failByEmail.clear(email);
   audit(req, '*', u, 'Signed in', email);
   const raw = createSession(db, u.id, sessMeta(req, 'password'));
   return { body: { ok: true }, headers: { 'set-cookie': sessionCookie(raw, secureReq(req)) } };
@@ -505,9 +569,20 @@ route('PATCH', '/api/boards/:id', ({ req, user, params, body }) => {
   const name = body.name !== undefined ? str(body.name, 60, 'Board name') : b.name;
   const areas = body.areas !== undefined ? cleanAreas(body.areas) : b.areas;
   db.prepare('UPDATE boards SET name=?,areas=? WHERE id=?').run(name, JSON.stringify(areas), b.id);
-  broadcast(b.id, { op: 'board', board: { id: b.id, name, areas } });
+  broadcast(b.id, { op: 'board', board: { id: b.id, name, areas, rules: boardRules(b) } });
   audit(req, b.workspace_id, user, 'Changed board settings', name);
   return { ok: true, areas };
+});
+route('PUT', '/api/boards/:id/rules', ({ req, user, params, body }) => {
+  const b = boardFor(params.id, user);
+  needRole(b.workspace_id, user, 'admin');
+  if (!isObj(body)) fail(400, 'Expected an object.');
+  const rules = Object.fromEntries(RULE_KEYS.map((k) => [k, body[k] === true]));
+  db.prepare('UPDATE boards SET rules=? WHERE id=?').run(JSON.stringify(rules), b.id);
+  broadcast(b.id, { op: 'board', board: { id: b.id, name: b.name, areas: b.areas, rules } });
+  const on = RULE_KEYS.filter((k) => rules[k]);
+  audit(req, b.workspace_id, user, 'Changed board rules', `${b.name}: ${on.length ? on.join(', ') : 'none'}`);
+  return { rules };
 });
 route('DELETE', '/api/boards/:id', ({ req, user, params }) => {
   const b = q.board.get(params.id);
@@ -527,12 +602,15 @@ function docPath(params) {
 function saveDoc(b, col, id, data, user, src) {
   if (!isObj(data)) fail(400, 'Expected an object.');
   data._by = user.id;
+  const before = q.doc.get(b.id, col, id);
+  const was = before ? JSON.parse(before.data) : null;
+  let changed = false;
+  if (col === 'cards') { const sent = JSON.stringify(data.approval ?? null); checkRules(b, data, was, user); changed = JSON.stringify(data.approval ?? null) !== sent; }
   const json = JSON.stringify(data);
   if (json.length > (MAX_DOC[col] || MAX_DOC.default)) fail(413, 'That is too large to save.');
-  const before = q.doc.get(b.id, col, id);
   q.putDoc.run(b.id, col, id, json, Date.now(), user.id);
-  broadcast(b.id, { op: 'set', col, id, data, src });
-  afterSave(b, col, id, data, before ? JSON.parse(before.data) : null, user);
+  broadcast(b.id, { op: 'set', col, id, data, src: changed ? undefined : src });
+  afterSave(b, col, id, data, was, user);
 }
 route('GET', '/api/boards/:id/docs', ({ user, params }) => {
   const b = boardFor(params.id, user);
@@ -579,13 +657,27 @@ route('GET', '/api/boards/:id/stream', ({ user, params, req, res }) => {
   res.tbUser = user.id;
   res.tbWs = b.workspace_id;
   res.tbSess = sha256(readCookie(req, COOKIE));
+  res.tbSid = token(12);
+  res.write(`data: ${JSON.stringify({ op: 'hello', sid: res.tbSid })}\n\n`);
   if (!streams.has(b.id)) streams.set(b.id, new Set());
   streams.get(b.id).add(res);
+  herePing(b.id);
   req.on('close', () => {
     const set = streams.get(b.id);
     if (set) { set.delete(res); if (!set.size) streams.delete(b.id); }
+    herePing(b.id);
   });
   return { stream: true };
+});
+// The page says which card it has open ('' for none). sid is the id its live connection was given.
+route('POST', '/api/boards/:id/here', ({ user, params, body }) => {
+  const b = boardFor(params.id, user);
+  const card = String(body.card || '');
+  if (card && !ID_RE.test(card)) fail(400, 'Bad id.');
+  const res = [...(streams.get(b.id) || [])].find((r) => r.tbSid === String(body.sid || '') && r.tbUser === user.id);
+  if (!res) return { ok: false };
+  if (res.tbCard !== card) { res.tbCard = card; res.tbCardAt = Date.now(); herePing(b.id); }
+  return { ok: true };
 });
 
 route('GET', '/api/boards/:id/export', ({ req, user, params }) => {
@@ -649,6 +741,19 @@ on('card.saved', ({ board: b, id, card, before, user }) => {
     notify(b, card.assignee, id, 'assigned', who, `${who} gave you “${String(card.title || 'a card').slice(0, 120)}”`);
   }
 });
+// Approvals: admins hear about a request; the person who asked hears the answer.
+on('card.saved', ({ board: b, id, card, before, user }) => {
+  const was = before && before.approval, now = card.approval;
+  const title = `“${String(card.title || 'a card').slice(0, 120)}”`;
+  const who = user.name || nameOf(user.id);
+  if (now && (!was || was.by !== now.by)) {
+    for (const m of membersOf(b.workspace_id)) {
+      if (m.id !== user.id && ROLES[m.role] >= ROLES.admin) notify(b, m.id, id, 'approval', who, `${who} asked you to approve completing ${title}`);
+    }
+  } else if (was && !now && was.by !== user.id && roleIn(b.workspace_id, was.by)) {
+    notify(b, was.by, id, 'approval', who, card.status === 'done' ? `${who} approved ${title}. It is complete.` : `${who} sent ${title} back. It is not complete yet.`);
+  }
+});
 on('history.added', ({ board, move, user }) => fireHooks(board.id, move, user));
 on('history.added', ({ board, move, user }) => notifyMove(board, move, user));
 
@@ -676,7 +781,8 @@ function notify(b, userId, cardId, kind, actor, text) {
   for (const set of streams.values()) for (const res of set) if (res.tbUser === userId) res.write(`data: ${JSON.stringify({ op: 'notify' })}\n\n`);
   emit('notification', { board: b, userId, cardId, kind, actor, text, link: cardLink(b.id, cardId) });
 }
-// A history record (a move, comment or edit) tells the people it concerns: anyone mentioned, and the card's owner.
+// A history record (a move, comment or edit) tells the people it concerns: anyone mentioned, the people in the
+// comment thread it replies to, and the card's owner.
 function notifyMove(b, m, user) {
   if (!m || !m.card) return;
   const row = q.doc.get(b.id, 'cards', String(m.card));
@@ -690,6 +796,17 @@ function notifyMove(b, m, user) {
     if (told.has(id)) continue;
     told.add(id);
     notify(b, id, m.card, 'mention', who, `${who} mentioned you on ${title}: ${comment.slice(0, 300)}`);
+  }
+  // A reply: the person who wrote the comment, then everyone who replied before. Only comments on the same card count.
+  const parent = m.re ? q.doc.get(b.id, 'moves', String(m.re)) : null;
+  const first = parent ? JSON.parse(parent.data) : null;
+  if (first && first.card === m.card && comment) {
+    const earlier = db.prepare("SELECT json_extract(data,'$._by') AS by FROM docs WHERE board_id=? AND col='moves' AND json_extract(data,'$.re')=? ORDER BY updated_at").all(b.id, String(m.re)).map((r) => r.by);
+    for (const id of [first._by, ...earlier]) {
+      if (!id || told.has(id) || !members.some((p) => p.id === id)) continue;
+      told.add(id);
+      notify(b, id, m.card, 'reply', who, `${who} replied to ${id === first._by ? 'your comment' : 'a comment you replied to'} on ${title}: ${comment.slice(0, 300)}`);
+    }
   }
   const owner = card.assignee;
   if (!owner || told.has(owner) || !members.some((p) => p.id === owner)) return;
@@ -805,7 +922,7 @@ function fireHooks(boardId, move, user) {
   if (!line) return;
   for (const h of hooks) {
     if (h.events === 'major' && !isMajor(move)) continue;
-    queue.add('webhook', { board: row.id, hook: h.id, text: `${line} · ${row.name}`, link: `${publicUrl()}/b/${row.id}`, event: move.kind });
+    queue.add('webhook', { board: row.id, hook: h.id, id: 'msg_' + newId(), text: `${line} · ${row.name}`, link: `${publicUrl()}/b/${row.id}`, event: move.kind });
   }
 }
 
@@ -813,12 +930,12 @@ function fireHooks(boardId, move, user) {
 export const queue = makeQueue(db);
 queue.handle('email', (m) => sendEmail(m));
 // The address is read when sending, so a removed connection gets nothing and the address isn't kept in the queue.
-queue.handle('webhook', async ({ board, hook, text, link, event }) => {
+queue.handle('webhook', async ({ board, hook, id, text, link, event }) => {
   const find = () => { const r = db.prepare('SELECT hooks FROM boards WHERE id=? AND archived=0').get(board); return r ? JSON.parse(r.hooks || '[]') : []; };
   const h = find().find((x) => x.id === hook);
   if (!h) return;
   let error = null;
-  try { await postHook(h.url, { text, link, event }); } catch (e) { error = e; }
+  try { await postHook(h.url, { text, link, event }, { secret: h.secret, id }); } catch (e) { error = e; }
   // Record how it went on the connection, for the board settings (read again: it may have changed meanwhile).
   const hooks = find();
   const now = hooks.find((x) => x.id === hook);
@@ -929,7 +1046,7 @@ const maskUrl = (u) => { try { const x = new URL(u); return `${x.protocol}//${x.
 route('GET', '/api/boards/:id/integrations', ({ user, params }) => {
   const b = boardFor(params.id, user);
   needRole(b.workspace_id, user, 'admin');
-  const hooks = JSON.parse(b.hooks || '[]').map((h) => ({ id: h.id, url: maskUrl(h.url), kind: hookKind(h.url), events: h.events, last: h.last || '', lastAt: h.lastAt || 0 }));
+  const hooks = JSON.parse(b.hooks || '[]').map((h) => ({ id: h.id, url: maskUrl(h.url), kind: hookKind(h.url), events: h.events, signed: Boolean(h.secret), last: h.last || '', lastAt: h.lastAt || 0 }));
   return { hooks, inbox: Boolean(b.inbox), email: emailEnabled() };
 });
 route('POST', '/api/boards/:id/hooks', ({ req, user, params, body }) => {
@@ -939,10 +1056,24 @@ route('POST', '/api/boards/:id/hooks', ({ req, user, params, body }) => {
   if (problem) fail(400, problem);
   const hooks = JSON.parse(b.hooks || '[]');
   if (hooks.length >= 5) fail(400, 'A board can send to at most 5 places.');
-  hooks.push({ id: newId(), url: String(body.url).trim(), events: body.events === 'major' ? 'major' : 'all' });
+  // Every connection gets a signing secret. It is shown once, here; Teams and Slack ignore the signature.
+  const secret = newHookSecret();
+  hooks.push({ id: newId(), url: String(body.url).trim(), events: body.events === 'major' ? 'major' : 'all', secret });
   db.prepare('UPDATE boards SET hooks=? WHERE id=?').run(JSON.stringify(hooks), b.id);
   audit(req, b.workspace_id, user, 'Connected a board to Teams, Slack or a webhook', `${b.name}: ${new URL(String(body.url).trim()).host}`);
-  return { ok: true };
+  return { ok: true, secret };
+});
+// A new signing secret (also for connections made before signing existed). The old one stops working at once.
+route('POST', '/api/boards/:id/hooks/:hid/secret', ({ req, user, params }) => {
+  const b = boardFor(params.id, user);
+  needRole(b.workspace_id, user, 'admin');
+  const hooks = JSON.parse(b.hooks || '[]');
+  const h = hooks.find((x) => x.id === params.hid);
+  if (!h) fail(404, 'Not found.');
+  h.secret = newHookSecret();
+  db.prepare('UPDATE boards SET hooks=? WHERE id=?').run(JSON.stringify(hooks), b.id);
+  audit(req, b.workspace_id, user, 'Made a new webhook signing secret', `${b.name}: ${new URL(h.url).host}`);
+  return { secret: h.secret };
 });
 route('DELETE', '/api/boards/:id/hooks/:hid', ({ req, user, params }) => {
   const b = boardFor(params.id, user);
@@ -956,7 +1087,7 @@ route('POST', '/api/boards/:id/hooks/:hid/test', async ({ user, params }) => {
   needRole(b.workspace_id, user, 'admin');
   const h = JSON.parse(b.hooks || '[]').find((x) => x.id === params.hid);
   if (!h) fail(404, 'Not found.');
-  try { await postHook(h.url, { text: `Test message from ${APP_NAME}: updates from “${b.name}” will appear here.`, link: boardLink(b), event: 'test' }); }
+  try { await postHook(h.url, { text: `Test message from ${APP_NAME}: updates from “${b.name}” will appear here.`, link: boardLink(b), event: 'test' }, { secret: h.secret }); }
   catch (e) { fail(502, `The test message didn't go through: ${e.message}`); }
   return { ok: true };
 });
@@ -991,7 +1122,7 @@ function aiAllowance(req, b, user) {
   return () => db.prepare('INSERT INTO ai_usage(workspace_id,month,count) VALUES(?,?,1) ON CONFLICT(workspace_id,month) DO UPDATE SET count=count+1').run(b.workspace_id, month);
 }
 route('POST', '/api/ai', async ({ req, user, body }) => {
-  if (!aiEnabled()) fail(503, 'AI is off. Add ANTHROPIC_API_KEY to turn it on.');
+  if (!aiEnabled()) fail(503, 'AI is off. Add OPENROUTER_API_KEY or ANTHROPIC_API_KEY to turn it on.');
   const b = boardFor(String(body.boardId || ''), user, 'member');
   const counted = aiAllowance(req, b, user);
   const out = await askJson({ prompt: str(body.prompt, 40000, 'Prompt'), images: Array.isArray(body.images) ? body.images : [] });
@@ -1032,7 +1163,14 @@ route('POST', '/api/boards/:id/ask', async ({ req, user, params, body }) => {
   const res = await askBoard({ rules: ASK_RULES, context, history, question, asker: user.name || user.email });
   counted();
   if (res.usage) log('info', 'ask', { board: b.id, input: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens, cacheWrite: res.usage.cache_creation_input_tokens, output: res.usage.output_tokens });
-  return { answer: res.answer.slice(0, 8000), cards: out(res.cards) };
+  // Some models name cards in the answer but leave the list empty: link the card titles the answer mentions.
+  let ids = res.cards;
+  if (!out(ids).length) {
+    const text = res.answer.toLowerCase();
+    ids = cards.map((c) => ({ id: c.id, at: String(c.title || '').trim().length >= 6 ? text.indexOf(String(c.title).trim().toLowerCase()) : -1 }))
+      .filter((c) => c.at >= 0).sort((a, b) => a.at - b.at).map((c) => c.id);
+  }
+  return { answer: res.answer.slice(0, 8000), cards: out(ids) };
 });
 
 /* ---------- card attachments ---------- */
@@ -1080,8 +1218,12 @@ route('POST', '/api/boards/:id/cards/:card/files', async ({ req, user, params })
   const id = newId();
   db.prepare('INSERT INTO files(id,board_id,card_id,workspace_id,name,size,sha,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)')
     .run(id, b.id, params.card, b.workspace_id, name, got.size, got.sha, Date.now(), user.id);
-  const meta = { id, name, size: got.size, img: isImage(name), at: new Date().toISOString(), by: user.id };
-  if (!recordFileChange(b, params.card, user, `Attached ${name}`, (list) => [...list, meta])) { dropFile(id); fail(404, 'That card no longer exists.'); }
+  // A file with the same name as one on the card is a new version: it shows in its place, the earlier ones stay
+  // (marked old) so they can still be opened.
+  const sameName = (JSON.parse(q.doc.get(b.id, 'cards', params.card).data).files || []).filter((x) => x && x.name === name).length;
+  const meta = { id, name, size: got.size, img: isImage(name), at: new Date().toISOString(), by: user.id, ...(sameName ? { v: sameName + 1 } : {}) };
+  const change = sameName ? `Attached version ${sameName + 1} of ${name}` : `Attached ${name}`;
+  if (!recordFileChange(b, params.card, user, change, (list) => [...list.map((x) => (x && x.name === name && !x.old ? { ...x, old: true } : x)), meta])) { dropFile(id); fail(404, 'That card no longer exists.'); }
   return { status: 201, body: { file: meta } };
 }, { upload: true });
 
@@ -1112,7 +1254,13 @@ route('DELETE', '/api/files/:fid', ({ user, params }) => {
   if (!f) fail(404, 'That file has been removed.');
   const b = boardFor(f.board_id, user, 'member');
   dropFile(f.id);
-  recordFileChange(b, f.card_id, user, `Removed ${f.name}`, (list) => list.filter((x) => x.id !== f.id));
+  recordFileChange(b, f.card_id, user, `Removed ${f.name}`, (list) => {
+    const rest = list.filter((x) => x.id !== f.id);
+    // Removing the newest version brings back the one before it.
+    const same = rest.filter((x) => x && x.name === f.name);
+    if (same.length && !same.some((x) => !x.old)) { const last = same[same.length - 1]; return rest.map((x) => (x === last ? { ...x, old: false } : x)); }
+    return rest;
+  });
   return { ok: true };
 });
 
@@ -1185,6 +1333,31 @@ route('GET', '/api/status', ({ req }) => {
   if (want.length < 16 || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) fail(404, 'Not found.');
   return serverStatus();
 }, { public: true });
+
+/* ---------- server health in the app, for the people who run this server ---------- */
+// SERVER_ADMINS lists their emails. Without it, the first account ever made counts (on an invite-only server, the person who set it up).
+export function isServerAdmin(user) {
+  const list = String(process.env.SERVER_ADMINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (list.length) return list.includes(String(user.email || '').toLowerCase());
+  const first = db.prepare('SELECT id FROM users ORDER BY created_at, rowid LIMIT 1').get();
+  return Boolean(first && first.id === user.id);
+}
+const needServerAdmin = (user) => { if (!isServerAdmin(user)) fail(404, 'Not found.'); };
+route('GET', '/api/server/health', ({ user }) => {
+  needServerAdmin(user);
+  const failed = db.prepare("SELECT id, kind, tries, last_error AS error, created_at AS at FROM jobs WHERE status='failed' ORDER BY id DESC LIMIT 20").all()
+    .map((j) => ({ ...j, error: String(j.error || '').slice(0, 300) }));
+  return { ...serverStatus(), aiLabel: aiLabel(), failed };
+});
+route('POST', '/api/server/retry', ({ req, user }) => {
+  needServerAdmin(user);
+  const r = db.prepare("UPDATE jobs SET status='waiting', tries=0, next_at=? WHERE status='failed'").run(Date.now());
+  if (r.changes) {
+    audit(req, '*', user, 'Sent failed messages again', String(r.changes));
+    queue.tick(Date.now()).catch(logErr);
+  }
+  return { retried: r.changes };
+});
 
 function backupInfo() {
   const dir = backupDir();
@@ -1347,5 +1520,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     setTimeout(backup, 60_000).unref();
     setInterval(backup, every * 3600_000).unref();
   }
-  server.listen(PORT, () => console.log(`${APP_NAME} running on http://localhost:${PORT} (sign-up: ${signupMode()}, AI: ${aiEnabled() ? 'on' : 'off'}, email: ${emailEnabled() ? process.env.EMAIL_PROVIDER : 'off'})`));
+  server.listen(PORT, () => console.log(`${APP_NAME} running on http://localhost:${PORT} (sign-up: ${signupMode()}, AI: ${aiLabel()}, email: ${emailEnabled() ? process.env.EMAIL_PROVIDER : 'off'})`));
 }

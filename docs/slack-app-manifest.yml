@@ -1,0 +1,25 @@
+# Slack app for Taskboard's direct messages. At api.slack.com/apps choose Create New App → From a manifest,
+# pick your Slack workspace, choose YAML and paste this file. Change the name if you like.
+# The bot can only send messages and look people up by email: it can't read any messages or channels.
+display_information:
+  name: Taskboard
+  description: Tells you when a card is given to you, when your cards change, and when someone mentions you.
+  background_color: "#13295c"
+features:
+  app_home:
+    home_tab_enabled: false
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: true
+  bot_user:
+    display_name: Taskboard
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+      - users:read
+      - users:read.email
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

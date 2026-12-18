@@ -68,6 +68,23 @@ test('attach a file: it shows on the card with a history entry', async () => {
   assert.equal(img.data.file.img, true);
 });
 
+test('the same name again is a new version; removing the newest brings the one before back', async () => {
+  await ana('PUT', `/api/boards/${boardId}/docs/cards/v1`, { title: 'Workbook', status: 'todo' });
+  const one = await ana.upload(boardId, 'v1', 'Flights.xlsx', Buffer.from('first'));
+  const two = await ana.upload(boardId, 'v1', 'Flights.xlsx', Buffer.from('second'));
+  assert.equal(two.data.file.v, 2);
+  const files = async () => (await ana('GET', `/api/boards/${boardId}/docs`)).data.cards.find((c) => c.id === 'v1').data.files;
+  let list = await files();
+  assert.deepEqual(list.map((f) => [f.id, !!f.old]), [[one.data.file.id, true], [two.data.file.id, false]]);
+  const docs = (await ana('GET', `/api/boards/${boardId}/docs`)).data;
+  assert.ok(docs.moves.some((m) => m.data.changes === 'Attached version 2 of Flights.xlsx'));
+  // The older version can still be downloaded.
+  assert.equal(await (await ana.get(`/api/files/${one.data.file.id}`)).text(), 'first');
+  assert.equal((await ana('DELETE', `/api/files/${two.data.file.id}`)).status, 200);
+  list = await files();
+  assert.deepEqual(list.map((f) => [f.id, !!f.old]), [[one.data.file.id, false]]);
+});
+
 test('downloads are safe: pages download instead of opening, pictures and PDFs can preview', async () => {
   const page = await ana.upload(boardId, 'c1', 'notes.html', Buffer.from('<script>alert(1)</script>'));
   const res = await ana.get(`/api/files/${page.data.file.id}?inline=1`);

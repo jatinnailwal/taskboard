@@ -217,6 +217,20 @@ test('a work account is not joined to an existing account when its email cannot 
   }
 });
 
+test('a team on one network is not locked out by signing in, only by wrong passwords per account', async () => {
+  const login = (email, password) => fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  // Good sign-ins don't count: a whole office can sign in over and over.
+  for (let i = 0; i < 30; i++) assert.equal((await login('vera@example.com', 'longpassword')).status, 200);
+  // Wrong passwords count per account.
+  for (let i = 0; i < 8; i++) assert.equal((await login('vera@example.com', 'wrong')).status, 401);
+  const locked = await login('vera@example.com', 'longpassword');
+  assert.equal(locked.status, 429);
+  assert.match((await locked.json()).error, /wrong passwords for this account\. Try again in 15 min/);
+  // Trying again while refused doesn't make the wait longer, and someone else on the same network still gets in.
+  for (let i = 0; i < 5; i++) assert.equal((await login('vera@example.com', 'longpassword')).status, 429);
+  assert.equal((await login('ana@example.com', 'longpassword')).status, 200);
+});
+
 // Last, because it uses up the sign-in attempts for this address.
 test('a made-up x-forwarded-for header does not get around the sign-in limit', async () => {
   let last;

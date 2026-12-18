@@ -17,10 +17,12 @@ const { openDb } = await import('../server/db.js');
 // A webhook receiver that can be told to fail.
 let hookFails = 0;
 const got = [];
+const ids = []; // webhook-id of every attempt, failed ones too
 const hookServer = http.createServer((req, res) => {
   let b = '';
   req.on('data', (c) => (b += c));
   req.on('end', () => {
+    ids.push(req.headers['webhook-id']);
     if (hookFails > 0) { hookFails--; res.statusCode = 500; return res.end('down'); }
     got.push(JSON.parse(b)); res.end('ok');
   });
@@ -127,6 +129,8 @@ test('a webhook that is down gets the message later', async () => {
   await queue.tick(Date.now() + 31_000);
   assert.equal(got.length, 1);
   assert.match(got[0].text, /added “Launch plan”/);
+  assert.equal(ids.length, 2);
+  assert.ok(ids[0] && ids[0] === ids[1], 'a message sent again keeps its webhook-id, so the receiver can drop repeats');
   assert.equal(queue.counts().waiting, 0);
   assert.equal((await ana('GET', `/api/boards/${boardId}/integrations`)).data.hooks[0].last, 'ok');
   // A connection removed while its message waits: the message is dropped, not sent.

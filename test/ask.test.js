@@ -7,6 +7,7 @@ process.env.DB_FILE = ':memory:';
 process.env.EMAIL_PROVIDER = 'log';
 process.env.NODE_ENV = 'test';
 process.env.AI_MOCK = '1';
+delete process.env.OPENROUTER_API_KEY; // this file checks the Anthropic request
 const { server } = await import('../server/index.js');
 const { boardContext, mockAsk } = await import('../server/ask.js');
 

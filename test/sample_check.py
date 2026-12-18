@@ -123,7 +123,8 @@ try:
             mail = sam.locator('.col[data-col="sort"] .card', has_text='Renew the office lease')
             expect(mail.locator('.av')).to_have_text('OA')
             expect(mail.locator('.flag')).to_contain_text('P2')
-            expect(sam.locator('#wip')).to_have_text('')
+            # the limit counts each person's cards: only Omar (2 in progress) is over 1 each, Sam isn't yet
+            expect(sam.locator('#wip')).to_have_text('Over the in-progress limit of 1 each: Omar Ali (2).')
         step('Card details show: owner, priority, steps, files, overdue, repeat, waiting, idle, epic, emailed card', details)
 
         sara = sign_in(browser, 'sara@example.com')
@@ -140,7 +141,8 @@ try:
             sam.click('#mo')
             expect(in_col(sam, 'doing', 'hiring')).to_be_visible()
             expect(in_col(sam, 'todo', 'hiring')).to_have_count(0)
-            expect(sam.locator('#wip')).to_contain_text('4 cards are in progress against your limit of 3')
+            expect(sam.locator('#wip')).to_contain_text('You have 2 cards in progress against the limit of 1 each')
+            expect(sam.locator('#wip')).to_contain_text('Also over: Omar')
             for _ in range(20):
                 if card_status(sam, TEAM, 'hiring') == 'doing': break
                 time.sleep(0.2)

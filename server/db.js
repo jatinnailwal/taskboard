@@ -65,7 +65,7 @@ CREATE INDEX IF NOT EXISTS members_user ON members(user_id);
 // Columns added after the first release. Each is added once, on start-up, if missing.
 const COLUMNS = {
   users: { lang: "TEXT NOT NULL DEFAULT 'en'", tz: "TEXT NOT NULL DEFAULT ''", digest: 'INTEGER NOT NULL DEFAULT 1', digest_time: "TEXT NOT NULL DEFAULT '07:30'", alerts: 'INTEGER NOT NULL DEFAULT 1', slack: 'INTEGER NOT NULL DEFAULT 1', sso_sub: "TEXT NOT NULL DEFAULT ''" },
-  boards: { hooks: "TEXT NOT NULL DEFAULT '[]'", inbox: "TEXT NOT NULL DEFAULT ''" },
+  boards: { hooks: "TEXT NOT NULL DEFAULT '[]'", inbox: "TEXT NOT NULL DEFAULT ''", rules: "TEXT NOT NULL DEFAULT '{}'" },
   sessions: { ua: "TEXT NOT NULL DEFAULT ''", ip: "TEXT NOT NULL DEFAULT ''", via: "TEXT NOT NULL DEFAULT ''", seen_at: 'INTEGER NOT NULL DEFAULT 0' },
   workspaces: { weekend: "TEXT NOT NULL DEFAULT '6,0'", ai_limit: 'INTEGER NOT NULL DEFAULT 0' },
 };

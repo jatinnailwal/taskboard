@@ -205,7 +205,9 @@ html[dir=rtl] .convo .bub{border-radius:12px 4px 12px 12px}
   header .tabs .gap{display:none}
   .hlab{display:none}
   .hact .btn.pri{width:40px;padding:0}
-  .bsw{flex:1 1 0}
+  /* the board name gets its own line, so it isn't cut to a few letters */
+  .bsw{order:4;flex:1 1 100%}
+  .bsw-b{max-width:100%;font-size:17px;padding:2px 6px}
   .qwrap{max-width:none;flex-basis:100%}
   #tools .fbtn{display:inline-flex}
   #tools .fx{display:none}
@@ -267,6 +269,33 @@ kbd{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--l
 #askq{flex:1;resize:none;min-height:42px;max-height:140px;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 #askp .anote{font-size:12px;color:var(--mute);padding:0 14px 10px;margin:0}
 
+/* who's here, and comment threads */
+#here{display:flex;align-items:center;padding-inline-start:6px}
+#here[hidden]{display:none}
+#here .av{width:30px;height:30px;font-size:11px;box-shadow:0 0 0 2px var(--navy);margin-inline-start:-6px}
+#here .hmore{color:#c9d3ea;font-size:13px;font-weight:700;margin-inline-start:6px}
+@media(max-width:560px){#here .av:nth-child(n+3),#here .hmore{display:none}}
+#dw .dhere{display:flex;align-items:center;gap:4px;margin-inline-start:auto;font-size:13px;color:var(--mute)}
+#dw .dhere[hidden]{display:none}
+#dw .dhere .av{width:22px;height:22px;font-size:9px}
+#dw .dhere>span:last-child{margin-inline-start:4px}
+#dw .convo .thr{list-style:none;margin:8px 0 0;padding:0;padding-inline-start:12px;border-inline-start:2px solid var(--line);display:grid;gap:10px}
+#dw .convo .thr .av{width:20px;height:20px;font-size:9px}
+#dw .convo .rpl{font-size:13px;margin-top:4px}
+#dw .convo .rbox{margin-top:6px}
+#dw .convo .ract{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+/* approvals */
+#dw .convo .ev .chg::before{content:" · "}
+.pair{display:flex;gap:6px;align-items:center}.pair>.fld{flex:1;min-width:0}.pair>input[type=time]{flex:0 0 7.5em}
+.cksv{font:400 12px/1 inherit;color:var(--mute)}
+#dw .cbox,#dw #f-com{scroll-margin-bottom:96px}
+#dw .cact{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}#dw .cact #csend{margin-left:auto}
+#dw .cfile{display:inline-flex;align-items:center;gap:2px;background:var(--col);border-radius:6px;padding:0 0 0 8px;font-size:13px}
+#dw .cmf{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#dw .cmf a{font-size:13px;background:var(--col);border-radius:6px;padding:3px 8px}
+#dw .fold{font-size:13px;margin-top:2px}#dw .fold ul{margin:4px 0 0;padding-left:16px}
+#dw .apv{background:var(--abg);color:var(--atx);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+#dw .apv p{margin:0}
+#dw .apv .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 </style>
 <header><div class="wrap hbar">
   <a class="home" href="/" aria-label="All boards"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13295c"/><rect x="12" y="14" width="11" height="36" rx="3" fill="#e0115f"/><rect x="27" y="14" width="11" height="26" rx="3" fill="#fff"/><rect x="42" y="14" width="11" height="17" rx="3" fill="#2fd17a"/></svg></a>
@@ -295,6 +324,7 @@ kbd{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--l
     <div class="mwrap"><button type="button" class="ibtn" id="askb" aria-label="Ask about this board" title="Ask about this board" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.4"/><path d="M12 16.6h.01"/></svg></button></div>
     <div class="mwrap"><button type="button" class="ibtn bell" id="bell" aria-label="For you" aria-haspopup="true" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdot" id="bcount" hidden></span></button>
       <div class="pop pop-r" id="bellp" hidden></div></div>
+    <div class="here" id="here" role="group" aria-label="Also on this board" hidden></div>
     <button class="mebtn" id="me" aria-label="Your account, people and backups"></button>
   </div>
 </div></header>
@@ -327,7 +357,7 @@ kbd{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--l
   </div>
   <button type="button" class="tg fbtn" id="fbtn" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filters</span></button>
   <div class="fx" id="fx">
-  <input id="q" type="search" placeholder="Search cards" aria-label="Search cards">
+  <input id="q" type="search" placeholder="Search cards and comments" aria-label="Search cards and comments">
   <select id="fa" aria-label="Filter by area"></select>
   <select id="fp" aria-label="Filter by priority"></select>
   <select id="fe" aria-label="Filter by epic"></select>
@@ -396,7 +426,7 @@ kbd{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--l
 .bulk select,.bulk input{min-height:40px;border-radius:8px;border:1px solid #3a5290;background:#13295c;color:#fff;padding:0 8px;font-size:15px}
 .bulk button{background:transparent;border:1px solid #3a5290;color:#fff;border-radius:8px;min-height:40px;padding:0 12px;margin-left:auto}
 .tw{margin:12px 0 40px;border:1px solid var(--line);border-radius:12px}
-table.tb{border-collapse:collapse;width:100%;min-width:1440px;font-size:14px;table-layout:fixed}
+table.tb{border-collapse:collapse;width:100%;min-width:1680px;font-size:14px;table-layout:fixed}
 .tb th{text-align:start;background:var(--col);font-weight:600;padding:0;border-bottom:1px solid var(--line);white-space:nowrap}
 .tb th button{background:transparent;border:0;padding:10px 8px;font-weight:600;width:100%;text-align:start;min-height:40px}
 .tb td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -423,7 +453,7 @@ table.tb{border-collapse:collapse;width:100%;min-width:1440px;font-size:14px;tab
 <section id="v-table" hidden><div class="wrap">
   <div class="ctl">
     <label for="tgp">Group by</label>
-    <select id="tgp"><option value="none">Nothing</option><option value="epic">Epic</option><option value="status">Column</option><option value="priority">Priority</option><option value="area">Area</option></select>
+    <select id="tgp"><option value="none">Nothing</option><option value="epic">Epic</option><option value="status">Column</option><option value="priority">Priority</option><option value="area">Area</option><option value="who">Owner</option></select>
     <button class="tg" id="tfin" aria-pressed="false">Show completed and dropped</button>
     <span class="w" id="tcount" style="margin-left:auto"></span>
   </div>
@@ -749,7 +779,7 @@ const rchips=(t,due)=>`<div class="qds"><button type="button" class="qd" data-t=
 /* ================= state ================= */
 let db=null,dl=null,sampler=null,canImg=false,reminders=null;
 let cards=[],moves=[],ideas=[],meta={};
-let settings={wip:3,stale:14,rules:{}};
+let settings={wip:3,wipEach:true,stale:14,staleH:0,rules:{}};
 let view="board",readOnly=false,loaded=false,dragId=null,pend=false,tt=null;
 let F={area:"all",pri:"all",epic:"all",who:"all",q:"",overdue:false,stale:false,nonext:false};
 let T={sort:"col",dir:1,group:"none",fin:false,sel:new Set(),pend:false};
@@ -762,6 +792,22 @@ const saveCollapsed=()=>{try{localStorage.setItem("oib-collapsed",JSON.stringify
 try{const s=JSON.parse(localStorage.getItem("oib-table")||"null");if(s){T.group=s.group||"none";T.fin=!!s.fin;T.sort=s.sort||"col";T.dir=s.dir||1}if(localStorage.getItem("oib-weeks"))TL.weeks=+localStorage.getItem("oib-weeks")||8}catch(_){}
 const saveT=()=>{try{localStorage.setItem("oib-table",JSON.stringify({group:T.group,fin:T.fin,sort:T.sort,dir:T.dir}));localStorage.setItem("oib-weeks",String(TL.weeks))}catch(_){}};
 const rule=k=>{const r=settings.rules||{};return k in r?!!r[k]:!!(RULES.find(x=>x.k===k)||{}).d};
+// Rules everyone must follow: set by workspace admins, and checked by the server on every save.
+const HARD=[
+  {k:"checklist",n:"Finish the checklist first",t:"A card can't be completed while it has unticked checklist steps."},
+  {k:"owner",n:"Started work needs an owner",t:"A card can't move to In progress without an owner."},
+  {k:"approve",n:"Completing needs approval",t:"Only admins complete cards. Others ask for approval, and an admin approves it or sends it back."}
+];
+const hardRules=()=>(window.__BOARD||{}).rules||{};
+const canApprove=()=>["owner","admin"].includes((window.__WS||{}).role);
+const needApproval=()=>!!hardRules().approve&&!canApprove();
+function ruleStop(c,upd){
+  const R=hardRules(),to=upd.status;if(!to||to===c.status)return "";
+  const ck="checklist" in upd?upd.checklist:c.checklist;
+  if(to==="done"&&R.checklist&&Array.isArray(ck)&&ck.some(s=>s&&!s.d))return "Tick off every checklist step before completing this card. This board's rules ask for it.";
+  if(to==="doing"&&R.owner&&!("assignee" in upd?upd.assignee:c.assignee))return "Give this card an owner before moving it to In progress. This board's rules ask for it.";
+  return "";
+}
 
 function say(t){$("msg").textContent=t}
 function fail(e){
@@ -792,16 +838,37 @@ function lastTouch(c){
   const t=[c.updatedAt,c.reviewedAt,(meta[c.id]||{}).lastAt,c.createdAt].filter(Boolean).map(s=>new Date(s).getTime()).filter(n=>!isNaN(n));
   return t.length?Math.max(...t):0;
 }
-const idleDays=c=>{const t=lastTouch(c);return t?Math.floor((Date.now()-t)/86400000):0};
-const staleDays=c=>{if(!ACTIVE.includes(c.status)||isEpic(c))return 0;const d=idleDays(c);return d>=settings.stale?d:0};
+const idleMs=c=>{const t=lastTouch(c);return t?Date.now()-t:0};
+const idleDays=c=>Math.floor(idleMs(c)/86400000);
+// Idle after a number of days, or of hours when the board is set that way (same-day work). Returns how long, or 0.
+const staleDays=c=>{if(!ACTIVE.includes(c.status)||isEpic(c))return 0;if(settings.staleH){const h=Math.floor(idleMs(c)/3600000);return h>=settings.staleH?h:0}const d=idleDays(c);return d>=settings.stale?d:0};
+const staleLabel=c=>{const v=staleDays(c);if(!v)return "";if(!settings.staleH)return v+"d";return v<48?v+"h":Math.floor(v/24)+"d"};
+// In-progress tasks against the limit: for each person (cards with no owner count together), or for the whole board.
+function wipState(){
+  const doing=tasks().filter(c=>c.status==="doing");
+  if(!settings.wipEach)return{n:doing.length,top:doing.length,over:doing.length>settings.wip,who:[]};
+  const by=new Map();for(const c of doing){const k=c.assignee||"";by.set(k,(by.get(k)||0)+1)}
+  const who=[...by].filter(([,n])=>n>settings.wip).map(([k,n])=>({k,n})).sort((a,b)=>b.n-a.n);
+  return{n:doing.length,top:Math.max(0,...by.values()),over:who.length>0,who};
+}
+function wipBanner(W){
+  if(!settings.wipEach)return W.n+" cards are in progress against your limit of "+settings.wip+". Finish or pause one before starting another.";
+  const mine=W.who.find(x=>x.k===ME.id),others=W.who.filter(x=>x!==mine).map(x=>(x.k?whoName(x.k):"No owner")+" ("+x.n+")");
+  return (mine?"You have "+mine.n+" cards in progress against the limit of "+settings.wip+" each. Finish or pause one before starting another."+(others.length?" Also over: "+others.join(", ")+".":""):"Over the in-progress limit of "+settings.wip+" each: "+others.join(", ")+".");
+}
+const wipLimitText=()=>settings.wipEach?"limit "+settings.wip+" each":"limit "+settings.wip;
 const inColDays=c=>{const s=(meta[c.id]||{}).inCol||{};const t=s[c.status]?new Date(s[c.status]).getTime():lastTouch(c);return t?Math.floor((Date.now()-t)/86400000):0};
+const dueTime=c=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(c.dueTime||""))?c.dueTime:"";
 function dueInfo(c){
   const d=pd(c.due);if(!d||FIN.includes(c.status))return null;
-  const n=days(today(),d);
+  const n=days(today(),d),tm=dueTime(c);
   if(n<0)return{n:n,cls:"red",label:"Overdue "+(-n)+"d"};
+  if(n===0&&tm){const at=new Date();at.setHours(+tm.slice(0,2),+tm.slice(3),0,0);
+    // Past the time on the day itself: overdue (n between -1 and 0, so it counts as overdue but not as a whole day).
+    return Date.now()>at.getTime()?{n:-0.5,cls:"red",label:"Overdue since "+tm}:{n:0,cls:"red",label:"Due today "+tm}}
   if(n===0)return{n:n,cls:"red",label:"Due today"};
-  if(n<=3)return{n:n,cls:"amb",label:"Due "+fmtD(c.due)};
-  return{n:n,cls:"",label:"Due "+fmtD(c.due)};
+  if(n<=3)return{n:n,cls:"amb",label:"Due "+fmtD(c.due)+(tm?" "+tm:"")};
+  return{n:n,cls:"",label:"Due "+fmtD(c.due)+(tm?" "+tm:"")};
 }
 const nextOrder=s=>Math.max(0,...cards.filter(x=>x.status===s).map(x=>Number(x.order)||0))+1;
 const byPri=(a,b)=>rank(a.priority)-rank(b.priority)||(Number(a.order)||0)-(Number(b.order)||0)||String(a.title).localeCompare(String(b.title));
@@ -809,14 +876,14 @@ const tasks=()=>cards.filter(c=>!isEpic(c));
 
 /* ================= header stats ================= */
 function stats(){
-  const T0=tasks(),doing=T0.filter(c=>c.status==="doing").length;
+  const T0=tasks(),W=wipState(),doing=W.n;
   const overdue=cards.filter(c=>{const d=dueInfo(c);return d&&d.n<0}).length;
   const week=cards.filter(c=>{const d=dueInfo(c);return d&&d.n>=0&&d.n<=7&&LIVE.includes(c.status)}).length;
   const idle=cards.filter(c=>staleDays(c)).length;
   const mk=dayKey(now()).slice(0,7);
   const doneMonth=new Set(moves.filter(m=>m.to==="done"&&m.from!=="done"&&dayKey(m.at).slice(0,7)===mk).map(m=>m.card)).size;
   const S=[
-    {n:"In progress · limit "+settings.wip,v:doing,bad:doing>settings.wip,go:"doing"},
+    {n:"In progress · "+wipLimitText(),v:doing,bad:W.over,go:"doing"},
     {n:"Due in 7 days",v:week,go:"timeline"},
     {n:"Completed this month",v:doneMonth,go:"insights"}
   ];
@@ -845,8 +912,15 @@ function visible(c){
   if(F.overdue){const d=dueInfo(c);if(!d||d.n>=0)return false}
   if(F.stale&&!staleDays(c))return false;
   if(F.nonext&&(c.next||!LIVE.includes(c.status)||isEpic(c)))return false;
-  if(F.q){const q=F.q.toLowerCase();if(!(String(c.title||"")+" "+String(c.next||"")+" "+String(c.note||"")+" "+String(c.waiting||"")).toLowerCase().includes(q))return false}
+  if(F.q){const q=F.q.toLowerCase();if(!(String(c.title||"")+" "+String(c.next||"")+" "+String(c.note||"")+" "+String(c.waiting||"")+" "+ckText(c)+" "+talkOf(c.id)).toLowerCase().includes(q))return false}
   return true;
+}
+const ckText=c=>Array.isArray(c.checklist)?c.checklist.map(s=>s&&s.t||"").join(" "):"";
+// Every comment and reply on a card, as one piece of text, for the search box. Rebuilt when the history changes.
+let talkCache={of:null,map:new Map()};
+function talkOf(id){
+  if(talkCache.of!==moves){const m=new Map();for(const x of moves)if(x.comment)m.set(x.card,(m.get(x.card)||"")+" "+x.comment);talkCache={of:moves,map:m}}
+  return talkCache.map.get(id)||"";
 }
 const filtering=()=>F.who!=="all"||F.area!=="all"||F.pri!=="all"||F.epic!=="all"||F.q||F.overdue||F.stale||F.nonext;
 function syncTools(){
@@ -871,7 +945,8 @@ function cardHtml(c){
   if(c.remind&&LIVE.includes(c.status)){const rn=pd(c.remind);if(rn&&rn>=today())b.push(`<span class="b${toStr(rn)===toStr(today())?" amb":""}">Reminder ${esc(fmtD(c.remind))}</span>`)}
   if(!E&&ck.length)b.push(`<span class="b">${ck.filter(i=>i.d).length}/${ck.length} steps</span>`);
   if(c.waiting&&LIVE.includes(c.status))b.push(`<span class="b amb">Waiting on ${esc(c.waiting)}</span>`);
-  if(st)b.push(`<span class="b amb">${st}d idle</span>`);
+  if(st)b.push(`<span class="b amb">${staleLabel(c)} idle</span>`);
+  if(c.approval)b.push(`<span class="b amb">Waiting for approval</span>`);
   if(x.comments)b.push(`<span class="b acc">${x.comments} comment${x.comments>1?"s":""}</span>`);
   if(Array.isArray(c.files)&&c.files.length)b.push(`<span class="b" title="${c.files.length} file${c.files.length>1?"s":""}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="vertical-align:-1px"><path d="M21 11.5 12.6 19.9a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg> ${c.files.length}</span>`);
   const pr=E?prog(c.id):null;
@@ -885,17 +960,17 @@ function cardHtml(c){
   </div>`;
 }
 function renderBoard(){
-  const doing=tasks().filter(c=>c.status==="doing").length;
-  $("wip").textContent=doing>settings.wip?`${doing} cards are in progress against your limit of ${settings.wip}. Finish or pause one before starting another.`
+  const W=wipState(),doing=W.n;
+  $("wip").textContent=W.over?wipBanner(W)
     :loaded&&!cards.length&&!readOnly&&db?"This board is empty. Type your first card in the box above, like “Send the report fri p1”, and press Enter.":"";
   $("bd").innerHTML=COLS.map(cl=>{
     const list=cards.filter(c=>c.status===cl.k&&visible(c)).sort(byPri);
-    const over=cl.k==="doing"&&doing>settings.wip;
+    const over=cl.k==="doing"&&W.over;
     if(collapsed.has(cl.k))return `<section class="col min" data-col="${cl.k}" aria-label="${esc(cl.n)}, collapsed">
       <button class="ic" data-exp="${cl.k}" aria-label="Expand ${esc(cl.n)}" aria-expanded="false">›</button>
       <span class="ch" style="padding:0"><i style="background:${cl.c}"></i></span><span class="vt">${esc(cl.n)} · ${list.length}</span></section>`;
     return `<section class="col" data-col="${cl.k}" aria-label="${esc(cl.n)}">
-      <div class="ch"><i style="background:${cl.c}"></i>${esc(cl.n)}<span class="n${over?" over":""}"${cl.k==="doing"?` title="${doing} tasks in progress, limit ${settings.wip}${list.length>doing?"; epics don't count":""}"`:""}>${cl.k==="doing"?doing+" / "+settings.wip:list.length}</span>
+      <div class="ch"><i style="background:${cl.c}"></i>${esc(cl.n)}<span class="n${over?" over":""}"${cl.k==="doing"?` title="${doing} tasks in progress, ${wipLimitText()}${list.length>doing?"; epics don't count":""}"`:""}>${cl.k==="doing"?(settings.wipEach?doing:doing+" / "+settings.wip):list.length}</span>
         <button class="ic" data-col-min="${cl.k}" aria-label="Collapse ${esc(cl.n)}" aria-expanded="true">‹</button></div>
       <div class="list">${list.map(cardHtml).join("")||'<div class="empty">Drop cards here</div>'}</div>
       ${readOnly||!db?"":`<button class="qa" data-qa="${cl.k}">Add card</button>`}
@@ -904,10 +979,11 @@ function renderBoard(){
 }
 
 /* ================= table ================= */
-const TCOLS=[{k:"title",n:"Card"},{k:"col",n:"Column"},{k:"pri",n:"Priority"},{k:"area",n:"Area"},{k:"epic",n:"Epic"},{k:"start",n:"Start"},{k:"due",n:"Due"},{k:"next",n:"Next action"},{k:"upd",n:"Updated"}];
+const TCOLS=[{k:"title",n:"Card"},{k:"who",n:"Owner"},{k:"col",n:"Column"},{k:"pri",n:"Priority"},{k:"area",n:"Area"},{k:"epic",n:"Epic"},{k:"start",n:"Start"},{k:"due",n:"Due"},{k:"next",n:"Next action"},{k:"upd",n:"Updated"}];
 function sortVal(c,k){
   switch(k){
     case "title":return String(c.title||"").toLowerCase();
+    case "who":return c.assignee?whoName(c.assignee).toLowerCase():"~~";
     case "col":return COLS.findIndex(x=>x.k===c.status)*10+rank(c.priority);
     case "pri":return rank(c.priority);
     case "area":return area(c.area).n;
@@ -929,9 +1005,9 @@ function renderTable(){
   for(const id of[...T.sel])if(!cards.some(c=>c.id===id))T.sel.delete(id);
   let groups=[{k:"",n:"",list:list}];
   if(T.group!=="none"){
-    const key=c=>T.group==="epic"?(isEpic(c)?c.id:(epicOf(c)?c.parent:"")):T.group==="status"?c.status:T.group==="priority"?(c.priority||""):c.area;
-    const name=k=>T.group==="epic"?(k?(cards.find(x=>x.id===k)||{}).title||"Epic":"Not in an epic"):T.group==="status"?colName(k):T.group==="priority"?(k?k+" · "+pri(k).n:"No priority"):area(k).n;
-    const order=k=>T.group==="epic"?(k?0:1):T.group==="status"?COLS.findIndex(x=>x.k===k):T.group==="priority"?rank(k):AREAS.findIndex(a=>a.k===k);
+    const key=c=>T.group==="epic"?(isEpic(c)?c.id:(epicOf(c)?c.parent:"")):T.group==="who"?(c.assignee||""):T.group==="status"?c.status:T.group==="priority"?(c.priority||""):c.area;
+    const name=k=>T.group==="epic"?(k?(cards.find(x=>x.id===k)||{}).title||"Epic":"Not in an epic"):T.group==="who"?(k?(member(k)||{}).name||"A former member":"No owner"):T.group==="status"?colName(k):T.group==="priority"?(k?k+" · "+pri(k).n:"No priority"):area(k).n;
+    const order=k=>T.group==="epic"||T.group==="who"?(k?0:1):T.group==="status"?COLS.findIndex(x=>x.k===k):T.group==="priority"?rank(k):AREAS.findIndex(a=>a.k===k);
     const m=new Map();for(const c of list){const k=key(c);if(!m.has(k))m.set(k,[]);m.get(k).push(c)}
     groups=[...m.entries()].map(([k,l])=>({k:k,n:name(k),list:T.group==="epic"&&k?l.sort((a,b)=>(isEpic(b)?1:0)-(isEpic(a)?1:0)):l})).sort((a,b)=>order(a.k)-order(b.k)||a.n.localeCompare(b.n));
   }
@@ -941,22 +1017,23 @@ function renderTable(){
     const E=isEpic(c),du=dueInfo(c),pr=E?prog(c.id):null,ep=epicOf(c);
     return `<tr data-id="${esc(c.id)}"${T.sel.has(c.id)?' class="sel"':""}>
       <td class="ck"><input type="checkbox" data-tsel="${esc(c.id)}"${T.sel.has(c.id)?" checked":""}${dis} aria-label="Select ${esc(c.title)}"></td>
-      <td class="tt"><button data-open="${esc(c.id)}" class="${T.group==="epic"&&!E&&ep?"kid":""}">${E?'<span class="etag">Epic</span> ':""}${esc(c.title)}</button>${E?` <span class="w">${pr.done}/${pr.total} done</span>`:""}</td>
+      <td class="tt"><button data-open="${esc(c.id)}" class="${T.group==="epic"&&!E&&ep?"kid":""}">${E?'<span class="etag">Epic</span> ':""}<span translate="no" dir="auto">${esc(c.title)}</span></button>${E?` <span class="w">${pr.done}/${pr.total} done</span>`:""}</td>
+      <td><select data-tf="assignee" aria-label="Owner"${dis}>${whoOpts(c.assignee||"")}</select></td>
       <td><select data-tf="status" aria-label="Column"${dis}>${colOpts(c.status)}</select></td>
       <td><select data-tf="priority" aria-label="Priority"${dis}><option value=""${c.priority?"":" selected"}>None</option>${PRI.map(p=>`<option value="${p.k}"${p.k===c.priority?" selected":""}>${p.k} ${p.n}</option>`).join("")}</select></td>
       <td><select data-tf="area" aria-label="Area"${dis}>${AREAS.map(a=>`<option value="${a.k}"${a.k===c.area?" selected":""}>${esc(a.s)}</option>`).join("")}</select></td>
       <td>${E?'<span class="w">—</span>':`<select data-tf="parent" aria-label="Epic"${dis}>${epicOpts(c.parent||"",c.id)}</select>`}</td>
       <td class="dc${c.start?"":" e"}"><input type="date" required data-tf="start" value="${esc(c.start||"")}" aria-label="Start date"${dis}></td>
       <td class="dc${c.due?"":" e"}"><input type="date" required data-tf="due" value="${esc(c.due||"")}" aria-label="Due date"${du&&du.n<0?' class="late"':""}${dis}></td>
-      <td><input data-tf="next" value="${esc(c.next||"")}" placeholder="Add next action" aria-label="Next action"${dis}></td>
+      <td><input data-tf="next" translate="no" dir="auto" value="${esc(c.next||"")}" title="${esc(c.next||"")}" placeholder="Add next action" aria-label="Next action"${dis}></td>
       <td class="w">${esc(ago(lastTouch(c)))}</td>
     </tr>`;
   };
   const allSel=list.length&&list.every(c=>T.sel.has(c.id));
-  $("tbl").innerHTML=list.length?`<table class="tb"><colgroup><col style="width:44px"><col><col style="width:140px"><col style="width:128px"><col style="width:116px"><col style="width:160px"><col style="width:140px"><col style="width:140px"><col style="width:210px"><col style="width:96px"></colgroup><thead><tr>
+  $("tbl").innerHTML=list.length?`<table class="tb"><colgroup><col style="width:44px"><col><col style="width:150px"><col style="width:140px"><col style="width:128px"><col style="width:116px"><col style="width:160px"><col style="width:140px"><col style="width:140px"><col style="width:300px"><col style="width:96px"></colgroup><thead><tr>
       <th class="ck"><input type="checkbox" id="tselall"${allSel?" checked":""}${dis} aria-label="Select all shown cards"></th>
       ${TCOLS.map(h=>`<th${h.k==="title"?' class="tt"':""} aria-sort="${T.sort===h.k?(T.dir>0?"ascending":"descending"):"none"}"><button data-tsort="${h.k}">${h.n}${T.sort===h.k?(T.dir>0?" ↑":" ↓"):""}</button></th>`).join("")}
-    </tr></thead><tbody>${groups.map(g=>(g.n?`<tr class="gr"><td colspan="10">${esc(g.n)}<span class="w">${g.list.length}</span></td></tr>`:"")+g.list.map(row).join("")).join("")}</tbody></table>`
+    </tr></thead><tbody>${groups.map(g=>(g.n?`<tr class="gr"><td colspan="11">${esc(g.n)}<span class="w">${g.list.length}</span></td></tr>`:"")+g.list.map(row).join("")).join("")}</tbody></table>`
     :`<p class="w" style="padding:16px">No cards match. ${filtering()?"Try clearing the filters.":""}</p>`;
   renderBulk();
 }
@@ -1080,10 +1157,10 @@ function score(c){
   const p=pri(c.priority);let s=p?p.w:5;const r=[];
   if(p)r.push(p.k+" "+p.n.toLowerCase());
   const du=dueInfo(c);
-  if(du){if(du.n<0){s+=80;r.push("overdue "+(-du.n)+"d")}else if(du.n===0){s+=60;r.push("due today")}else if(du.n<=3){s+=50;r.push("due in "+du.n+"d")}else if(du.n<=7){s+=25;r.push("due in "+du.n+"d")}}
+  if(du){if(du.n<0){s+=80;r.push(du.n>-1?"past its due time":"overdue "+(-du.n)+"d")}else if(du.n===0){s+=60;r.push("due today")}else if(du.n<=3){s+=50;r.push("due in "+du.n+"d")}else if(du.n<=7){s+=25;r.push("due in "+du.n+"d")}}
   if(c.status==="doing"){s+=15;r.push("in progress")}
   if(c.status==="sort")r.push("still to sort");
-  const st=staleDays(c);if(st){s+=10;r.push(st+"d without an update")}
+  const st=staleLabel(c);if(st){s+=10;r.push(st+" without an update")}
   return{s:s,r:r};
 }
 function lastReview(){let t="";for(const m of moves)if((m.kind==="review"||m.reviewed)&&String(m.at)>t)t=String(m.at);return t}
@@ -1197,7 +1274,7 @@ function renderInsights(){
       <div><b>${f4}</b><span>Finished, last 4 weeks</span></div>
       <div><b>${s4}</b><span>Started, last 4 weeks</span></div>
       <div><b>${med===null?"—":med<1?"&lt;1":Math.round(med)}</b><span>Median days, start to finish${med===null?" · needs more finished tasks":""}</span></div>
-      <div><b class="${doing>settings.wip?"bad":""}">${doing} / ${settings.wip}</b><span>In progress now vs your limit</span></div>
+      <div><b class="${wipState().over?"bad":""}">${settings.wipEach?wipState().top:doing} / ${settings.wip}</b><span>${settings.wipEach?"Most in progress for one person vs the limit":"In progress now vs your limit"}</span></div>
       <div><b>${d4}</b><span>Dropped, last 4 weeks</span></div>
     </div>
     <div class="box" style="margin-top:14px"><h3>Started and finished each week</h3>
@@ -1217,7 +1294,7 @@ function what(m){
   let w;
   if(m.kind==="created")w="Created in "+colName(m.to)+(m.pTo?" · "+m.pTo:"");
   else if(m.from&&m.to&&m.from!==m.to)w=colName(m.from)+" → "+colName(m.to);
-  else w=({priority:"Priority",edit:"Updated",review:"Reviewed",check:"Checklist",note:"Comment"})[m.kind]||"Update";
+  else w=({priority:"Priority",edit:"Updated",review:"Reviewed",check:"Checklist",note:m.re?"Reply":"Comment"})[m.kind]||"Update";
   if(m.kind!=="created"&&m.pTo!==undefined&&m.pFrom!==m.pTo)w+=" · priority "+(m.pFrom||"none")+" → "+(m.pTo||"none");
   if(m.reviewed&&m.kind!=="review")w+=" · reviewed";
   return esc(w)+(m.changes?`<div class="chg">${esc(m.changes)}</div>`:"");
@@ -1425,8 +1502,12 @@ Only include tasks the idea actually supports. Do not invent facts, names, numbe
 function histHtml(id){
   const list=moves.filter(m=>m.card===id).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
   const who=m=>m._by?`<span translate="no">${esc(typeof whoName==="function"?(m._by===ME.id?ME.name:whoName(m._by)):"")}</span>`:"";
-  return list.map(m=>m.comment
-    ?`<li class="cm">${typeof av==="function"?av(m._by)||'<span class="av ph"></span>':""}<div class="cmb"><div class="cmh"><b>${who(m)}</b><span class="w">${esc(fmtDT(m.at))}</span></div><div class="bub" translate="no" dir="auto">${typeof hiMentions==="function"?hiMentions(esc(m.comment)):esc(m.comment)}</div><div class="w cmx">${what(m)}</div></div></li>`
+  // Replies sit under the comment they answer, one level deep like a chat thread.
+  const heads=new Set(list.filter(m=>m.comment&&!m.re).map(m=>m.id));
+  const cm=(m,thread)=>`<li class="cm">${typeof av==="function"?av(m._by)||'<span class="av ph"></span>':""}<div class="cmb"><div class="cmh"><b>${who(m)}</b><span class="w">${esc(fmtDT(m.at))}</span></div><div class="bub" translate="no" dir="auto">${typeof hiMentions==="function"?hiMentions(esc(m.comment)):esc(m.comment)}</div>${Array.isArray(m.files)&&m.files.length?`<div class="cmf">${m.files.map(f=>`<a href="/api/files/${esc(f.id)}${/\.(pdf|png|jpe?g|gif|webp)$/i.test(f.name)?"?inline=1":""}" target="_blank" rel="noopener" translate="no" dir="auto">${esc(f.name)}</a>`).join("")}</div>`:""}${thread===null?"":`<div class="w cmx">${what(m)}</div>${thread}`}</div></li>`;
+  const thread=m=>{const rs=list.filter(r=>r.re===m.id&&r.comment);return (rs.length?`<ul class="thr">${rs.map(r=>cm(r,null)).join("")}</ul>`:"")+(readOnly||!db?"":`<button type="button" class="lnk rpl" data-reply="${esc(m.id)}">Reply</button>`)};
+  return list.filter(m=>!(m.re&&heads.has(m.re))).map(m=>m.comment
+    ?cm(m,thread(m))
     :`<li class="ev"><span class="evd" aria-hidden="true"></span><span class="w">${what(m)}${m._by?` · ${who(m)}`:""} · ${esc(fmtDT(m.at))}</span></li>`).join("")||'<li class="w">No history yet.</li>';
 }
 function ckHtml(c){
@@ -1438,11 +1519,20 @@ function subHtml(c){
   return k.map(s=>`<li><i class="dot" style="background:${col(s.status).c}"></i><button data-open="${esc(s.id)}">${esc(s.title)}</button>${pill(s.priority)}<span class="w">${esc(colName(s.status))}${s.due?" · due "+esc(fmtD(s.due)):""}</span></li>`).join("")||'<li class="w">No sub-tasks yet. Add the pieces of work this epic needs.</li>';
 }
 function subProg(c){const p=prog(c.id);return `<div class="eprog"><div class="bar"><i style="width:${p.total?p.done/p.total*100:0}%"></i></div><span>${p.done} of ${p.total} done</span></div>`}
+// A card waiting for approval: who asked, and the buttons for an admin (or for the person who asked).
+function apvHtml(c){
+  if(!c.approval)return "";
+  const mine=c.approval.by===ME.id,ro=readOnly||!db;
+  return `<div class="apv" role="status"><p><b>Waiting for approval.</b> ${mine?"You asked to complete this card.":`<span translate="no">${esc(whoName(c.approval.by))}</span> <span>asked to complete this card.</span>`}</p>${ro?"":canApprove()?'<p class="note">Add a comment below to say why, if you like.</p><div class="row"><button type="button" class="btn pri" data-apv="ok">Approve</button><button type="button" class="btn line" data-apv="back">Send back</button></div>':mine?'<div class="row"><button type="button" class="btn line" data-apv="withdraw">Withdraw the request</button></div>':""}</div>`;
+}
 function refreshDrawer(){
   if(!drawer.id||drawer.isNew)return;
   const c=cards.find(x=>x.id===drawer.id);if(!c){closeDrawer(true);return}
+  const aw=$("apvw");if(aw)aw.innerHTML=apvHtml(c);
   const h=$("dh"),k=$("ckl"),s=$("subl"),sp=$("subp");
-  if(h)h.innerHTML=histHtml(c.id);if(k)k.innerHTML=ckHtml(c);if(s)s.innerHTML=subHtml(c);if(sp)sp.innerHTML=subProg(c);
+  const rb=h&&h.querySelector(".rbox"),rt=rb&&rb.querySelector("textarea"),keep=rb?{p:rb.dataset.p,v:rt.value,f:document.activeElement===rt}:null;
+  if(h)h.innerHTML=histHtml(c.id);
+  if(keep)openReply(keep.p,keep.v,keep.f);if(k)k.innerHTML=ckHtml(c);if(s)s.innerHTML=subHtml(c);if(sp)sp.innerHTML=subProg(c);
   const sl=$("sub-link");if(sl&&document.activeElement!==sl)sl.innerHTML=linkOpts(c);
 }
 const linkOpts=c=>'<option value="">Choose a card…</option>'+cards.filter(x=>!isEpic(x)&&x.parent!==c.id&&LIVE.includes(x.status)).sort(byPri).map(x=>`<option value="${esc(x.id)}">${esc(x.title)}${epicOf(x)?" (in "+esc(epicOf(x).title)+")":""}</option>`).join("");
@@ -1456,14 +1546,15 @@ function openCard(id,focusId,preset){
   const subOrCheck=isNew?"":E?`<h3>Sub-tasks</h3><div id="subp">${subProg(c)}</div><ul class="sl" id="subl" style="margin-top:8px">${subHtml(c)}</ul>
       ${ro?"":`<div class="cka"><label for="sub-new" class="vh">New sub-task</label><input class="fld" id="sub-new" placeholder="Add a sub-task and press Enter"><button class="btn line" id="sub-add">Add</button></div>
       <label for="sub-link">Or move an existing card into this epic</label><select class="fld" id="sub-link">${linkOpts(c)}</select>`}`
-    :`<h3>Checklist</h3><ul class="ck" id="ckl">${ckHtml(c)}</ul>
+    :`<h3>Checklist${ro?"":' <span class="cksv">Saved as you tick</span>'}</h3><ul class="ck" id="ckl">${ckHtml(c)}</ul>
       ${ro?"":`<div class="cka"><label for="ck-new" class="vh">New step</label><input class="fld" id="ck-new" placeholder="Add a step"><button class="btn line" id="ck-add">Add</button></div>`}`;
   $("dwp").innerHTML=`<div class="dwb">
-    <div class="dwh"><div class="crumb">${E?'<span class="etag">Epic</span>':`<span class="w">${isNew?"New card":"Task"}</span>`}${ep?`<span class="w">in</span><button class="lnk" type="button" data-open="${esc(ep.id)}">${esc(ep.title)}</button>`:""}</div><button class="ic" id="dclose" aria-label="Close" style="font-size:24px">×</button></div>
+    <div class="dwh"><div class="crumb">${E?'<span class="etag">Epic</span>':`<span class="w">${isNew?"New card":"Task"}</span>`}${ep?`<span class="w">in</span><button class="lnk" type="button" data-open="${esc(ep.id)}">${esc(ep.title)}</button>`:""}</div><span class="dhere" id="dhere" hidden></span><button class="ic" id="dclose" aria-label="Close" style="font-size:24px">×</button></div>
     <label for="f-title" class="vh">Title</label>
     <textarea class="ttl" id="f-title" rows="1" placeholder="Card title" dir="auto"${ro?" readonly":""}>${esc(c.title)}</textarea>
     <div class="dgrid">
     <div class="dmain">
+      <div id="apvw">${isNew?"":apvHtml(c)}</div>
       <label for="f-next">Next action <span>the very next physical step</span></label>
       <input class="fld" id="f-next" value="${esc(c.next||"")}" placeholder="e.g. Email the client the first draft" dir="auto"${ro?" readonly":""}>
       <label for="f-note">Description</label>
@@ -1474,13 +1565,13 @@ function openCard(id,focusId,preset){
       ${isNew&&P.idea?'<p class="w" style="margin-top:8px">This card will be linked to its idea on the Ideas tab.</p>':""}
       <h3>${isNew?"Comment":"Conversation"}</h3>
       ${isNew?"":`<ul class="hist convo" id="dh">${histHtml(c.id)}</ul>`}
-      ${ro?"":`<div class="cbox">${av(ME.id)}<div class="cfld"><label for="f-com" class="vh">Comment</label><textarea class="fld" id="f-com" rows="2" dir="auto" data-mention placeholder="${isNew?"Anything to note as you add it (optional)":"Write a comment or an update. It's saved with the card."}">${isNew&&P.comment?esc(P.comment):""}</textarea></div></div>`}
+      ${ro?"":`<div class="cbox">${av(ME.id)}<div class="cfld"><label for="f-com" class="vh">Comment</label><textarea class="fld" id="f-com" rows="2" dir="auto" data-mention placeholder="${isNew?"Anything to note as you add it (optional)":"Write a comment or an update"}">${isNew&&P.comment?esc(P.comment):""}</textarea>${isNew?"":`<div class="cact"><input type="file" id="cfin" multiple hidden><button type="button" class="btn line fsm" id="cattach">Attach files</button><span id="cfls"></span><button type="button" class="btn pri fsm" id="csend">Send</button></div>`}</div></div>`}
     </div>
     <aside class="dside" aria-label="Card properties">
       <div class="pf"><label for="f-status">Column</label><select class="fld" id="f-status"${ro?" disabled":""}>${colOpts(c.status)}</select></div>
       <div class="pf"><label for="f-pri">Priority</label><select class="fld" id="f-pri"${ro?" disabled":""}>${priOpts(c.priority||"")}</select></div>
       <div class="pf"><label for="f-who">Owner</label><select class="fld" id="f-who"${ro?" disabled":""}>${whoOpts(c.assignee!==undefined?c.assignee:(isNew?ME.id:""))}</select></div>
-      <div class="pf"><label for="f-due">Due date</label><input class="fld" type="date" id="f-due" value="${esc(c.due||"")}"${ro?" readonly":""}>${ro?"":`<div class="dueline">${dchips("f-due")}</div>`}${!isNew&&dl&&c.due?`<button class="lnk" type="button" id="dics">Add to my calendar (.ics)</button>`:""}</div>
+      <div class="pf"><label for="f-due">Due date</label><div class="pair"><input class="fld" type="date" id="f-due" value="${esc(c.due||"")}"${ro?" readonly":""}><label for="f-dtime" class="vh">Due time (optional)</label><input class="fld" type="time" id="f-dtime" value="${esc(dueTime(c))}" title="Due time (optional)"${ro?" readonly":""}></div>${ro?"":`<div class="dueline">${dchips("f-due")}</div>`}${!isNew&&dl&&c.due?`<button class="lnk" type="button" id="dics">Add to my calendar (.ics)</button>`:""}</div>
       <div class="pf"><label for="f-start">Start date</label><input class="fld" type="date" id="f-start" value="${esc(c.start||"")}"${ro?" readonly":""}></div>
       <div class="pf"><label for="f-area">Area</label><select class="fld" id="f-area"${ro?" disabled":""}>${areaOpts(c.area)}</select></div>
       <div class="pf"><label for="f-type">Type</label><select class="fld" id="f-type"${ro||nk?" disabled":""}><option value="task"${E?"":" selected"}>Task</option><option value="epic"${E?" selected":""}>Epic · groups sub-tasks</option></select>${nk?'<p class="note">Has sub-tasks, so it stays an epic.</p>':""}</div>
@@ -1496,12 +1587,27 @@ function openCard(id,focusId,preset){
   const ttl=$("f-title"),fit=()=>{ttl.style.height="auto";ttl.style.height=ttl.scrollHeight+"px"};fit();ttl.addEventListener("input",fit);
   ttl.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault()}});
   $("dw").classList.add("on");$("dwp").scrollTop=0;fit();
+  if(window.TB_HERE)TB_HERE(isNew?"":c.id);if(typeof drawHere==="function")drawHere();
   const f=$(focusId||(isNew?"f-title":"dclose"));if(f)try{f.focus()}catch(_){}
   $("dclose").onclick=()=>closeDrawer(false);
   if(!isNew)wireFiles(c.id,ro);
   if(ro)return;
-  const dirty=()=>{drawer.dirty=true;$("dnote").textContent="Unsaved changes"};
-  for(const k of["f-title","f-status","f-pri","f-type","f-parent","f-area","f-who","f-note","f-rep","f-start","f-due","f-rem","f-next","f-wait","f-com"]){const el=$(k);if(el){el.addEventListener("input",dirty);el.addEventListener("change",dirty)}}
+  drawer.cfiles=[];
+  if(!isNew){
+    $("cattach").onclick=()=>$("cfin").click();
+    $("cfin").onchange=async()=>{const got=await uploadFiles(c.id,$("cfin").files);$("cfin").value="";drawer.cfiles=(drawer.cfiles||[]).concat(got||[]);renderCfiles()};
+    $("cfls").addEventListener("click",e=>{const b=e.target.closest("[data-cfx]");if(!b)return;drawer.cfiles.splice(+b.dataset.cfx,1);renderCfiles()});
+    // Send posts just the comment, at once (like Reply); other unsaved changes stay in the panel.
+    $("csend").onclick=async()=>{
+      const t=$("f-com").value.trim(),fl=drawer.cfiles||[];if(!t&&!fl.length){$("f-com").focus();return}
+      const cu=cards.find(x=>x.id===c.id);if(!cu)return;$("csend").disabled=true;
+      const ok=await saveCard(cu,{comment:t||"Attached "+fl.map(f=>f.name).join(", ")},{silent:true,files:fl});
+      $("csend").disabled=false;
+      if(ok){$("f-com").value="";drawer.cfiles=[];renderCfiles();toast("Comment added");if(!drawer.fdirty){drawer.dirty=false;$("dnote").textContent=""}}
+    };
+  }
+  const dirty=e=>{if(!e||!e.target||e.target.id!=="f-com")drawer.fdirty=true;drawer.dirty=true;$("dnote").textContent="Unsaved changes"};
+  for(const k of["f-title","f-status","f-pri","f-type","f-parent","f-area","f-who","f-note","f-rep","f-start","f-due","f-dtime","f-rem","f-next","f-wait","f-com"]){const el=$(k);if(el){el.addEventListener("input",dirty);el.addEventListener("change",dirty)}}
   if($("f-nudge"))$("f-nudge").onclick=()=>{
     const since=moves.filter(m=>m.card===c.id&&m.to==="waiting"&&m.from!=="waiting").map(m=>String(m.at||"").slice(0,10)).sort().pop();
     $("f-nudge-t").value=`Hi ${firstName(c.waiting)||"there"}, a quick check on “${c.title}”. Is there an update you can share?${since?` I've been waiting on this since ${fmtD(since)}.`:""}\n\nThanks,\n${firstName(ME.name)}`;
@@ -1514,11 +1620,11 @@ function openCard(id,focusId,preset){
   $("dsave").onclick=async()=>{
     const t=$("f-title").value.replace(/\s*\n\s*/g," ").trim();if(!t){$("f-title").focus();$("dnote").textContent="Give the card a title";return}
     const ty=$("f-type").value;
-    const fv={title:t,status:$("f-status").value,priority:$("f-pri").value,type:ty,parent:ty==="epic"?"":$("f-parent").value,area:$("f-area").value,assignee:$("f-who").value,note:$("f-note").value.trim(),repeat:ty==="epic"?"":$("f-rep").value,start:$("f-start").value,due:$("f-due").value,remind:$("f-rem").value,next:$("f-next").value.trim(),waiting:$("f-wait").value.trim(),comment:$("f-com").value.trim()};
+    const fv={title:t,status:$("f-status").value,priority:$("f-pri").value,type:ty,parent:ty==="epic"?"":$("f-parent").value,area:$("f-area").value,assignee:$("f-who").value,note:$("f-note").value.trim(),repeat:ty==="epic"?"":$("f-rep").value,start:$("f-start").value,due:$("f-due").value,dueTime:$("f-due").value?$("f-dtime").value:"",remind:$("f-rem").value,next:$("f-next").value.trim(),waiting:$("f-wait").value.trim(),comment:$("f-com").value.trim()};
     if(fv.start&&fv.due&&fv.start>fv.due){$("dnote").textContent="The start date is after the due date";return}
     $("dsave").disabled=true;
     if(isNew){closeDrawer(true);fv.idea=P.idea||"";const nid=await createCard(fv);if(nid&&fv.idea)await linkIdea(fv.idea,[nid])}
-    else{const cu=cards.find(x=>x.id===c.id)||c;closeDrawer(true);await saveCard(cu,fv)}
+    else{const cu=cards.find(x=>x.id===c.id)||c,fl=drawer.cfiles||[];if(fl.length&&!fv.comment)fv.comment="Attached "+fl.map(f=>f.name).join(", ");closeDrawer(true);await saveCard(cu,fv,{files:fl})}
   };
   if(isNew)return;
   let armed=false;
@@ -1541,32 +1647,90 @@ function openCard(id,focusId,preset){
   $("ckl").addEventListener("change",e=>{
     const i=e.target.dataset&&e.target.dataset.ck;if(i===undefined)return;const on=e.target.checked;
     enqueue(async()=>{const cu=cards.find(x=>x.id===c.id);if(!cu)return;const list=(Array.isArray(cu.checklist)?cu.checklist:[]).map(x=>({t:x.t,d:!!x.d}));if(!list[+i])return;list[+i].d=on;
-      try{await db.doc("cards/"+c.id).update({checklist:list,updatedAt:now()});if(on)await db.collection("moves").add({card:c.id,title:cu.title,from:cu.status,to:cu.status,comment:"",changes:"Step done: "+list[+i].t,at:now(),kind:"check"})}catch(e){fail(e)}});
+      // A card waiting for approval with a step open again: the server takes the request back (board rule).
+      const takesBack=!on&&cu.approval&&hardRules().checklist;
+      try{await db.doc("cards/"+c.id).update({checklist:list,updatedAt:now()});if(on)await db.collection("moves").add({card:c.id,title:cu.title,from:cu.status,to:cu.status,comment:"",changes:"Step done: "+list[+i].t,at:now(),kind:"check"});
+        if(takesBack){await db.collection("moves").add({card:c.id,title:cu.title,from:cu.status,to:cu.status,comment:"",changes:"Request for approval withdrawn: a checklist step is open again",at:now(),kind:"edit"});toast("Request for approval withdrawn: a checklist step is open again")}}catch(e){fail(e)}});
   });
   $("ckl").addEventListener("click",e=>{
     const b=e.target.closest("[data-ckdel]");if(!b)return;const i=+b.dataset.ckdel;
-    enqueue(async()=>{const cu=cards.find(x=>x.id===c.id);if(!cu)return;const list=(Array.isArray(cu.checklist)?cu.checklist:[]).map(x=>({t:x.t,d:!!x.d}));list.splice(i,1);try{await db.doc("cards/"+c.id).update({checklist:list,updatedAt:now()})}catch(e){fail(e)}});
+    enqueue(async()=>{const cu=cards.find(x=>x.id===c.id);if(!cu)return;const list=(Array.isArray(cu.checklist)?cu.checklist:[]).map(x=>({t:x.t,d:!!x.d}));const gone=list.splice(i,1)[0];if(!gone)return;
+      try{await db.doc("cards/"+c.id).update({checklist:list,updatedAt:now()});
+        toast("Step removed",()=>enqueue(async()=>{const cn=cards.find(x=>x.id===c.id);if(!cn)return;const l2=(Array.isArray(cn.checklist)?cn.checklist:[]).map(x=>({t:x.t,d:!!x.d}));l2.splice(Math.min(i,l2.length),0,gone);await db.doc("cards/"+c.id).update({checklist:l2,updatedAt:now()})}))}catch(e){fail(e)}});
   });
 }
 function closeDrawer(force){
   if(!force&&drawer.dirty){const n=$("dnote");if(n)n.textContent="Save or cancel your changes first";return}
+  const rt=document.querySelector("#dh .rbox textarea");
+  if(!force&&rt&&rt.value.trim()){const n=$("dnote");if(n)n.textContent="Send or cancel your reply first";rt.focus();return}
   $("dw").classList.remove("on");$("dwp").innerHTML="";
+  if(window.TB_HERE)TB_HERE("");
   const lf=drawer.lastFocus;drawer={id:null,isNew:false,dirty:false,lastFocus:null};
   if(lf&&document.contains(lf))try{lf.focus()}catch(_){}
 }
 $("dw").addEventListener("click",e=>{if(e.target===$("dw"))closeDrawer(false)});
+
+/* ---- replies to a comment: saved at once, shown under it ---- */
+function openReply(pid,val,focus){
+  const dh=$("dh");if(!dh)return;
+  const btn=[...dh.querySelectorAll("[data-reply]")].find(b=>b.dataset.reply===pid);if(!btn)return;
+  const open=dh.querySelector(".rbox");if(open&&open.dataset.p!==pid)closeReply();
+  let box=dh.querySelector(".rbox");
+  if(!box){btn.insertAdjacentHTML("afterend",`<div class="rbox" data-p="${esc(pid)}"><label class="vh" for="rta">Reply</label><textarea class="fld" id="rta" rows="2" dir="auto" data-mention placeholder="Write a reply"></textarea><div class="ract"><button type="button" class="btn ghost" data-rx>Cancel</button><button type="button" class="btn pri" data-rs>Reply</button></div></div>`);box=btn.nextElementSibling}
+  btn.hidden=true;
+  const ta=box.querySelector("textarea");if(val)ta.value=val;if(focus!==false)ta.focus();
+}
+function closeReply(){const b=$("dh")&&$("dh").querySelector(".rbox");if(!b)return;const btn=b.previousElementSibling;b.remove();if(btn)btn.hidden=false}
+async function sendReply(){
+  const box=$("dh")&&$("dh").querySelector(".rbox");if(!box)return;
+  const ta=box.querySelector("textarea"),t=ta.value.trim(),pid=box.dataset.p;if(!t){ta.focus();return}
+  const c=cards.find(x=>x.id===drawer.id);if(!c)return;
+  closeReply();
+  try{
+    await db.collection("moves").add({card:c.id,title:c.title,from:c.status,to:c.status,comment:t,at:now(),kind:"note",re:pid});
+    await db.doc("cards/"+c.id).update({updatedAt:now()});
+  }catch(e){fail(e);openReply(pid,t)}
+}
+$("dwp").addEventListener("click",async e=>{
+  const a=e.target.closest("[data-apv]");
+  if(a){
+    const c=cards.find(x=>x.id===drawer.id);if(!c||!c.approval)return;
+    const com=$("f-com")?$("f-com").value.trim():"",k=a.dataset.apv;
+    a.disabled=true;
+    const ok=k==="ok"?await saveCard(c,{status:"done",comment:com}):await saveCard(c,{comment:com},k==="back"?{sendBack:true}:{withdraw:true});
+    if(ok)closeDrawer(true);else a.disabled=false;
+    return;
+  }
+  const r=e.target.closest("[data-reply]");if(r){openReply(r.dataset.reply);return}
+  if(e.target.closest("[data-rx]")){closeReply();return}
+  if(e.target.closest("[data-rs]"))sendReply();
+});
+$("dwp").addEventListener("keydown",e=>{if(e.target.id==="rta"&&e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();sendReply()}});
 
 /* ================= saving + automation ================= */
 function step(d,r){const x=new Date(d);if(r==="daily")x.setDate(x.getDate()+1);else if(r==="weekdays"){do{x.setDate(x.getDate()+1)}while(x.getDay()===0||x.getDay()===6)}else if(r==="weekly")x.setDate(x.getDate()+7);else x.setMonth(x.getMonth()+1);return x}
 function nextOcc(due,r){let d=step(pd(due)||today(),r),g=0;while(d<today()&&g++<500)d=step(d,r);return toStr(d)}
 async function saveCard(c,f,opt){
   opt=opt||{};
-  const old={title:c.title||"",note:c.note||"",area:c.area||"",assignee:c.assignee||"",status:c.status||"",priority:c.priority||"",due:c.due||"",start:c.start||"",remind:c.remind||"",repeat:c.repeat||"",type:c.type||"task",parent:c.parent||"",next:c.next||"",waiting:c.waiting||""};
+  const old={title:c.title||"",note:c.note||"",area:c.area||"",assignee:c.assignee||"",status:c.status||"",priority:c.priority||"",due:c.due||"",dueTime:c.dueTime||"",start:c.start||"",remind:c.remind||"",repeat:c.repeat||"",type:c.type||"task",parent:c.parent||"",next:c.next||"",waiting:c.waiting||""};
   const upd={},back={},changes=[];
   for(const k of Object.keys(old))if(f[k]!==undefined&&f[k]!==old[k]){upd[k]=f[k];back[k]=old[k]}
   if(upd.type==="epic"){if(old.parent){upd.parent="";back.parent=old.parent}if(old.repeat){upd.repeat="";back.repeat=old.repeat}}
+  // Board rules: stop with a clear message before anything is saved (the server checks them too).
+  const stop=ruleStop(c,upd);
+  if(stop){if(!opt.rule)toast(stop);return false}
+  let asked=false;
+  if(upd.status==="done"&&needApproval()){
+    if(opt.rule)return false;
+    if(c.approval){toast("This card is already waiting for approval");return false}
+    delete upd.status;delete back.status;upd.approval={to:"done",by:ME.id,at:now()};back.approval=null;asked=true;
+  }else if(c.approval&&(upd.status==="done"||opt.sendBack||opt.withdraw)){upd.approval=null;back.approval=c.approval}
   const comment=(f.comment||"").trim(),moved="status" in upd,repri="priority" in upd;
   if(opt.rule)changes.push(opt.rule);
+  if(asked)changes.push("Asked for approval to complete");
+  else if(c.approval&&moved&&upd.status==="done")changes.push("Approved");
+  else if(opt.sendBack&&c.approval)changes.push("Sent back: not approved yet");
+  else if(opt.withdraw&&c.approval)changes.push("Request for approval withdrawn");
   if(moved&&!opt.norules){
     const to=upd.status,eff=k=>(k in upd)?upd[k]:old[k];
     if(FIN.includes(to)&&rule("tidy")){
@@ -1582,6 +1746,7 @@ async function saveCard(c,f,opt){
   if("parent" in upd&&!("type" in upd)){const e=cards.find(x=>x.id===upd.parent);changes.push(upd.parent?"Moved into epic "+(e?e.title:""):"Removed from its epic")}
   if("start" in upd)changes.push(upd.start?"Start "+fmtD(upd.start):"Start date removed");
   if("due" in upd&&!changes.some(x=>x.startsWith("Rule: due")))changes.push(upd.due?"Due "+fmtD(upd.due):"Due date removed");
+  if("dueTime" in upd&&(upd.due===undefined||upd.due))changes.push(upd.dueTime?"Due time "+upd.dueTime:"Due time removed");
   if("remind" in upd&&!changes.some(x=>/^Rule: reminder/.test(x)))changes.push(upd.remind?"Reminder "+fmtD(upd.remind):"Reminder removed");
   if("repeat" in upd&&!("type" in upd))changes.push(upd.repeat?"Repeats "+rep(upd.repeat).n.toLowerCase():"No longer repeats");
   if("next" in upd)changes.push(upd.next?"Next action: "+upd.next:"Next action cleared");
@@ -1606,12 +1771,13 @@ async function saveCard(c,f,opt){
   if(repri){rec.pFrom=old.priority;rec.pTo=upd.priority}
   if(changes.length)rec.changes=changes.join("; ");
   if(opt.reviewed)rec.reviewed=true;
+  if(comment&&Array.isArray(opt.files)&&opt.files.length)rec.files=opt.files.slice(0,20).map(f=>({id:String(f.id),name:String(f.name).slice(0,200)}));
   try{
     const mref=db.collection("moves").doc();
-    await mref.set(rec);
     await db.doc("cards/"+c.id).update(upd);
+    await mref.set(rec);
     if(nref){await nref.set(nextCard);await db.collection("moves").add({card:nref.id,title:nextCard.title,from:"",to:"todo",pTo:nextCard.priority,comment:"",changes:"Next "+rep(old.repeat).s.toLowerCase()+" card, created when the last one was completed",at:now(),kind:"created"})}
-    const label=moved?"Moved to "+colName(upd.status)+(repri?" · "+(upd.priority||"no priority"):"")+(nref?" · next one created":""):repri?(upd.priority?"Priority set to "+upd.priority:"Priority cleared"):opt.reviewed?"Reviewed":"Saved";
+    const label=asked?"Sent for approval":opt.sendBack?"Sent back":opt.withdraw?"Request withdrawn":moved?"Moved to "+colName(upd.status)+(repri?" · "+(upd.priority||"no priority"):"")+(nref?" · next one created":""):repri?(upd.priority?"Priority set to "+upd.priority:"Priority cleared"):opt.reviewed?"Reviewed":"Saved";
     if(!opt.silent&&!(opt.silentReview&&rec.kind==="review"))toast(label,async()=>{back.updatedAt=now();await db.doc("cards/"+c.id).update(back);await mref.delete();if(nref)await nref.delete()});
     if(moved&&!opt.norules&&(upd.parent!==undefined?upd.parent:old.parent))await epicRules(upd.parent!==undefined?upd.parent:old.parent,c.id,upd.status);
     return true;
@@ -1627,11 +1793,21 @@ async function epicRules(eid,cid,to){
     const ks=kids(eid).map(k=>k.id===cid?Object.assign({},k,{status:to}):k);
     if(ks.length&&ks.every(k=>FIN.includes(k.status))&&ks.some(k=>k.status==="done")){
       if(await saveCard(e,{status:"done"},{rule:"Rule: every sub-task finished",silent:true,norules:true}))toast("Every sub-task is finished, so epic “"+e.title+"” is complete");
+      else{
+        // A board rule stopped it: say why, on the page and in the epic's history, instead of doing nothing.
+        const open=(Array.isArray(e.checklist)?e.checklist:[]).filter(s=>s&&!s.d).length;
+        const why=open&&hardRules().checklist?(open===1?"1 checklist step is still open":open+" checklist steps are still open"):needApproval()?"completing it needs an admin's approval":"";
+        if(!why)return;
+        try{await db.collection("moves").add({card:e.id,title:e.title,from:e.status,to:e.status,comment:"",changes:"Every sub-task is finished, but the epic isn't complete: "+why,at:now(),kind:"edit"})}catch(_){}
+        toast("Every sub-task of “"+e.title+"” is finished, but the epic isn't complete: "+why);
+      }
     }
   }
 }
 async function createCard(f,quiet){
   const ts=now(),st=f.status||"todo",order=nextOrder(st);
+  const stop=ruleStop({status:""},{status:st,assignee:f.assignee||""})||(st==="done"&&needApproval()?"Completing cards on this board needs approval from an admin. Add the card to another column, then ask for approval.":"");
+  if(stop){toast(stop);return null}
   try{
     const ref=db.collection("cards").doc();
     await ref.set({title:f.title,area:f.area||AREAS[0].k,assignee:f.assignee||"",status:st,priority:f.priority||"",due:f.due||"",start:f.start||"",remind:f.remind||"",repeat:f.type==="epic"?"":(f.repeat||""),type:f.type||"task",parent:f.type==="epic"?"":(f.parent||""),next:f.next||"",waiting:f.waiting||"",checklist:[],note:"",asOf:"",order:order,createdAt:ts,updatedAt:ts,source:f.idea?"idea":"added",idea:f.idea||""});
@@ -1670,18 +1846,27 @@ function openComplete(c){
 $("setb").onclick=()=>{
   const ro=readOnly||!db;
   openOv(`<h2>Settings</h2>
-    <div class="fg"><div><label for="s-wip">In-progress limit <span>tasks before the board warns you</span></label><input class="fld" type="number" id="s-wip" min="1" max="15" value="${settings.wip}"></div>
-    <div><label for="s-st">Flag a card as idle after <span>days with no update</span></label><input class="fld" type="number" id="s-st" min="3" max="90" value="${settings.stale}"></div></div>
+    <div class="fg"><div><label for="s-wip">In-progress limit <span>tasks before the board warns you</span></label><div class="pair"><input class="fld" type="number" id="s-wip" min="1" max="15" value="${settings.wip}"><label for="s-wipe" class="vh">Counted</label><select class="fld" id="s-wipe"><option value="1"${settings.wipEach?" selected":""}>for each person</option><option value="0"${settings.wipEach?"":" selected"}>for the whole board</option></select></div></div>
+    <div><label for="s-st">Flag a card as idle after <span>time with no update</span></label><div class="pair"><input class="fld" type="number" id="s-st" min="1" max="90" value="${settings.staleH||settings.stale}"><label for="s-stu" class="vh">Unit</label><select class="fld" id="s-stu"><option value="d"${settings.staleH?"":" selected"}>days</option><option value="h"${settings.staleH?" selected":""}>hours</option></select></div></div></div>
     <h3>Automation rules</h3><p class="sub" style="margin-top:4px">Rules run when you move a card. Everything a rule changes shows in the card's history, marked “Rule”.</p>
     <ul class="rl">${RULES.map(r=>`<li><label><input type="checkbox" data-rule="${r.k}"${rule(r.k)?" checked":""}${ro?" disabled":""}><b>${esc(r.n)}</b><span>${esc(r.t)}</span></label></li>`).join("")}</ul>
-    <h3>Reminders</h3><p class="sub" style="margin-top:6px">${reminders&&reminders.text?esc(reminders.text):"Cards with a reminder date are listed on the Focus tab on that day."} Reminders by email or phone aren't built yet.</p>
+    <h3>Rules everyone must follow</h3><p class="sub" style="margin-top:4px">${canApprove()?"Checked for everyone, every time a card is saved, also from other apps. Only workspace admins can change them.":"Set by workspace admins, and checked for everyone."}</p>
+    <ul class="rl">${HARD.map(r=>`<li><label><input type="checkbox" data-hard="${r.k}"${hardRules()[r.k]?" checked":""}${ro||!canApprove()?" disabled":""}><b>${esc(r.n)}</b><span>${esc(r.t)}</span></label></li>`).join("")}</ul>
+    <h3>Reminders</h3><p class="sub" style="margin-top:6px"><span>${reminders&&reminders.text?esc(reminders.text):"Cards with a reminder date are listed on the Focus tab on that day."}</span> <span>Reminders by email or phone aren't built yet.</span></p>
     <div class="row"><button class="btn line" id="sx">Cancel</button>${ro?"":'<button class="btn pri" id="so">Save</button>'}</div>`);
   $("sx").onclick=closeOv;
   const so=$("so");if(so)so.onclick=async()=>{
-    const w=Math.min(15,Math.max(1,parseInt($("s-wip").value,10)||3)),s=Math.min(90,Math.max(3,parseInt($("s-st").value,10)||14));
+    const w=Math.min(15,Math.max(1,parseInt($("s-wip").value,10)||3)),we=$("s-wipe").value==="1",hrs=$("s-stu").value==="h";
+    const sv=parseInt($("s-st").value,10),s=hrs?settings.stale:Math.min(90,Math.max(3,sv||14)),sh=hrs?Math.min(72,Math.max(1,sv||4)):0;
     const rules={};for(const b of $("pn").querySelectorAll("[data-rule]"))rules[b.dataset.rule]=b.checked;
+    const hard={};for(const b of $("pn").querySelectorAll("[data-hard]"))hard[b.dataset.hard]=b.checked;
+    const hardChanged=canApprove()&&HARD.some(r=>!!hard[r.k]!==!!hardRules()[r.k]);
     closeOv();
-    try{await db.doc("meta/settings").set({wip:w,stale:s,rules:rules,updatedAt:now()});toast("Settings saved")}catch(e){fail(e)}
+    try{
+      await db.doc("meta/settings").set({wip:w,wipEach:we,stale:s,staleH:sh,rules:rules,updatedAt:now()});
+      if(hardChanged){const r=await window.TB_API("PUT",`/api/boards/${(window.__BOARD||{}).id}/rules`,hard);window.__BOARD.rules=r.rules}
+      toast("Settings saved");
+    }catch(e){fail(e)}
   };
 };
 function summary(){
@@ -1807,6 +1992,17 @@ if(WS.role==="viewer"){readOnly=true;document.documentElement.classList.add("tb-
 function setBoardName(){const n=(window.__BOARD||{}).name||"Board";$("bname").textContent=n;document.title=n+" · "+(window.__APP||"Taskboard")}
 setBoardName();window.addEventListener("tb:board",setBoardName);
 $("me").innerHTML=av(ME.id,true)||esc(initials(ME.name));
+/* ---- who's here: other people with this board open, and who else has the open card open ---- */
+let HERE=[];
+const hereAv=id=>{const m=member(id);return m?`<span class="av" role="img" style="background:hsl(${hue(m.id)} 55% 40%)" title="${esc(m.name)}" aria-label="${esc(m.name)}" translate="no">${esc(initials(m.name))}</span>`:""};
+function drawHere(){
+  const others=HERE.filter(p=>p.id!==ME.id&&member(p.id)),h=$("here");
+  if(h){h.hidden=!others.length;h.innerHTML=others.slice(0,4).map(p=>hereAv(p.id)).join("")+(others.length>4?`<span class="hmore">+${others.length-4}</span>`:"")}
+  const d=$("dhere");if(!d)return;
+  const on=drawer.id?others.filter(p=>p.card===drawer.id):[];
+  d.hidden=!on.length;d.innerHTML=on.length?on.map(p=>hereAv(p.id)).join("")+"<span>Also looking at this card</span>":"";
+}
+window.addEventListener("tb:here",e=>{HERE=e.detail||[];drawHere()});
 $("fw").innerHTML='<option value="all">Everyone</option><option value="me">My cards</option><option value="none">No owner</option>'+MEMBERS.filter(m=>m.id!==ME.id).map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
 $("fw").hidden=MEMBERS.length<2;
 $("fw").addEventListener("change",e=>{F.who=e.target.value;syncTools();renderView(true)});
@@ -1897,7 +2093,7 @@ document.addEventListener("keydown",e=>{
   if(mpick.hidden||e.target!==mp.ta)return;
   const n=mp.list.length;
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();mp.i=(mp.i+(e.key==="ArrowDown"?1:n-1))%n;mpick.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-selected",String(i===mp.i)))}
-  else if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();e.stopPropagation();pickMention(mp.i)}
+  else if((e.key==="Enter"&&!e.ctrlKey&&!e.metaKey)||e.key==="Tab"){e.preventDefault();e.stopPropagation();pickMention(mp.i)}
   else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();mpick.hidden=true}
 },true);
 mpick.addEventListener("mousedown",e=>{const b=e.target.closest("[data-mi]");if(b){e.preventDefault();pickMention(+b.dataset.mi)}});
@@ -1942,6 +2138,11 @@ function afterLoad(){
     try{history.replaceState(null,"",location.pathname+location.hash)}catch(_){}
     if(cards.some(c=>c.id===want))openCard(want);else toast("That card has been deleted");
   }
+  // On a phone only one column fits: start at the first one with cards, not an empty "To sort".
+  if(matchMedia("(max-width:760px)").matches&&location.hash.replace("#","")in{"":1,board:1})requestAnimationFrame(()=>{
+    const cs=[...$("bd").querySelectorAll(".col:not(.min)")],f=cs.find(s=>s.querySelector(".card"));
+    if(f&&f!==cs[0])f.scrollIntoView({inline:"start",block:"nearest"});
+  });
   sinceLast();
 }
 
@@ -1951,7 +2152,7 @@ function openKeys(){
   const row=(k,t)=>`<tr><td>${k}</td><td>${t}</td></tr>`;
   openOv(`<h2>Keyboard shortcuts</h2><table class="keys"><tbody>
     ${readOnly?"":row("<kbd>N</kbd>","Add a card")}
-    ${row("<kbd>/</kbd>","Search cards")}
+    ${row("<kbd>/</kbd>","Search cards and comments")}
     ${row("<kbd>A</kbd>","Ask a question about this board")}
     ${row("<kbd>1</kbd> to <kbd>6</kbd>","Board, Table, Timeline, Focus, Ideas, Insights")}
     ${row("<kbd>Enter</kbd>","Open the selected card")}
@@ -2189,7 +2390,9 @@ function weeklyText(mine){
   const late=T.filter(c=>LIVE.includes(c.status)&&c.due&&c.due<td);
   const soon=T.filter(c=>LIVE.includes(c.status)&&c.due&&c.due>=td&&c.due<=end).sort((a,b)=>a.due<b.due?-1:1);
   const who=c=>MEMBERS.length>1&&!mine&&c.assignee?" ("+firstName(whoName(c.assignee))+")":"";
-  const sec=(h,list,fn)=>list.length?`${h} (${list.length})\n`+list.map(c=>"- "+c.title+who(c)+(fn?fn(c):"")).join("\n")+"\n\n":"";
+  // The latest comment this week, so the update carries results, not only names.
+  const said=c=>{const x=meta[c.id]||{};if(!x.lastComment||Date.parse(x.lastCommentAt)<since)return "";const t=x.lastComment.replace(/\s+/g," ").trim();return "\n  Latest: "+(t.length>160?t.slice(0,157)+"…":t)};
+  const sec=(h,list,fn)=>list.length?`${h} (${list.length})\n`+list.map(c=>"- "+c.title+who(c)+(fn?fn(c):"")+(h==="Done this week"||h==="In progress"||h==="Waiting on others"?said(c):"")).join("\n")+"\n\n":"";
   const name=(window.__BOARD||{}).name||"Board";
   let out=`Weekly update: ${name}${mine?" (my cards)":""}, week to ${fmtD(td)}\n\n`;
   out+=sec("Done this week",done);
@@ -2229,10 +2432,13 @@ const fmtSize=n=>n<1024?n+" B":n<1048576?Math.round(n/102.4)/10+" KB":Math.round
 const fileIcon=n=>{const e=(String(n).split(".").pop()||"").toLowerCase();return /^(pdf)$/.test(e)?"PDF":/^(xlsx?|csv)$/.test(e)?"XLS":/^(docx?|rtf|odt)$/.test(e)?"DOC":/^(pptx?|key)$/.test(e)?"PPT":/^(zip|rar|7z|gz)$/.test(e)?"ZIP":/^(png|jpe?g|gif|webp|svg|heic)$/.test(e)?"IMG":(e.slice(0,4).toUpperCase()||"FILE")};
 function renderFiles(cardId){
   const ul=$("fl");if(!ul||drawer.id!==cardId)return;
-  const card=cards.find(x=>x.id===cardId)||{},list=Array.isArray(card.files)?card.files:[],ro=readOnly||!db;
+  const card=cards.find(x=>x.id===cardId)||{},all=Array.isArray(card.files)?card.files:[],list=all.filter(f=>!f.old),ro=readOnly||!db;
+  // Earlier versions of a file (same name, attached again) fold under the newest one.
+  const older=f=>all.filter(x=>x.old&&x.name===f.name).reverse();
+  const olderHtml=f=>{const o=older(f);return o.length?`<details class="fold"><summary>${o.length===1?"1 older version":o.length+" older versions"}</summary><ul>${o.map(x=>`<li><a href="/api/files/${esc(x.id)}" download>${x.v?"Version "+x.v:"Version 1"}</a> <span class="w">${esc(fmtSize(x.size))} · <span translate="no">${esc(firstName(whoName(x.by)))}</span> · ${esc(fmtD(String(x.at).slice(0,10)))}</span></li>`).join("")}</ul></details>`:""};
   ul.innerHTML=list.length?list.map(f=>`<li>
     ${f.img?`<a class="fth" href="/api/files/${esc(f.id)}?inline=1" target="_blank" rel="noopener"><img src="/api/files/${esc(f.id)}?inline=1" alt="" loading="lazy"></a>`:`<span class="fic" aria-hidden="true">${esc(fileIcon(f.name))}</span>`}
-    <span class="fnm"><a href="/api/files/${esc(f.id)}" download translate="no" dir="auto">${esc(f.name)}</a><span class="w">${esc(fmtSize(f.size))} · <span translate="no">${esc(firstName(whoName(f.by)))}</span> · ${esc(fmtD(String(f.at).slice(0,10)))}</span></span>
+    <span class="fnm"><a href="/api/files/${esc(f.id)}" download translate="no" dir="auto">${esc(f.name)}</a><span class="w">${f.v?`<span>Version ${f.v}</span> · `:""}${esc(fmtSize(f.size))} · <span translate="no">${esc(firstName(whoName(f.by)))}</span> · ${esc(fmtD(String(f.at).slice(0,10)))}</span>${olderHtml(f)}</span>
     ${/\.(pdf|png|jpe?g|gif|webp)$/i.test(f.name)?`<a class="btn line fsm" href="/api/files/${esc(f.id)}?inline=1" target="_blank" rel="noopener">Open</a>`:""}
     ${ro?"":`<button type="button" class="btn line fsm" data-frm="${esc(f.id)}">Remove</button>`}
   </li>`).join(""):'<li class="w">No files yet.</li>';
@@ -2242,9 +2448,9 @@ function renderFiles(cardId){
   });
 }
 async function uploadFiles(cardId,fileList){
-  const max=((window.__FILES||{}).maxFileMb||25)*1048576;
+  const max=((window.__FILES||{}).maxFileMb||25)*1048576,got=[];
   for(const f of [...fileList]){
-    if(drawer.id!==cardId)return;
+    if(drawer.id!==cardId)return got;
     if(f.size>max){$("fmsg").textContent=`“${f.name}” is larger than ${(window.__FILES||{}).maxFileMb||25} MB.`;continue}
     const name=f.name||("Screenshot "+new Date().toISOString().slice(0,16).replace("T"," ")+".png");
     $("fmsg").textContent=`Uploading ${name}…`;
@@ -2253,8 +2459,15 @@ async function uploadFiles(cardId,fileList){
       const data=await res.json().catch(()=>({}));
       if(!res.ok)throw new Error(data.error||"The upload failed.");
       if($("fmsg"))$("fmsg").textContent="";
-    }catch(e){if($("fmsg"))$("fmsg").textContent=e.message||"The upload failed.";return}
+      if(data.file)got.push({id:data.file.id,name:data.file.name});
+    }catch(e){if($("fmsg"))$("fmsg").textContent=e.message||"The upload failed.";return got}
   }
+  return got;
+}
+// Files picked for the comment being written: uploaded to the card at once, linked from the comment when it's sent.
+function renderCfiles(){
+  const el=$("cfls");if(!el)return;const l=drawer.cfiles||[];
+  el.innerHTML=l.map((f,i)=>`<span class="cfile"><span translate="no" dir="auto">${esc(f.name)}</span><button type="button" class="ic" data-cfx="${i}" aria-label="Don't link ${esc(f.name)}">×</button></span>`).join("");
 }
 function wireFiles(cardId,ro){
   renderFiles(cardId);
@@ -2376,7 +2589,7 @@ syncTools();show(location.hash.slice(1));stats();
   db.doc("meta/reminders").onSnapshot(s=>{reminders=s.exists?s.data():null;draw()},()=>{});
   db.doc("meta/settings").onSnapshot(s=>{
     const d=s.exists?s.data():null;
-    settings={wip:(d&&Number(d.wip))||3,stale:(d&&Number(d.stale))||14,rules:(d&&d.rules&&typeof d.rules==="object")?d.rules:{}};
+    settings={wip:(d&&Number(d.wip))||3,wipEach:!(d&&d.wipEach===false),stale:(d&&Number(d.stale))||14,staleH:(d&&Number(d.staleH))||0,rules:(d&&d.rules&&typeof d.rules==="object")?d.rules:{}};
     draw();
   },()=>{});
   try{dl=C.use?await C.use("downloads"):null}catch(_){dl=null}

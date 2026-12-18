@@ -3,7 +3,7 @@ Starts the server on a temporary database with AI in mock mode, then walks throu
 first sign-up, quick add, paste-to-cards, weekly update, invites and live updates.
 Run: python3 test/e2e.py [--shots DIR]
 """
-import os, sys, json, time, tempfile, subprocess, urllib.request, pathlib
+import os, re, sys, json, time, tempfile, subprocess, urllib.request, pathlib
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -23,6 +23,16 @@ errors = []
 def watch(page, who):
     page.on('console', lambda m: m.type == 'error' and errors.append(f'{who}: {m.text}'))
     page.on('pageerror', lambda e: errors.append(f'{who}: {e}'))
+
+def until(page, expr, timeout=5):
+    # wait_for_function polls with eval, which the app's content security policy blocks; evaluate() is not affected
+    end = time.time() + timeout
+    while time.time() < end:
+        if page.evaluate(expr):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError('timed out waiting for ' + expr)
+
 
 def shot(page, name, full=False):
     if SHOTS:
@@ -145,6 +155,50 @@ try:
         ben.locator('.dwp button', has_text='Save').first.click()
         expect(ana.locator('[data-col="doing"] .card, .col[data-k="doing"] .card', has_text='Draft the hiring plan').first).to_be_visible(timeout=5000)
 
+        # who's here: Ana sees Ben has the board open, and has the same card open as her
+        expect(ana.locator('#here [aria-label="Ben Mate"]')).to_be_visible(timeout=5000)
+        if not ben.locator('#dw.on').count():
+            ben.locator('.card', has_text='Draft the hiring plan').first.click()
+        ana.locator('.card', has_text='Draft the hiring plan').first.click()
+        expect(ana.locator('#dhere')).to_contain_text('Also looking at this card', timeout=5000)
+        expect(ana.locator('#dhere [aria-label="Ben Mate"]')).to_be_visible()
+        # a reply to Ben's comment sits under it, and reaches Ben's open card live
+        ana.locator('#dh li.cm', has_text='Starting today').locator('[data-reply]').click()
+        ana.fill('#rta', 'Great, thanks @ben')
+        ana.press('#rta', 'Control+Enter')
+        expect(ana.locator('#dh li.cm', has_text='Starting today').locator('.thr .bub')).to_have_text('Great, thanks @ben')
+        expect(ben.locator('#dh .thr .bub')).to_have_text('Great, thanks @ben', timeout=5000)
+        ana.wait_for_timeout(200)
+        shot(ana, '25_here_and_reply')
+        ana.keyboard.press('Escape')
+        ben.keyboard.press('Escape')
+        expect(ana.locator('#dw.on')).to_have_count(0)
+
+        # board rules: Ana (owner) turns on approvals; Ben asks to complete a card, Ana approves it
+        ana.click('#more')
+        ana.click('#setb')
+        ana.check('[data-hard="approve"]')
+        ana.click('#so')
+        expect(ana.locator('#toast')).to_contain_text('Settings saved')
+        until(ben, '(window.__BOARD.rules||{}).approve===true')
+        ben.locator('.card', has_text='Review the dashboard draft').first.click()
+        ben.select_option('#f-status', 'done')
+        ben.locator('.dwp button', has_text='Save').first.click()
+        expect(ben.locator('#toast')).to_contain_text('Sent for approval')
+        waiting = ana.locator('.card', has_text='Review the dashboard draft').first
+        expect(waiting.locator('.b', has_text='Waiting for approval')).to_be_visible(timeout=5000)
+        waiting.click()
+        expect(ana.locator('#apvw')).to_contain_text('Ben Mate asked to complete this card.')
+        ana.wait_for_timeout(200)
+        shot(ana, '26_approval')
+        ana.click('[data-apv="ok"]')
+        expect(ana.locator('[data-col="done"] .card, .col[data-k="done"] .card', has_text='Review the dashboard draft').first).to_be_visible(timeout=5000)
+        ana.click('#more')
+        ana.click('#setb')
+        ana.uncheck('[data-hard="approve"]')
+        ana.click('#so')
+        until(ben, '(window.__BOARD.rules||{}).approve===false')
+
         # reminder draft for a card that is waiting on someone
         ana.locator('.card', has_text='Book venue').click()
         ana.click('#f-nudge')
@@ -174,10 +228,35 @@ try:
         assert ana.request.get(BASE + fid).body() == b'%PDF-1.4 sample'
         ana.keyboard.press('Escape')
         expect(ben.locator('.card', has_text='Chase Legal on the contract').locator('.b', has_text='2')).to_be_visible(timeout=5000)
+
+        # the same file again is version 2; a comment carries its own file and is sent at once;
+        # the board search finds comments; a due time makes the card late once it has passed
+        ana.locator('.card', has_text='Chase Legal on the contract').click()
+        ana.set_input_files('#fin', [doc])
+        expect(ana.locator('#fl')).to_contain_text('Version 2', timeout=8000)
+        expect(ana.locator('#fl > li')).to_have_count(2)
+        expect(ana.locator('#fl .fold summary')).to_have_text('1 older version')
+        ana.set_input_files('#cfin', [pic])
+        expect(ana.locator('#cfls .cfile')).to_contain_text('whiteboard.png', timeout=8000)
+        ana.fill('#f-com', 'Photo of the signed page')
+        ana.click('#csend')
+        expect(ana.locator('#toast')).to_contain_text('Comment added')
+        expect(ana.locator('#dh .cmf a', has_text='whiteboard.png')).to_be_visible(timeout=5000)
+        assert ana.input_value('#f-com') == ''
+        ana.fill('#f-due', time.strftime('%Y-%m-%d'))
+        ana.fill('#f-dtime', '00:01')
+        ana.locator('.dwp button', has_text='Save').first.click()
+        late = ana.locator('.card', has_text='Chase Legal on the contract').first
+        expect(late.locator('.b', has_text='Overdue since 00:01')).to_be_visible(timeout=5000)
+        ana.fill('#q', 'signed page')
+        expect(ana.locator('#bd .card')).to_have_count(1)
+        ana.fill('#q', '')
         ana.locator('.card', has_text='Chase Legal on the contract').click()
         ana.locator('#fl [data-frm]').last.click()
         ana.locator('#fl [data-frm]').last.click()
-        expect(ana.locator('#fl li')).to_have_count(1, timeout=5000)
+        # the picture was attached twice (the second time with a comment): removing the newest brings the first back
+        expect(ana.locator('#fl .fold')).to_have_count(1, timeout=5000)
+        expect(ana.locator('#fl > li')).to_have_count(2)
         ana.keyboard.press('Escape')
 
         # quick actions on a card: priority and due date without opening it
@@ -223,6 +302,14 @@ try:
         req = urllib.request.Request(url, data=json.dumps({'title': 'Fwd: Sign the vendor contract p1', 'from': 'ben@example.com'}).encode(), headers={'content-type': 'application/json'}, method='POST')
         assert urllib.request.urlopen(req).status == 201
         expect(ben.locator('.card', has_text='Sign the vendor contract')).to_be_visible(timeout=5000)
+        # a webhook for another app: its signing secret is shown once, then the list says "Signed"
+        ana.fill('#hurl', 'https://example.com/taskboard-hook')
+        ana.click('#hadd')
+        expect(ana.locator('#hsurl')).to_have_value(re.compile(r'^whsec_'))
+        expect(ana.locator('#conn')).to_contain_text('Signed')
+        shot(ana, '24_webhook_secret')
+        ana.click('#conn [data-hd]')
+        expect(ana.locator('#conn [data-hd]')).to_have_count(0)
         ana.click('[data-close]')
         ana.click('#acct')
         expect(ana.locator('#udg')).to_be_checked()
@@ -272,10 +359,26 @@ try:
         expect(ana.locator('.bcard', has_text='Delivery board')).to_be_visible()
         ana.wait_for_timeout(300)
         shot(ana, '17_arabic_home')
+        ana.click('#shealth')
+        expect(ana.locator('#dlg')).to_contain_text('حالة الخادم')
+        expect(ana.locator('#dlg')).to_contain_text('الرسائل قيد الإرسال')
+        ana.click('dialog [data-close]')
         ana.click('#acct')
+        # the language changes as soon as it is picked (no Save needed)
         ana.select_option('#ulang', 'en')
-        ana.click('#dok')
-        ana.wait_for_function('document.documentElement.dir!=="rtl"')
+        until(ana, 'document.documentElement.dir!=="rtl"', 10)
+
+        # server health, for the person who runs the server (ana made the first account)
+        ana.goto(BASE + '/')
+        ana.click('#shealth')
+        expect(ana.locator('#dlg h2')).to_have_text('Server health')
+        expect(ana.locator('#dlg')).to_contain_text('Messages being sent')
+        expect(ana.locator('#dlg')).to_contain_text('AI: test answers')
+        ana.click('#hagain')
+        expect(ana.locator('#dlg')).to_contain_text('Set-up')
+        ana.wait_for_timeout(200)
+        shot(ana, '23_server_health')
+        ana.click('dialog [data-close]')
 
         # admin page and view-only role
         ana.goto(BASE + '/')

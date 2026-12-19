@@ -342,11 +342,14 @@ async function home(){
   $('out').onclick=async()=>{await api('POST','/api/auth/logout',{}).catch(()=>{});location.href='/'};
   $('acct').onclick=account;
   if($('shealth'))$('shealth').onclick=serverHealth;
-  for(const w of data.workspaces)wireWs(w);
+  for(const w of data.workspaces)if(!w.locked)wireWs(w);
   if(params.get('gone'))toast('That board was deleted.');
 }
 const isAdm=w=>w.role==='owner'||w.role==='admin';
 function wsHtml(w,one){
+  // Closed to this sign-in (the workspace asks for a work account): say so, and offer the way in.
+  if(w.locked)return `<section class="ws" aria-labelledby="wh-${esc(w.id)}"><div class="wshead"><div><p class="note" style="margin:0">${one?'Your workspace':'Workspace'}</p><h1 id="wh-${esc(w.id)}" translate="no" dir="auto">${esc(w.name)}</h1></div></div>
+    <p class="note">${esc(w.locked)}</p>${CFG.sso?`<a class="btn pri" href="/api/auth/sso/start">Continue with ${esc(CFG.sso.label)}</a>`:''}</section>`;
   return `<section class="ws" aria-labelledby="wh-${esc(w.id)}">
     <div class="wshead"><div><p class="note" style="margin:0">${one?'Your workspace':'Workspace'}</p><h1 id="wh-${esc(w.id)}" translate="no" dir="auto">${esc(w.name)}</h1></div>
     ${isAdm(w)?`<div><button class="btn ghost" data-admin="${esc(w.id)}">Admin</button><button class="btn ghost" data-wsren="${esc(w.id)}">Workspace settings</button></div>`:''}</div>
@@ -460,6 +463,17 @@ async function adminDialog(w){
   <h3 class="dh">AI allowance</h3>
   <p class="note">How many AI requests this workspace can make each month. 0 means no limit${a.ai.serverDefault?` beyond the server default of ${a.ai.serverDefault}`:''}.</p>
   <div class="invrow"><input class="fld" type="number" min="0" step="1" id="ailim" value="${a.ai.limit}" style="flex:0 1 180px" aria-label="AI requests per month"><button type="button" class="btn line" id="aisave">Save</button></div>
+  <h3 class="dh">Sign-in</h3>
+  ${a.sso?`<label class="chk"><input type="checkbox" id="rqsso"${a.requireSso?' checked':''}${!a.signedInWithSso&&!a.requireSso?' disabled':''}> Everyone must sign in with their work account</label>
+  <p class="note">${a.signedInWithSso||a.requireSso?'People who signed in with a password are asked to sign in again with their work account. API tokens keep working only if they were made after a work-account sign-in.':'To turn this on, sign in with your work account first, so you are not locked out.'}</p>`
+  :'<p class="note">Sign-in with a work account isn\'t set up on this server, so it can\'t be required.</p>'}
+  <h3 class="dh">Automatic accounts (SCIM)</h3>
+  <p class="note">Let your company's identity provider, such as Okta or Microsoft Entra ID, add people to this workspace, keep their names up to date and switch them off when they leave.</p>
+  ${a.scim.on?`<p class="note"><b>On</b> · <span>${a.scim.people===1?'1 person':a.scim.people+' people'} added by the identity provider</span></p>`:''}
+  <div class="invrow"><button type="button" class="btn line" id="scmk">${a.scim.on?'Make a new secret':'Turn on SCIM'}</button>${a.scim.on?'<button type="button" class="btn ghost" id="scoff">Turn off SCIM</button>':''}</div>
+  <div id="scnew" hidden><p class="note">Copy both into the identity provider now. The secret isn't shown again.</p>
+    <label for="scurl">SCIM address (tenant URL)</label><div class="invrow"><input class="fld" id="scurl" readonly translate="no"><button type="button" class="btn line" data-cp="scurl">Copy</button></div>
+    <label for="sctok">Secret (bearer token)</label><div class="invrow"><input class="fld" id="sctok" readonly translate="no"><button type="button" class="btn line" data-cp="sctok">Copy</button></div></div>
   <h3 class="dh">Invite links</h3>
   ${a.invites.length?`<ul class="hl">${a.invites.map(i=>`<li><span>Link ending …${esc(i.hint)} · ${esc(ROLE_N[i.role])}<br><span class="note">Works until ${fmt(i.expires_at)}</span></span><span class="r"><button type="button" class="btn ghost" data-ioff="${esc(i.hint)}">Turn off</button></span></li>`).join('')}</ul>`:'<p class="note">No invite links are active.</p>'}
   <h3 class="dh">Set-up</h3>
@@ -479,6 +493,18 @@ async function adminDialog(w){
   d.addEventListener('close',()=>d.classList.remove('wide'),{once:true});
   $('aisave').onclick=async()=>{try{await api('PATCH',`/api/workspaces/${w.id}`,{aiLimit:Number($('ailim').value)});toast('AI allowance saved')}catch(e){$('derr').textContent=e.message}};
   d.querySelectorAll('[data-ioff]').forEach(b=>b.onclick=async()=>{try{await api('DELETE',`/api/workspaces/${w.id}/invites/${b.dataset.ioff}`,{});adminDialog(w)}catch(e){$('derr').textContent=e.message}});
+  if($('rqsso'))$('rqsso').onchange=async()=>{const on=$('rqsso').checked;try{await api('PATCH',`/api/workspaces/${w.id}`,{requireSso:on});toast(on?'Work-account sign-in is now required':'Password sign-in works again')}catch(e){$('rqsso').checked=!on;$('derr').textContent=e.message}};
+  $('scmk').onclick=async()=>{
+    const b=$('scmk');
+    // Replacing a secret stops the old one: ask for a second click.
+    if(a.scim.on&&!b.dataset.armed){b.dataset.armed='1';b.textContent='Click again: the old secret stops working';return}
+    b.disabled=true;
+    try{const r=await api('POST',`/api/workspaces/${w.id}/scim`,{});$('scurl').value=r.url;$('sctok').value=r.token;$('scnew').hidden=false;b.textContent='Make a new secret';delete b.dataset.armed;a.scim.on=true}
+    catch(e){$('derr').textContent=e.message}
+    b.disabled=false;
+  };
+  if($('scoff'))$('scoff').onclick=async()=>{const b=$('scoff');if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Click again to turn off';return}try{await api('DELETE',`/api/workspaces/${w.id}/scim`,{});adminDialog(w)}catch(e){$('derr').textContent=e.message}};
+  d.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{const el=$(b.dataset.cp);try{await navigator.clipboard.writeText(el.value);toast('Copied')}catch(_){el.select()}});
 }
 /* Server health: for the people who run this server (GET /api/server/health) */
 const KINDN={email:'Email',webhook:'Webhook',slack:'Slack message'};
@@ -569,6 +595,12 @@ function account(){
   <p class="note">Messages come from your team's app in Slack and go to the Slack account with the same email as here.</p>
   <button type="button" class="btn line" id="uslt">Send me a test message</button><p class="note" id="uslm" role="status"></p>`:''}
   <h3 class="dh">Signed-in devices</h3><ul class="devs" id="udev"><li class="note">Loading…</li></ul>
+  <h3 class="dh">API tokens</h3>
+  <p class="note">For scripts and other apps that work with your boards as you. Each token is shown once: keep it like a password.</p>
+  <ul class="devs" id="utok"><li class="note">Loading…</li></ul>
+  <div class="invrow"><input class="fld" id="utn" maxlength="60" placeholder="What it's for, like Nightly export" aria-label="What the token is for"><select class="fld" id="utd" aria-label="When it stops working" style="flex:0 1 170px"><option value="30">Stops in 30 days</option><option value="90" selected>Stops in 90 days</option><option value="365">Stops in a year</option><option value="0">Never stops</option></select></div>
+  <div class="invrow"><label class="chk" style="margin:0"><input type="checkbox" id="utr"> Can only read</label><button type="button" class="btn line" id="utmk">Make a token</button></div>
+  <div id="utnew" hidden><p class="note">Copy it now. It won't be shown again.</p><div class="invrow"><input class="fld" id="utv" readonly translate="no" aria-label="New token"><button type="button" class="btn line" id="utcp">Copy</button></div></div>
   <h3 class="dh">Password</h3>
   <label for="up1">Current password <span class="note">(only to change it)</span></label><input class="fld" id="up1" type="password" autocomplete="current-password">
   <label for="up2">New password</label><input class="fld" id="up2" type="password" autocomplete="new-password" minlength="8">
@@ -579,9 +611,26 @@ function account(){
   // The language changes as soon as it is picked, like on the board (it doesn't wait for Save).
   $('ulang').onchange=async()=>{const l=$('ulang').value;try{await api('PATCH','/api/me',{lang:l})}catch(_){}if(window.TB_I18N&&l!==TB_I18N.lang)TB_I18N.set(l)};
   loadDevices();
+  loadTokens();
+  $('utn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();$('utmk').click()}});
+  $('utmk').onclick=async()=>{
+    const name=$('utn').value.trim();if(!name){$('utn').focus();return}
+    $('utmk').disabled=true;
+    try{const r=await api('POST','/api/me/tokens',{name,days:Number($('utd').value),readOnly:$('utr').checked});$('utv').value=r.token;$('utnew').hidden=false;$('utn').value='';$('utr').checked=false;loadTokens()}
+    catch(e){toast(e.message)}
+    $('utmk').disabled=false;
+  };
+  $('utcp').onclick=async()=>{try{await navigator.clipboard.writeText($('utv').value);toast('Copied')}catch(_){$('utv').select()}};
   if($('uslt'))$('uslt').onclick=async()=>{const b=$('uslt');b.disabled=true;$('uslm').textContent='Sending…';try{await api('POST','/api/me/slack-test',{});$('uslm').textContent='Sent. Check Slack.'}catch(e){$('uslm').textContent=e.message}b.disabled=false};
 }
 
+async function loadTokens(){
+  const ul=$('utok');if(!ul)return;
+  let r;try{r=await api('GET','/api/me/tokens')}catch(e){ul.innerHTML=`<li class="note">${esc(e.message)}</li>`;return}
+  const day=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+  ul.innerHTML=r.tokens.map(t=>`<li><span><b translate="no" dir="auto">${esc(t.name)}</b><br><span class="note">${t.readOnly?'<span>Can only read</span> · ':''}${t.expiresAt?(t.expiresAt<Date.now()?'<span>Stopped working</span>':`<span>Stops working ${esc(day(t.expiresAt))}</span>`):'<span>Never stops</span>'} · ${t.usedAt?`<span>Last used</span> <span>${esc(agoT(t.usedAt))}</span>`:'<span>Not used yet</span>'}</span></span><button type="button" class="btn line" data-tok="${esc(t.id)}">Remove</button></li>`).join('')||'<li class="note">No tokens yet.</li>';
+  ul.querySelectorAll('[data-tok]').forEach(b=>b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Click again to remove';return}b.disabled=true;try{await api('DELETE','/api/me/tokens/'+b.dataset.tok);loadTokens()}catch(e){toast(e.message);b.disabled=false}});
+}
 async function loadDevices(){
   const ul=$('udev');if(!ul)return;
   let r;try{r=await api('GET','/api/me/sessions')}catch(e){ul.innerHTML=`<li class="note">${esc(e.message)}</li>`;return}

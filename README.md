@@ -40,7 +40,9 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 - It can be installed on a phone or desktop like an app.
 
 **For IT and admins**
-- Sign in with Microsoft, Google or any OpenID Connect provider.
+- Sign in with Microsoft, Google or any OpenID Connect provider, and a switch that makes everyone in a workspace use it.
+- Automatic accounts (SCIM) from Okta, Microsoft Entra ID or another identity provider: people are added, renamed and switched off from there.
+- Personal API tokens for scripts, with an end date, and read-only if you like.
 - An audit log with CSV export.
 - A list of your signed-in devices, with sign-out for each one or for all the others.
 - Health checks, a status page for monitoring tools, a reference number on every request, and JSON logs.
@@ -208,6 +210,36 @@ Cards land in To sort. A card sent from a teammate's email address is given to t
 
 People who already have a password account with the same email are linked to their work account when the email can be trusted: either the provider says it checked the address, or `OIDC_DOMAINS` is set and the issuer is your own organization's. Otherwise they are asked to sign in with their password.
 
+**Make everyone use the work account.** On the Admin page, under **Sign-in**, tick **Everyone must sign in with their work account**. You can only turn this on while you are signed in with your work account yourself, so you can't lock yourself out. People who signed in with a password are asked to sign in again with their work account before they see the workspace. API tokens keep working only if they were made after a work-account sign-in.
+
+### Automatic accounts (SCIM)
+
+Your identity provider can add people to a workspace, keep their names and emails up to date, and switch them off when they leave.
+
+1. On the Admin page, under **Automatic accounts (SCIM)**, click **Turn on SCIM**.
+2. Copy the two values it shows. The secret is shown only once.
+3. In your identity provider:
+   - **Microsoft Entra ID:** open the enterprise application, then **Provisioning**, set the mode to **Automatic**, and paste the address into **Tenant URL** and the secret into **Secret token**.
+   - **Okta:** in the app's **Provisioning** settings, paste the address into **SCIM connector base URL**, use `userName` as the unique identifier, and choose **HTTP Header** with the secret as the bearer token.
+4. Assign people to the app in the identity provider.
+
+What happens:
+- People it adds join with **Can edit**. If they don't have an account yet, one is made without a password: they sign in with their work account, or set a password with **Forgot your password?**
+- Switching someone off removes them from the workspace at once and closes their open boards. If they are in no other workspace, they are signed out everywhere and their API tokens stop working.
+- The workspace owner can't be switched off this way.
+- Groups aren't supported yet. Roles are changed on the Admin page as usual.
+- **Make a new secret** replaces the old one, which stops working at once. **Turn off SCIM** stops it completely; people already added stay.
+
+### API tokens
+
+Scripts and other apps can work with your boards as you. Open your name on the home page, then **API tokens**: give the token a name, choose when it stops working, and tick **Can only read** if the script only needs to look. The token is shown once.
+
+```bash
+curl -H "Authorization: Bearer tb_..." https://your-server/api/me
+```
+
+A token has your role on each workspace. It can't sign in, change your account, make more tokens, or open Server health. Writes need `content-type: application/json`, the same as the app. Remove a token on the same screen and it stops working at once.
+
 **Arabic.** Each person chooses their language under their name on the home page, or in the account menu on a board.
 
 ## Roles
@@ -243,11 +275,11 @@ The same details are on the home page under **Server health**, for the people in
 
 ### Backups
 
-- **Automatic:** a full copy of the database is saved every 24 hours to `data/backups`, and the latest 14 are kept. Attached files are copied to `data/backups/files` at the same time. Copy that folder somewhere else as well, such as a different disk or cloud storage.
+- **Automatic:** a full copy of the database is saved every 24 hours to `data/backups`, and the latest 14 are kept. Attached files are copied to `data/backups/files` at the same time, and files that no kept backup needs any more are removed from there. Copy that folder somewhere else as well, such as a different disk or cloud storage.
 - **On demand:** run `npm run admin -- backup`.
 - **Per board:** download a board from its account menu, under **Download a backup**.
 
-To restore, stop the app, replace the database file with a backup, copy `backups/files` back into `data/files`, and start it again. A per-board backup file doesn't include attached files.
+To restore, stop the app, replace the database file with a backup, copy `backups/files` back into `data/files`, and start it again. A per-board backup file doesn't include attached files. When you restore one and choose to replace the board, the files of the cards it replaced are removed too.
 
 ### Admin tasks
 
@@ -267,7 +299,8 @@ When email is set up, people can also reset their own password from the sign-in 
 npm test             # API tests: sign-up, roles, permissions between workspaces, live updates, import,
                      # email, webhooks, card intake, morning email, AI allowance, audit log, backups, work-account sign-in, attachments,
                      # forgotten passwords, the bell and @mentions, "My cards", the example board, Slack messages,
-                     # events, retries, health and status, security headers, search, signed-in devices
+                     # events, retries, health and status, security headers, search, signed-in devices,
+                     # API tokens, SCIM, requiring the work account
 python3 test/e2e.py  # browser walk-through in English and Arabic (needs: pip install playwright && playwright install chromium)
 ```
 
@@ -278,6 +311,7 @@ server/index.js     HTTP server, routes, permissions, live updates, audit log, b
 server/db.js        SQLite schema and upgrades (Node's built-in node:sqlite)
 server/auth.js      passwords (scrypt), sessions, rate limiting
 server/sso.js       sign-in with a work account (OpenID Connect)
+server/scim.js      automatic accounts from an identity provider (SCIM 2.0)
 server/notify.js    email and Teams / Slack / webhook messages
 server/example.js   the cards on the example board
 server/slack.js     Slack direct messages
@@ -286,6 +320,7 @@ server/queue.js     sending email, webhooks and Slack messages, with retries
 server/log.js       log lines (readable or JSON)
 server/files.js     storing card attachments on disk
 server/ai.js        optional AI calls (OpenRouter or Anthropic), with a mock mode for tests
+server/prompts.js   the AI instructions for quick add from a photo or list, the weekly update and idea help
 server/ask.js       the board text that "Ask about this board" answers from
 server/admin.js     command-line admin tasks
 public/index.html   sign-in, boards, people, admin page

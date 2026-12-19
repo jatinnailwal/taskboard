@@ -3,7 +3,7 @@ Starts the server on a temporary database with AI in mock mode, then walks throu
 first sign-up, quick add, paste-to-cards, weekly update, invites and live updates.
 Run: python3 test/e2e.py [--shots DIR]
 """
-import os, re, sys, json, time, tempfile, subprocess, urllib.request, pathlib
+import os, re, sys, json, time, tempfile, subprocess, urllib.request, urllib.error, pathlib
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -28,8 +28,12 @@ def until(page, expr, timeout=5):
     # wait_for_function polls with eval, which the app's content security policy blocks; evaluate() is not affected
     end = time.time() + timeout
     while time.time() < end:
-        if page.evaluate(expr):
-            return
+        try:
+            if page.evaluate(expr):
+                return
+        except Exception as e:  # the page reloaded while checking: check again
+            if 'context was destroyed' not in str(e) and 'navigat' not in str(e):
+                raise
         page.wait_for_timeout(100)
     raise AssertionError('timed out waiting for ' + expr)
 
@@ -227,7 +231,7 @@ try:
         fid = ana.locator('#fl a[download]').first.get_attribute('href')
         assert ana.request.get(BASE + fid).body() == b'%PDF-1.4 sample'
         ana.keyboard.press('Escape')
-        expect(ben.locator('.card', has_text='Chase Legal on the contract').locator('.b', has_text='2')).to_be_visible(timeout=5000)
+        expect(ben.locator('.card', has_text='Chase Legal on the contract').locator('.b[title="2 files"]')).to_be_visible(timeout=5000)
 
         # the same file again is version 2; a comment carries its own file and is sent at once;
         # the board search finds comments; a due time makes the card late once it has passed
@@ -386,6 +390,15 @@ try:
         expect(ana.locator('table.log')).to_contain_text('Created an invite link')
         ana.wait_for_timeout(200)
         shot(ana, '18_admin')
+        # SCIM: the secret is shown once, and the identity provider can use it
+        ana.click('#scmk')
+        expect(ana.locator('#scnew')).to_be_visible()
+        scim_tok = ana.input_value('#sctok')
+        assert scim_tok.startswith('scim_'), scim_tok[:5]
+        assert ana.input_value('#scurl') == BASE + '/api/scim/v2'
+        req = urllib.request.Request(BASE + '/api/scim/v2/Users', headers={'Authorization': 'Bearer ' + scim_tok})
+        assert 'Resources' in json.load(urllib.request.urlopen(req))
+        shot(ana, '24_admin_scim')
         ana.click('dialog [data-close]')
         ben_sel = ana.locator('select.rolesel')
         ben_sel.select_option('viewer')
@@ -397,6 +410,34 @@ try:
         shot(ben, '19_viewer_phone')
         ben_sel.select_option('member')
         expect(ana.locator('#toast')).to_contain_text('Role changed')
+
+        # API tokens: made in the account dialog, shown once, work with the API, then removed
+        ana.click('#acct')
+        expect(ana.locator('#utok')).to_contain_text('No tokens yet.')
+        ana.fill('#utn', 'Nightly export')
+        ana.check('#utr')
+        ana.click('#utmk')
+        expect(ana.locator('#utnew')).to_be_visible()
+        api_tok = ana.input_value('#utv')
+        assert api_tok.startswith('tb_'), api_tok[:3]
+        expect(ana.locator('#utok')).to_contain_text('Nightly export')
+        def call(method, path, tok):
+            req = urllib.request.Request(BASE + path, method=method, data=b'{}' if method != 'GET' else None,
+                                         headers={'Authorization': 'Bearer ' + tok, 'content-type': 'application/json'})
+            try:
+                return urllib.request.urlopen(req).status
+            except urllib.error.HTTPError as e:
+                return e.code
+        assert call('GET', '/api/me', api_tok) == 200
+        assert call('POST', '/api/notifications/seen', api_tok) == 403  # this one can only read
+        ana.wait_for_timeout(200)
+        shot(ana, '25_api_tokens')
+        ana.click('#utok [data-tok]')
+        expect(ana.locator('#utok [data-tok]')).to_have_text('Click again to remove')
+        ana.click('#utok [data-tok]')
+        expect(ana.locator('#utok')).not_to_contain_text('Nightly export')
+        assert call('GET', '/api/me', api_tok) == 401
+        ana.click('dialog [data-close]')
 
         # signed-out users are sent to sign in
         anon = b.new_context().new_page()

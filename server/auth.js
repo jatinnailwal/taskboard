@@ -34,11 +34,23 @@ export function createSession(db, userId, meta = {}) {
 export function sessionUser(db, raw) {
   if (!raw) return null;
   const hash = sha256(raw);
-  const row = db.prepare(`SELECT u.id,u.email,u.name,u.lang,u.tz,u.digest,u.digest_time,u.alerts,u.slack,s.expires_at,s.seen_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`).get(hash);
+  const row = db.prepare(`SELECT u.id,u.email,u.name,u.lang,u.tz,u.digest,u.digest_time,u.alerts,u.slack,s.expires_at,s.seen_at,s.via FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`).get(hash);
   if (!row || row.expires_at < Date.now()) return null;
   // When each device was last used, to the nearest few minutes (so it isn't a write on every request).
   if (Date.now() - row.seen_at > 5 * 60_000) db.prepare('UPDATE sessions SET seen_at=? WHERE token=?').run(Date.now(), hash);
-  return { id: row.id, email: row.email, name: row.name, lang: row.lang, tz: row.tz, digest: Boolean(row.digest), digestTime: row.digest_time, alerts: Boolean(row.alerts), slack: Boolean(row.slack) };
+  return { id: row.id, email: row.email, name: row.name, lang: row.lang, tz: row.tz, digest: Boolean(row.digest), digestTime: row.digest_time, alerts: Boolean(row.alerts), slack: Boolean(row.slack), via: row.via || 'password' };
+}
+
+// Personal API tokens: "Authorization: Bearer tb_…". Only the SHA-256 is stored; the token is shown once.
+export const newApiToken = () => 'tb_' + token(30);
+export function tokenUser(db, raw) {
+  if (!/^tb_[A-Za-z0-9_-]{20,80}$/.test(String(raw || ''))) return null;
+  const hash = sha256(raw);
+  const row = db.prepare(`SELECT u.id,u.email,u.name,u.lang,u.tz,u.digest,u.digest_time,u.alerts,u.slack,t.id tid,t.read_only,t.sso,t.expires_at,t.used_at FROM api_tokens t JOIN users u ON u.id=t.user_id WHERE t.hash=?`).get(hash);
+  if (!row || (row.expires_at && row.expires_at < Date.now())) return null;
+  if (Date.now() - row.used_at > 5 * 60_000) db.prepare('UPDATE api_tokens SET used_at=? WHERE id=?').run(Date.now(), row.tid);
+  return { id: row.id, email: row.email, name: row.name, lang: row.lang, tz: row.tz, digest: Boolean(row.digest), digestTime: row.digest_time, alerts: Boolean(row.alerts), slack: Boolean(row.slack),
+    via: 'token', tokenId: row.tid, tokenRead: Boolean(row.read_only), tokenSso: Boolean(row.sso) };
 }
 
 export function endSession(db, raw) {

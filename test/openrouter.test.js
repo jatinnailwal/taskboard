@@ -153,7 +153,7 @@ test('the other AI features: photos go as images, any JSON answer is accepted, a
   process.env.OPENROUTER_ALLOW_TRAINING = '1';
   try {
     reply = answer('```json\n[{"title":"First step","priority":"P2"}]\n```');
-    const r = await ana('POST', '/api/ai', { boardId, prompt: 'TASK: ideas\nPlan the offsite', images: [{ media_type: 'image/png', data: 'aGVsbG8=' }, { media_type: 'text/html', data: 'x' }] });
+    const r = await ana('POST', '/api/ai', { boardId, task: 'idea', input: { title: 'Plan the offsite' }, images: [{ media_type: 'image/png', data: 'aGVsbG8=' }, { media_type: 'text/html', data: 'x' }] });
     assert.equal(r.status, 200, JSON.stringify(r.data));
     assert.deepEqual(r.data.result, [{ title: 'First step', priority: 'P2' }]);
     const { body } = sent.at(-1);
@@ -166,7 +166,7 @@ test('the other AI features: photos go as images, any JSON answer is accepted, a
     assert.equal(parts[1].type, 'text');
 
     reply = answer('{"text":"Weekly draft"}');
-    await ana('POST', '/api/ai', { boardId, prompt: 'TASK: weekly\nx' });
+    await ana('POST', '/api/ai', { boardId, task: 'weekly', input: { text: 'x' } });
     assert.equal(typeof sent.at(-1).body.messages[1].content, 'string', 'text alone is sent as plain text');
   } finally { delete process.env.OPENROUTER_ALLOW_TRAINING; }
 });

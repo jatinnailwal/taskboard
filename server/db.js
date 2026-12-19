@@ -67,9 +67,29 @@ const COLUMNS = {
   users: { lang: "TEXT NOT NULL DEFAULT 'en'", tz: "TEXT NOT NULL DEFAULT ''", digest: 'INTEGER NOT NULL DEFAULT 1', digest_time: "TEXT NOT NULL DEFAULT '07:30'", alerts: 'INTEGER NOT NULL DEFAULT 1', slack: 'INTEGER NOT NULL DEFAULT 1', sso_sub: "TEXT NOT NULL DEFAULT ''" },
   boards: { hooks: "TEXT NOT NULL DEFAULT '[]'", inbox: "TEXT NOT NULL DEFAULT ''", rules: "TEXT NOT NULL DEFAULT '{}'" },
   sessions: { ua: "TEXT NOT NULL DEFAULT ''", ip: "TEXT NOT NULL DEFAULT ''", via: "TEXT NOT NULL DEFAULT ''", seen_at: 'INTEGER NOT NULL DEFAULT 0' },
-  workspaces: { weekend: "TEXT NOT NULL DEFAULT '6,0'", ai_limit: 'INTEGER NOT NULL DEFAULT 0' },
+  workspaces: { weekend: "TEXT NOT NULL DEFAULT '6,0'", ai_limit: 'INTEGER NOT NULL DEFAULT 0', require_sso: 'INTEGER NOT NULL DEFAULT 0', scim_hash: "TEXT NOT NULL DEFAULT ''" },
 };
 const EXTRA = `
+-- Personal API tokens for scripts: only the SHA-256 of the token is kept. sso = made while signed in with a work account.
+CREATE TABLE IF NOT EXISTS api_tokens (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  hash TEXT NOT NULL UNIQUE,
+  read_only INTEGER NOT NULL DEFAULT 0,
+  sso INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL DEFAULT 0,
+  used_at INTEGER NOT NULL DEFAULT 0
+);
+-- People an identity provider manages in a workspace through SCIM, so they can be switched off and on again.
+CREATE TABLE IF NOT EXISTS scim_users (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  external_id TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (workspace_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS digests (user_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (user_id, day));
 CREATE TABLE IF NOT EXISTS ai_usage (workspace_id TEXT NOT NULL, month TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (workspace_id, month));
 CREATE TABLE IF NOT EXISTS audit (

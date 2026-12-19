@@ -7,11 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { openDb, tx } from './db.js';
 import {
   COOKIE, newId, token, sha256, hashPassword, checkPassword, createSession, sessionUser,
-  endSession, sessionCookie, readCookie, limiter, failLimiter,
+  endSession, sessionCookie, readCookie, limiter, failLimiter, tokenUser, newApiToken,
 } from './auth.js';
 import { aiEnabled, aiLabel, askJson, askBoard } from './ai.js';
+import { AI_TASKS } from './prompts.js';
+import { scimHandler } from './scim.js';
 import { boardContext, ASK_RULES, localDate } from './ask.js';
-import { filesDir, maxFileMb, storageLimitMb, blobPath, blockedName, serveType, isImage, cleanName, receive, removeBlob, backupBlobs } from './files.js';
+import { filesDir, maxFileMb, storageLimitMb, blobPath, blockedName, serveType, isImage, cleanName, receive, removeBlob, backupBlobs, pruneBlobs } from './files.js';
+import { DatabaseSync } from 'node:sqlite';
 import { createReadStream } from 'node:fs';
 import { ssoConfig, startUrl as ssoStart, finish as ssoFinish } from './sso.js';
 import { existsSync, readdirSync, unlinkSync, mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -144,9 +147,19 @@ function roleIn(wsId, userId) {
   const r = q.member.get(wsId, userId);
   return r ? r.role : null;
 }
+// A workspace can ask everyone to sign in with a work account. It only applies while work-account sign-in is set up,
+// so removing the OIDC settings is the way back in if the company sign-in ever breaks.
+const wsSsoStmt = db.prepare('SELECT require_sso FROM workspaces WHERE id=?');
+function ssoBlocked(wsId, user) {
+  if (!ssoConfig()) return false;
+  const w = wsSsoStmt.get(wsId);
+  return Boolean(w && w.require_sso) && !(user.via === 'sso' || (user.via === 'token' && user.tokenSso));
+}
+const ssoBlockedText = () => `This workspace asks everyone to sign in with ${(ssoConfig() || {}).label || 'a work account'}. Sign out, then choose “Continue with ${(ssoConfig() || {}).label || 'your work account'}”.`;
 function needRole(wsId, user, min = 'member') {
   const role = roleIn(wsId, user.id);
   if (!role) fail(404, 'Not found.');
+  if (ssoBlocked(wsId, user)) fail(403, ssoBlockedText());
   if (ROLES[role] < ROLES[min]) fail(403, min === 'member' ? 'You can view this workspace but not change it.' : 'Only workspace admins can do that.');
   return role;
 }
@@ -230,16 +243,20 @@ function firstSteps(wsId, people) {
 }
 
 function meData(user) {
-  const wss = db.prepare(`SELECT w.id,w.name,w.weekend,m.role FROM members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? ORDER BY m.joined_at`).all(user.id);
+  const wss = db.prepare(`SELECT w.id,w.name,w.weekend,w.require_sso,m.role FROM members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? ORDER BY m.joined_at`).all(user.id);
+  const { tokenId, tokenRead, tokenSso, ...me } = user;
   return {
-    user,
-    workspaces: wss.map((w) => {
+    user: me,
+    workspaces: wss.map(({ require_sso, ...w }) => {
+      // Closed to this sign-in: shown, but without its boards and people, and with what to do.
+      if (ssoBlocked(w.id, user)) return { ...w, requireSso: true, locked: ssoBlockedText(), members: [], boards: [], start: null };
       const members = membersOf(w.id);
       return {
         ...w,
         members,
         boards: db.prepare('SELECT * FROM boards WHERE workspace_id=? AND archived=0 ORDER BY created_at').all(w.id).map(boardOut),
         start: firstSteps(w.id, members.length),
+        requireSso: Boolean(require_sso),
       };
     }),
     serverAdmin: isServerAdmin(user),
@@ -517,7 +534,57 @@ route('PATCH', '/api/workspaces/:ws', ({ req, user, params, body }) => {
     if (!['6,0', '5,6', '5', '0'].includes(body.weekend)) fail(400, 'Choose the weekend days from the list.');
     db.prepare('UPDATE workspaces SET weekend=? WHERE id=?').run(body.weekend, params.ws);
   }
-  audit(req, params.ws, user, 'Changed workspace settings', '', body);
+  if (body.requireSso !== undefined) {
+    const on = body.requireSso === true;
+    if (on && !ssoConfig()) fail(400, 'Set up sign-in with a work account on the server first (OIDC settings).');
+    if (on && user.via !== 'sso') fail(403, 'Sign in with your work account first, so you are not locked out yourself.');
+    db.prepare('UPDATE workspaces SET require_sso=? WHERE id=?').run(on ? 1 : 0, params.ws);
+    // People with this workspace open after a password sign-in are sent back to the home page.
+    if (on) endStreams((res) => res.tbWs === params.ws && res.tbVia !== 'sso');
+    audit(req, params.ws, user, on ? 'Required sign-in with a work account' : 'Stopped requiring sign-in with a work account');
+  }
+  const rest = { ...body };
+  delete rest.requireSso;
+  if (Object.keys(rest).length) audit(req, params.ws, user, 'Changed workspace settings', '', rest);
+  return { ok: true };
+});
+
+/* ---------- automatic accounts (SCIM) from an identity provider: one secret per workspace ---------- */
+route('POST', '/api/workspaces/:ws/scim', ({ req, user, params }) => {
+  needRole(params.ws, user, 'admin');
+  if (user.via === 'token') fail(403, 'Sign in to do that. API tokens can\'t make SCIM secrets.');
+  const raw = 'scim_' + token(30);
+  db.prepare('UPDATE workspaces SET scim_hash=? WHERE id=?').run(sha256(raw), params.ws);
+  audit(req, params.ws, user, 'Made a new SCIM secret');
+  return { token: raw, url: `${publicUrl()}/api/scim/v2` };
+});
+route('DELETE', '/api/workspaces/:ws/scim', ({ req, user, params }) => {
+  needRole(params.ws, user, 'admin');
+  db.prepare("UPDATE workspaces SET scim_hash='' WHERE id=?").run(params.ws);
+  audit(req, params.ws, user, 'Turned off SCIM');
+  return { ok: true };
+});
+
+/* ---------- personal API tokens, for scripts ---------- */
+const tokenOut = (t) => ({ id: t.id, name: t.name, readOnly: Boolean(t.read_only), sso: Boolean(t.sso), createdAt: t.created_at, expiresAt: t.expires_at || null, usedAt: t.used_at || null });
+route('GET', '/api/me/tokens', ({ user }) => ({ tokens: db.prepare('SELECT * FROM api_tokens WHERE user_id=? ORDER BY created_at DESC').all(user.id).map(tokenOut) }));
+route('POST', '/api/me/tokens', ({ req, user, body }) => {
+  const name = str(body.name, 60, 'Token name').trim();
+  if (!name) fail(400, 'Give the token a name, such as the script it is for.');
+  const days = body.days === undefined ? 90 : Number(body.days);
+  if (![0, 30, 90, 365].includes(days)) fail(400, 'Choose when the token stops working from the list.');
+  if (db.prepare('SELECT COUNT(*) n FROM api_tokens WHERE user_id=?').get(user.id).n >= 20) fail(400, 'You can have up to 20 tokens. Remove one you no longer use.');
+  const raw = newApiToken(), id = newId(), now = Date.now();
+  db.prepare('INSERT INTO api_tokens(id,user_id,name,hash,read_only,sso,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)')
+    .run(id, user.id, name, sha256(raw), body.readOnly ? 1 : 0, user.via === 'sso' ? 1 : 0, now, days ? now + days * 864e5 : 0);
+  audit(req, '*', user, 'Made an API token', name, { readOnly: Boolean(body.readOnly), days });
+  return { status: 201, body: { token: raw, ...tokenOut(db.prepare('SELECT * FROM api_tokens WHERE id=?').get(id)) } };
+});
+route('DELETE', '/api/me/tokens/:tid', ({ req, user, params }) => {
+  const t = db.prepare('SELECT * FROM api_tokens WHERE id=? AND user_id=?').get(params.tid, user.id);
+  if (!t) fail(404, 'That token was already removed.');
+  db.prepare('DELETE FROM api_tokens WHERE id=?').run(t.id);
+  audit(req, '*', user, 'Removed an API token', t.name);
   return { ok: true };
 });
 route('PATCH', '/api/workspaces/:ws/members/:uid', ({ req, user, params, body }) => {
@@ -657,6 +724,7 @@ route('GET', '/api/boards/:id/stream', ({ user, params, req, res }) => {
   res.tbUser = user.id;
   res.tbWs = b.workspace_id;
   res.tbSess = sha256(readCookie(req, COOKIE));
+  res.tbVia = user.via === 'token' && user.tokenSso ? 'sso' : user.via;
   res.tbSid = token(12);
   res.write(`data: ${JSON.stringify({ op: 'hello', sid: res.tbSid })}\n\n`);
   if (!streams.has(b.id)) streams.set(b.id, new Set());
@@ -712,6 +780,10 @@ route('POST', '/api/boards/:id/import', ({ req, user, params, body }) => {
     }
     if (Array.isArray(body.areas) && body.areas.length) db.prepare('UPDATE boards SET areas=? WHERE id=?').run(JSON.stringify(cleanAreas(body.areas)), b.id);
   });
+  // Files no card links to any more (their cards were replaced) are removed, so they don't stay on disk unseen.
+  const linked = new Set();
+  for (const r of db.prepare("SELECT data FROM docs WHERE board_id=? AND col='cards'").all(b.id)) for (const f of JSON.parse(r.data).files || []) if (f && f.id) linked.add(String(f.id));
+  for (const f of db.prepare('SELECT id FROM files WHERE board_id=?').all(b.id)) if (!linked.has(f.id)) dropFile(f.id);
   broadcast(b.id, { op: 'reload' });
   audit(req, b.workspace_id, user, 'Imported into a board', b.name, { items: n });
   return { imported: n };
@@ -1124,8 +1196,21 @@ function aiAllowance(req, b, user) {
 route('POST', '/api/ai', async ({ req, user, body }) => {
   if (!aiEnabled()) fail(503, 'AI is off. Add OPENROUTER_API_KEY or ANTHROPIC_API_KEY to turn it on.');
   const b = boardFor(String(body.boardId || ''), user, 'member');
+  const clipStr = (v, n) => String(v == null ? '' : v).slice(0, n);
+  // Only the board's own AI tasks: the instructions are written by the server (server/prompts.js), the page sends the text.
+  const build = Object.hasOwn(AI_TASKS, String(body.task || '')) ? AI_TASKS[body.task] : null;
+  if (!build) fail(400, 'Unknown AI task.');
+  const input = body.input && typeof body.input === 'object' ? body.input : {};
+  const images = (Array.isArray(body.images) ? body.images : []).slice(0, 1);
+  const live = new Set(['sort', 'todo', 'doing', 'waiting', 'hold']);
+  const ctx = {
+    areas: (Array.isArray(b.areas) ? b.areas : []).map((a) => ({ k: clipStr(a.k, 40), n: clipStr(a.n, 60) })),
+    members: membersOf(b.workspace_id).map((m) => clipStr(m.name, 60)),
+    openCards: build === AI_TASKS.idea ? db.prepare("SELECT data FROM docs WHERE board_id=? AND col='cards'").all(b.id).map((r) => JSON.parse(r.data))
+      .filter((c) => live.has(c.status)).map((c) => ({ title: clipStr(c.title, 200), epic: c.type === 'epic' })) : [],
+  };
   const counted = aiAllowance(req, b, user);
-  const out = await askJson({ prompt: str(body.prompt, 40000, 'Prompt'), images: Array.isArray(body.images) ? body.images : [] });
+  const out = await askJson({ prompt: build({ ...input, photo: images.length > 0 }, ctx), images });
   counted();
   return { result: out };
 }, { limit: 8_000_000 });
@@ -1269,8 +1354,11 @@ route('GET', '/api/workspaces/:ws/admin', ({ user, params }) => {
   needRole(params.ws, user, 'admin');
   const month = new Date().toISOString().slice(0, 7);
   const roles = Object.fromEntries(db.prepare('SELECT role, COUNT(*) n FROM members WHERE workspace_id=? GROUP BY role').all(params.ws).map((r) => [r.role, r.n]));
-  const w = db.prepare('SELECT ai_limit FROM workspaces WHERE id=?').get(params.ws);
+  const w = db.prepare('SELECT ai_limit,require_sso,scim_hash FROM workspaces WHERE id=?').get(params.ws);
   return {
+    requireSso: Boolean(w.require_sso),
+    signedInWithSso: user.via === 'sso',
+    scim: { on: Boolean(w.scim_hash), url: `${publicUrl()}/api/scim/v2`, people: db.prepare('SELECT COUNT(*) n FROM scim_users WHERE workspace_id=? AND active=1').get(params.ws).n },
     roles,
     boards: db.prepare('SELECT COUNT(*) n FROM boards WHERE workspace_id=? AND archived=0').get(params.ws).n,
     ai: { enabled: aiEnabled(), used: (db.prepare('SELECT count FROM ai_usage WHERE workspace_id=? AND month=?').get(params.ws, month) || { count: 0 }).count, limit: w.ai_limit, serverDefault: Number(process.env.AI_MONTHLY_LIMIT || 0), month },
@@ -1308,7 +1396,24 @@ export function runBackup() {
   const keep = Math.max(1, Number(process.env.BACKUP_KEEP || 14));
   const all = readdirSync(dir).filter((f) => /^taskboard-.*\.db$/.test(f)).sort();
   for (const f of all.slice(0, Math.max(0, all.length - keep))) unlinkSync(join(dir, f));
+  pruneBackupFiles(dir);
   return file;
+}
+// A file deleted from the app stays in the backup folder while any kept backup still lists it (so restoring that
+// backup brings it back), then goes. If a backup can't be read, nothing is removed.
+function pruneBackupFiles(dir) {
+  const used = new Set(db.prepare('SELECT sha FROM files').all().map((r) => r.sha));
+  for (const f of readdirSync(dir).filter((x) => /^taskboard-.*\.db$/.test(x))) {
+    let old;
+    try {
+      old = new DatabaseSync(join(dir, f), { readOnly: true });
+      for (const r of old.prepare('SELECT sha FROM files').all()) used.add(r.sha);
+    } catch (e) {
+      log('warn', 'backup files kept: a backup could not be read', { file: f, error: String(e.message || e) });
+      return 0;
+    } finally { try { old && old.close(); } catch {} }
+  }
+  return pruneBlobs(join(dir, 'files'), used);
 }
 /* ---------- status for monitoring tools: GET /api/status with "Authorization: Bearer <STATUS_TOKEN>" ---------- */
 export function serverStatus() {
@@ -1458,6 +1563,7 @@ async function serveStatic(req, res, path) {
 // A reference for each request: sent back in x-request-id and shown with server errors, so a person can quote it
 // and support can find the matching log line. A proxy's own x-request-id is kept.
 const requestId = (req) => { const h = String(req.headers['x-request-id'] || ''); return /^[\w.-]{6,64}$/.test(h) ? h : randomBytes(6).toString('hex'); };
+const scim = scimHandler({ db, newId, sha256, audit, cutOff, publicUrl, ipOf, failLimiter, log });
 export const server = http.createServer(async (req, res) => {
   const rid = requestId(req);
   const t0 = Date.now();
@@ -1476,6 +1582,8 @@ export const server = http.createServer(async (req, res) => {
     if (path === '/readyz') {
       try { db.prepare('SELECT 1').get(); return send(res, 200, { ok: true }); } catch { return send(res, 503, { ok: false, error: 'The database is not available.' }); }
     }
+    // SCIM from an identity provider: its own sign-in (a workspace secret), body type and error format.
+    if (path === '/api/scim/v2' || path.startsWith('/api/scim/v2/')) return await scim(req, res, path, url);
     if (!path.startsWith('/api/')) {
       if (req.method === 'GET' && await serveStatic(req, res, path)) return;
       res.writeHead(404, { 'content-type': 'text/plain' });
@@ -1494,7 +1602,16 @@ export const server = http.createServer(async (req, res) => {
       const origin = req.headers.origin;
       if (origin && new URL(origin).host !== req.headers.host) fail(403, 'Cross-site request blocked.');
     }
-    const user = sessionUser(db, readCookie(req, COOKIE));
+    let user = sessionUser(db, readCookie(req, COOKIE));
+    // Scripts sign in with a personal API token: "Authorization: Bearer tb_…" (other bearer secrets are left to their routes).
+    const bearer = /^Bearer\s+(tb_\S+)$/i.exec(String(req.headers.authorization || ''));
+    if (!user && bearer) {
+      user = tokenUser(db, bearer[1]);
+      if (!user) fail(401, 'That API token is not valid, or it has expired or been removed.');
+      // A token works the boards; it can't sign in, change the account or make more tokens.
+      if (path.startsWith('/api/auth/') || path.startsWith('/api/me/') || (path === '/api/me' && req.method !== 'GET') || path.startsWith('/api/server/')) fail(403, 'Sign in to do that. API tokens can\'t change accounts.');
+      if (user.tokenRead && req.method !== 'GET') fail(403, 'This API token can only read. Make one that can also change things.');
+    }
     if (!r.opts.public && !user) fail(401, 'Please sign in.');
     const body = req.method === 'GET' || r.opts.upload ? {} : await readBody(req, r.opts.limit || 2_000_000, Boolean(r.opts.anyBody));
     const src = String(req.headers['x-client-id'] || '').slice(0, 40);

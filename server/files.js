@@ -62,6 +62,17 @@ export function removeBlob(dir, sha) {
   try { unlinkSync(blobPath(dir, sha)); } catch {}
 }
 
+// Remove files from the backup folder that are not in `keep` (a set of SHA-256 names). Returns how many went.
+export function pruneBlobs(target, keep) {
+  if (!existsSync(target)) return 0;
+  let n = 0;
+  for (const sub of readdirSync(target)) {
+    if (!/^[0-9a-f]{2}$/.test(sub)) continue;
+    for (const f of readdirSync(join(target, sub))) if (!keep.has(f)) { try { unlinkSync(join(target, sub, f)); n++; } catch {} }
+  }
+  return n;
+}
+
 // Copy any files the backup folder doesn't have yet. Files never change, so this only adds new ones.
 export function backupBlobs(dir, target) {
   if (!existsSync(dir)) return 0;

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const root = mkdtempSync(join(tmpdir(), 'tb-files-'));
 process.env.DB_FILE = ':memory:';
@@ -159,4 +160,29 @@ test('removing a file, and deleting a card, clean up storage; shared content is 
   await ana('DELETE', `/api/boards/${boardId}/docs/cards/c1`, {});
   assert.equal((await ana.get(`/api/files/${dup.data.file.id}`)).status, 404);
   assert.equal(existsSync(join(root, 'files', shard.slice(0, 2), shard)), false);
+});
+
+test('a backup folder drops a deleted file once no kept backup lists it', () => {
+  const sha = createHash('sha256').update('%PDF-1.4 test').digest('hex');
+  const kept = join(root, 'backups', 'files', sha.slice(0, 2), sha);
+  assert.equal(existsSync(kept), true, 'an earlier backup still lists it, so it is kept');
+  process.env.BACKUP_KEEP = '1';
+  try { runBackup(); } finally { delete process.env.BACKUP_KEEP; }
+  assert.equal(existsSync(kept), false, 'the only backup left does not list it');
+  // Files still in use stay in the backup folder.
+  assert.ok(readdirSync(join(root, 'backups', 'files')).length >= 1);
+});
+
+test('restoring with Replace removes files no card links to any more', async () => {
+  const nb = await ana('POST', `/api/workspaces/${ws.id}/boards`, { name: 'Restore test' });
+  const bid = nb.data.id;
+  await ana('PUT', `/api/boards/${bid}/docs/cards/r1`, { title: 'Old card', status: 'todo' });
+  const up = await ana.upload(bid, 'r1', 'old notes.txt', Buffer.from('only on the old card'));
+  assert.equal(up.status, 201);
+  const sha = createHash('sha256').update('only on the old card').digest('hex');
+  assert.equal(existsSync(join(root, 'files', sha.slice(0, 2), sha)), true);
+  const r = await ana('POST', `/api/boards/${bid}/import`, { replace: true, docs: { cards: [{ id: 'r2', data: { title: 'New card', status: 'todo' } }] } });
+  assert.equal(r.status, 200);
+  assert.equal((await ana.get(`/api/files/${up.data.file.id}`)).status, 404);
+  assert.equal(existsSync(join(root, 'files', sha.slice(0, 2), sha)), false);
 });

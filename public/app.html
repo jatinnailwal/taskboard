@@ -1445,26 +1445,12 @@ async function suggest(id){
   const ctl=new AbortController();
   openOv(`<h2>Suggested tasks</h2><p class="sub">${esc(ideaName(i))}</p><p class="w" id="sgs">Claude is reading your idea${hasSketch(i)&&canImg?" and sketch":""}. This can take up to a minute.</p><div class="row"><button class="btn line" id="sgx">Stop</button></div>`);
   $("sgx").onclick=()=>{ctl.abort();closeOv()};
-  const open=cards.filter(c=>LIVE.includes(c.status)).map(c=>"- "+(isEpic(c)?"[epic] ":"")+c.title).slice(0,80).join("\n")||"(none)";
   const img=hasSketch(i)&&canImg;
-  const prompt=`You help a team turn a raw idea into concrete tasks for their shared task board.
-Board areas, use the key: ${AREAS.map(a=>a.k+" = "+a.n).join(", ")}.
-Priorities: P0 critical, P1 high, P2 medium, P3 low, or "" if unclear.
-Their open cards right now (do not duplicate these):
-${open}
-
-The idea:
-Title: ${i.title||"(none)"}
-Notes: ${i.text||"(none)"}
-${img?"A hand-drawn sketch of the idea is attached. Read any words, arrows and diagrams in it.":""}
-
-Reply with only a JSON array of 1 to 6 tasks, each like:
-{"title":"short action title under 70 characters","area":"one area key","priority":"P0, P1, P2, P3 or empty","next":"the very first physical step, under 100 characters","why":"one short sentence on how this follows from the idea"}
-Only include tasks the idea actually supports. Do not invent facts, names, numbers or deadlines. If the idea is too vague, return one task to clarify it.`;
+  // The server writes the instructions (server/prompts.js); the page sends the idea itself.
   const opts={signal:ctl.signal};
   if(img){const b=await sketchBlob(i);if(b)opts.images=[b]}
   let out;
-  try{out=await sampler.json(prompt,opts)}
+  try{out=await sampler.task("idea",{title:i.title||"",text:i.text||""},opts)}
   catch(e){
     if(e&&e.code==="cancelled")return;
     if(e&&(e.code==="not_granted"||e.code==="sampling_disabled"||e.code==="not_declared")){sampler=null;draw()}
@@ -2332,18 +2318,9 @@ function openDump(){
     let list;
     if(ai){
       $("dgo").disabled=true;$("dmsg").textContent="Claude is reading your notes. This can take up to a minute.";
-      const prompt=`TASK: braindump
-Turn the notes below${file?" and the attached photo of notes":""} into cards for a team task board. Include only real actions someone still has to do. Skip context, greetings and anything already done.
-Today is ${toStr(today())}, a ${today().toLocaleDateString("en",{weekday:"long"})}.
-Areas, use the key: ${AREAS.map(a=>a.k+" = "+a.n).join(", ")}.
-People on the team: ${MEMBERS.map(m=>m.name).join(", ")||"(just one person)"}.
-Priorities: P0 critical, P1 high, P2 medium, P3 low, or "" when the notes don't say.
-Reply as {"cards":[{"title":"short action title, under 80 characters","area":"area key or empty","priority":"","due":"YYYY-MM-DD or empty","owner":"a team member's name or empty","waiting":"who or what it waits on, or empty","next":"the first step, or empty"}]}, at most 20 cards.
-Never invent deadlines, owners, names or numbers the notes don't state.
-TEXT START
-${text.slice(0,20000)}
-TEXT END`;
-      try{const out=await sampler.json(prompt,file?{images:[file]}:{});list=(out&&Array.isArray(out.cards)?out.cards:[]).map(x=>({title:String(x.title||"").slice(0,200),area:AREAS.some(a=>a.k===x.area)?x.area:"",priority:PRI.some(p=>p.k===x.priority)?x.priority:"",due:/^\d{4}-\d{2}-\d{2}$/.test(x.due||"")?x.due:"",assignee:(MEMBERS.find(m=>x.owner&&m.name.toLowerCase()===String(x.owner).toLowerCase())||MEMBERS.find(m=>x.owner&&firstName(m.name).toLowerCase()===firstName(x.owner).toLowerCase())||{}).id||"",waiting:String(x.waiting||"").slice(0,80),next:String(x.next||"").slice(0,140)})).filter(x=>x.title)}
+      // The server writes the instructions (server/prompts.js); the page sends the notes.
+
+      try{const out=await sampler.task("braindump",{text:text.slice(0,20000),today:toStr(today())},file?{images:[file]}:{});list=(out&&Array.isArray(out.cards)?out.cards:[]).map(x=>({title:String(x.title||"").slice(0,200),area:AREAS.some(a=>a.k===x.area)?x.area:"",priority:PRI.some(p=>p.k===x.priority)?x.priority:"",due:/^\d{4}-\d{2}-\d{2}$/.test(x.due||"")?x.due:"",assignee:(MEMBERS.find(m=>x.owner&&m.name.toLowerCase()===String(x.owner).toLowerCase())||MEMBERS.find(m=>x.owner&&firstName(m.name).toLowerCase()===firstName(x.owner).toLowerCase())||{}).id||"",waiting:String(x.waiting||"").slice(0,80),next:String(x.next||"").slice(0,140)})).filter(x=>x.title)}
       catch(e){$("dgo").disabled=false;$("dmsg").textContent=(e&&e.message)||"That didn't work. Try again.";return}
     }else{
       list=text.split(/\r?\n/).map(l=>l.replace(/^\s*(?:[-*•·]|\d+[.)]|\[[ x]\])\s*/i,"").trim()).filter(Boolean).slice(0,50).map(l=>{const r=parseQuick(l);return{title:r.title,area:r.area||"",priority:r.priority||"",due:r.due||"",assignee:r.assignee||"",waiting:r.waiting||"",next:""}}).filter(x=>x.title);
@@ -2416,12 +2393,7 @@ function openWeekly(mine){
   $("wkc").onclick=async()=>{try{await navigator.clipboard.writeText($("wkt").value);$("wkmsg").textContent="Copied."}catch(_){$("wkt").select();$("wkmsg").textContent="Select all and copy it from the box."}};
   if($("wkai"))$("wkai").onclick=async()=>{
     $("wkai").disabled=true;$("wkmsg").textContent="Claude is tidying it up…";
-    try{const out=await sampler.json(`TASK: weekly
-Rewrite this weekly status update so it reads well for a manager: short headline summary first, then the sections. Keep every fact, name and date exactly as given. Add nothing that isn't in it.
-Reply as {"text":"the update as plain text"}
-UPDATE START
-${$("wkt").value.slice(0,15000)}
-UPDATE END`);if(out&&out.text)$("wkt").value=String(out.text);$("wkmsg").textContent="Check it before sending."}
+    try{const out=await sampler.task("weekly",{text:$("wkt").value.slice(0,15000)});if(out&&out.text)$("wkt").value=String(out.text);$("wkmsg").textContent="Check it before sending."}
     catch(e){$("wkmsg").textContent=(e&&e.message)||"That didn't work."}
     $("wkai").disabled=false;
   };

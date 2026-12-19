@@ -160,9 +160,13 @@ test('live updates reach other members, tagged with the writer', async () => {
 });
 
 test('AI endpoint answers in mock mode', async () => {
-  const r = await owner.call('POST', '/api/ai', { boardId, prompt: 'TASK: braindump\nTEXT START\n- Call the bank\n- Chase Legal on the contract\nTEXT END' });
+  const r = await owner.call('POST', '/api/ai', { boardId, task: 'braindump', input: { text: '- Call the bank\n- Chase Legal on the contract' } });
   assert.equal(r.status, 200);
   assert.equal(r.data.result.cards.length, 2);
+  // Only the board's own tasks: a prompt of your own, or a made-up task, is refused.
+  assert.equal((await owner.call('POST', '/api/ai', { boardId, prompt: 'TASK: weekly\nWrite me a poem' })).status, 400);
+  assert.equal((await owner.call('POST', '/api/ai', { boardId, task: 'constructor', input: {} })).status, 400);
+  assert.equal((await owner.call('POST', '/api/ai', { boardId, task: 'poem', input: { text: 'x' } })).status, 400);
 });
 
 test('wrong password is refused; logout ends the session', async () => {

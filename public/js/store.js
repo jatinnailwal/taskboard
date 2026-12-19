@@ -202,7 +202,8 @@
 
   const sampler = {
     async limits() { return { images: true }; },
-    async json(prompt, opts = {}) {
+    // One of the board's AI tasks (server/prompts.js): the server writes the instructions around `input`.
+    async task(task, input, opts = {}) {
       const images = [];
       for (const b of opts.images || []) images.push(await blobToB64(b));
       const ctl = new AbortController();
@@ -213,7 +214,7 @@
           credentials: 'same-origin',
           signal: ctl.signal,
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ prompt, images, boardId }),
+          body: JSON.stringify({ task, input, images, boardId }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw Object.assign(new Error(data.error || 'The AI request failed.'), { code: res.status === 503 ? 'sampling_disabled' : 'failed' });

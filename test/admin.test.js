@@ -109,7 +109,7 @@ test('view-only members can read but not change anything', async () => {
   assert.equal((await viewer('PUT', `/api/boards/${boardId}/docs/cards/x1`, { title: 'nope' })).status, 403);
   assert.equal((await viewer('PATCH', `/api/boards/${boardId}`, { name: 'nope' })).status, 403);
   assert.equal((await viewer('POST', `/api/workspaces/${ws.id}/boards`, { name: 'nope' })).status, 403);
-  assert.equal((await viewer('POST', '/api/ai', { boardId, prompt: 'TASK: weekly\nx' })).status, 403);
+  assert.equal((await viewer('POST', '/api/ai', { boardId, task: 'weekly', input: { text: 'x' } })).status, 403);
   assert.equal((await viewer('GET', `/api/workspaces/${ws.id}/audit`)).status, 403);
   const vid = (await viewer('GET', '/api/me')).data.user.id;
   assert.equal((await owner('PATCH', `/api/workspaces/${ws.id}/members/${vid}`, { role: 'member' })).status, 200);
@@ -119,8 +119,8 @@ test('view-only members can read but not change anything', async () => {
 test('monthly AI allowance per workspace', async () => {
   assert.equal((await owner('PATCH', `/api/workspaces/${ws.id}`, { aiLimit: 'lots' })).status, 400);
   assert.equal((await owner('PATCH', `/api/workspaces/${ws.id}`, { aiLimit: 2 })).status, 200);
-  for (let i = 0; i < 2; i++) assert.equal((await owner('POST', '/api/ai', { boardId, prompt: 'TASK: weekly\nx' })).status, 200);
-  const third = await owner('POST', '/api/ai', { boardId, prompt: 'TASK: weekly\nx' });
+  for (let i = 0; i < 2; i++) assert.equal((await owner('POST', '/api/ai', { boardId, task: 'weekly', input: { text: 'x' } })).status, 200);
+  const third = await owner('POST', '/api/ai', { boardId, task: 'weekly', input: { text: 'x' } });
   assert.equal(third.status, 429);
   assert.match(third.data.error, /used its 2 AI requests/);
   const admin = await owner('GET', `/api/workspaces/${ws.id}/admin`);
@@ -215,6 +215,42 @@ test('a work account is not joined to an existing account when its email cannot 
   } finally {
     process.env.OIDC_DOMAINS = 'example.com';
   }
+});
+
+test('a workspace can require sign-in with a work account', async () => {
+  // Only an admin who is signed in with the work account can turn it on, so nobody locks themselves out.
+  const notYet = await owner('PATCH', `/api/workspaces/${ws.id}`, { requireSso: true });
+  assert.equal(notYet.status, 403);
+  assert.match(notYet.data.error, /Sign in with your work account first/);
+  nextEmail = 'ana@example.com';
+  const anaSso = client();
+  await ssoSignIn(anaSso);
+  assert.equal((await anaSso('PATCH', `/api/workspaces/${ws.id}`, { requireSso: true })).status, 200);
+  assert.equal((await anaSso('GET', `/api/workspaces/${ws.id}/admin`)).data.requireSso, true);
+
+  // A password sign-in still sees the workspace, closed, with what to do; its boards are refused.
+  const mine = (await owner('GET', '/api/me')).data.workspaces.find((w) => w.id === ws.id);
+  assert.match(mine.locked, /sign in with Microsoft/);
+  assert.deepEqual(mine.boards, []);
+  assert.equal((await owner('GET', `/api/boards/${boardId}`)).status, 403);
+  assert.equal((await anaSso('GET', `/api/boards/${boardId}`)).status, 200);
+
+  // API tokens follow the sign-in they were made in.
+  const pwTok = (await owner('POST', '/api/me/tokens', { name: 'Made after a password sign-in' })).data.token;
+  const ssoTok = (await anaSso('POST', '/api/me/tokens', { name: 'Made after a work-account sign-in' })).data.token;
+  const withTok = (t) => fetch(`${base}/api/boards/${boardId}`, { headers: { authorization: `Bearer ${t}` } }).then((r) => r.status);
+  assert.equal(await withTok(pwTok), 403);
+  assert.equal(await withTok(ssoTok), 200);
+
+  // Without work-account sign-in set up on the server the rule doesn't apply: the way back in if it breaks.
+  const issuer = process.env.OIDC_ISSUER;
+  delete process.env.OIDC_ISSUER;
+  try { assert.equal((await owner('GET', `/api/boards/${boardId}`)).status, 200); } finally { process.env.OIDC_ISSUER = issuer; }
+
+  assert.equal((await anaSso('PATCH', `/api/workspaces/${ws.id}`, { requireSso: false })).status, 200);
+  assert.equal((await owner('GET', `/api/boards/${boardId}`)).status, 200);
+  const log = (await anaSso('GET', `/api/workspaces/${ws.id}/audit`)).data.rows.map((r) => r.action);
+  assert.ok(log.includes('Required sign-in with a work account') && log.includes('Stopped requiring sign-in with a work account'));
 });
 
 test('a team on one network is not locked out by signing in, only by wrong passwords per account', async () => {

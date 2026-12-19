@@ -4,7 +4,9 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 
 **Working on cards**
 - Board, Table, Timeline, Focus, Ideas and Insights views, with drag and drop, epics and sub-tasks, P0–P3 priorities, start and due dates with an optional due time, repeating tasks, checklists, comments and simple automation rules. The Timeline has a **Today** view by the hour, for work due the same day.
-- A ⋯ menu on every card to mark it done, move it, assign it, or set its due date or priority without opening it. Card details show the work on the left, properties on the right, and comments as a conversation.
+- Four columns: **To do**, **In progress**, **Waiting** and **Done**. A To do card with no owner and no priority is tagged *To sort*; a Waiting card with nobody to wait on shows *On hold*. Dropped cards sit in Done, crossed out, and Done shows the 8 most recent cards until you ask for more. (Boards from before December 2026 had seven columns; their cards moved into these four by themselves, and their history keeps the old names.)
+- A ⋯ menu on every card to mark it done, move it, assign it, or set its due date or priority without opening it. Card details open in a panel at the side, so the board stays in view: properties first, the rarely used ones behind **More details**, then the work and the comments as a conversation.
+- On wide screens a list of the workspace's boards sits on the left. Hide it with the button at its top (or press `[`) to give the board the whole width; the button at the start of the header brings it back, and the page remembers your choice. The filter row keeps search, **My cards**, **Overdue** and **Idle** in view, and the rest behind **Filter**.
 - Quick add in plain English or Arabic: `chase Legal on the contract fri p1 @sara #ops`, or `مراجعة العقد غدا p2 @me`.
 - Paste notes: paste a list (or, with AI on, meeting notes, an email or a photo of handwritten notes) and pick which cards to keep.
 - A weekly update drafted from what moved on the board, and a reminder message drafted for any card that is waiting on someone.
@@ -186,7 +188,7 @@ People are found in Slack by email, so their Slack email must be the one they si
 - a Zapier zap
 - an inbound email service such as Postmark inbound
 
-Cards land in To sort. A card sent from a teammate's email address is given to that teammate.
+Cards land in To do. A card sent from a teammate's email address is given to that teammate.
 
 **Sign in with Microsoft (Entra ID).**
 1. In the Entra admin center, go to **App registrations → New registration**.

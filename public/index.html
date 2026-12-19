@@ -9,20 +9,20 @@
 <script>try{const t=localStorage.getItem("tb_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(_){}</script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0b1f4b">
+<meta name="theme-color" content="#fbfbfc">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f5f6fa,#070f26);--card:light-dark(#ffffff,#0e1a38);--ink:light-dark(#121a2e,#e8ecf6);--mute:light-dark(#5a6478,#9aa5bd);--line:light-dark(#e3e7f0,#2a3d6e);--navy:#0b1f4b;--acc:#e0115f;--ok:#15803d}
+:root{color-scheme:light dark;--bg:light-dark(#fbfbfc,#0e1014);--card:light-dark(#ffffff,#1b1f27);--ink:light-dark(#1b1b1f,#e6e8ec);--mute:light-dark(#5f6370,#9aa2b1);--line:light-dark(#e4e4e9,#2a2f3a);--navy:light-dark(#1f2130,#171a20);--acc:light-dark(#4b4fd1,#9aa5ff);--acct:light-dark(#ffffff,#0e1014);--accs:light-dark(#eeeefc,#23264a);--ok:#15803d}
 *{box-sizing:border-box;min-width:0}
-html[lang=ar] body,html[lang=ar] button,html[lang=ar] input,html[lang=ar] select,html[lang=ar] textarea,html[lang=ar] h1,html[lang=ar] h2,html[lang=ar] h3{font-family:"IBM Plex Sans Arabic","Red Hat Text",system-ui,sans-serif}
+html[lang=ar] body,html[lang=ar] button,html[lang=ar] input,html[lang=ar] select,html[lang=ar] textarea,html[lang=ar] h1,html[lang=ar] h2,html[lang=ar] h3{font-family:"IBM Plex Sans Arabic",Inter,system-ui,sans-serif}
 input[type=text],input:not([type]),input[type=search],textarea{unicode-bidi:plaintext}
 
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif}
-h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.15}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif;margin:0;line-height:1.15}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
@@ -41,7 +41,7 @@ label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
 /* sign in */
 .auth{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}
 .pitch{background:var(--navy);color:#fff;padding:56px clamp(24px,5vw,72px);display:flex;flex-direction:column;justify-content:center;gap:22px}
-.logo{display:flex;align-items:center;gap:10px;font:800 22px "Red Hat Display",sans-serif}
+.logo{display:flex;align-items:center;gap:10px;font:800 22px Inter,sans-serif}
 .pitch h1{font-size:clamp(34px,4.4vw,56px);font-weight:800;max-width:14ch}
 .pitch p{color:#c9d3ea;font-size:18px;max-width:46ch;margin:0}
 .pts{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:12px;max-width:50ch}
@@ -79,7 +79,7 @@ label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
 .plist{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 .plist li{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .plist .r{margin-left:auto;display:flex;gap:6px;align-items:center}
-.av{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;color:#fff;font:700 13px/1 "Red Hat Text",sans-serif;flex:none}
+.av{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;color:#fff;font:700 13px/1 Inter,sans-serif;flex:none}
 .invrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .invrow .fld{flex:1 1 280px}
 /* dialog */
@@ -103,7 +103,7 @@ dialog{max-height:calc(100vh - 32px);overflow:auto}
 dialog.wide{width:min(900px,calc(100% - 24px))}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
 .tile{border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--mute);font-size:14px}
-.tile b{display:block;font:800 26px "Red Hat Display",sans-serif;color:var(--ink)}
+.tile b{display:block;font:800 26px Inter,sans-serif;color:var(--ink)}
 .plain{margin:6px 0;padding-inline-start:20px;display:grid;gap:4px}
 .logwrap{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .log{width:100%;border-collapse:collapse;font-size:14px}
@@ -145,6 +145,23 @@ dialog.wide{width:min(900px,calc(100% - 24px))}
 .start li::before{content:counter(s);grid-row:span 2;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--mute)}
 .start li.done::before{content:"✓";background:var(--ok);border-color:var(--ok);color:#fff}
 .start li.done b{text-decoration:line-through;color:var(--mute)}
+/* the calm look (December 2026): a light header, one accent colour, Inter. Comes last, so it wins. */
+body{font-size:15px}
+h1,h2,h3{letter-spacing:-.01em}
+.btn{border-radius:8px;min-height:40px;font-weight:600;font-size:14px}
+.btn.pri,.mcol .cnt{color:var(--acct)}
+.btn.line{background:var(--card)}
+.top{background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line)}
+.top .btn.line{border-color:var(--line);color:var(--ink)}
+.logo{font-weight:700;font-size:19px}
+.pts i{background:rgba(255,255,255,.1)}
+.wi.new{background:var(--accs)}
+.bcard,.people,.mcol,.start,#hsr{border-radius:12px}
+.bcard:hover{transform:none;box-shadow:0 4px 16px rgba(16,16,24,.08);border-color:color-mix(in srgb,var(--ink) 20%,var(--line))}
+.bcard h3{font-size:17px;font-weight:600}
+.wshead h1{font-size:26px;font-weight:600}
+.mcol h2,.sth h2{font-size:17px;font-weight:600}
+.fld{border-radius:8px;min-height:42px;font-size:15px}
 </style>
 </head>
 <body>
@@ -269,7 +286,7 @@ const cardHref=(b,c)=>`/b/${encodeURIComponent(b)}?card=${encodeURIComponent(c)}
 function yourWorkHtml(work,fy){
   if(!work.length&&!fy.items.length)return '';
   const td=localDay(0),wk=localDay(7),g={late:[],today:[],doing:[],waiting:[],soon:[]};let later=0;
-  for(const c of work){if(c.due&&c.due<td)g.late.push(c);else if(c.due===td)g.today.push(c);else if(c.status==='doing')g.doing.push(c);else if(c.status==='waiting')g.waiting.push(c);else if(c.due&&c.due<=wk)g.soon.push(c);else later++}
+  for(const c of work){if(c.due&&c.due<td)g.late.push(c);else if(c.due===td)g.today.push(c);else if(c.status==='doing')g.doing.push(c);else if(c.status==='waiting'&&c.waiting)g.waiting.push(c);else if(c.due&&c.due<=wk)g.soon.push(c);else later++}
   const key=c=>(c.priority||'P9')+(c.due||'9999');
   const item=c=>`<li><a class="wi" href="${cardHref(c.board,c.id)}"><span class="wt" translate="no" dir="auto">${esc(c.title)}</span><span class="note"><span translate="no" dir="auto">${esc(c.boardName)}</span>${c.priority?' · '+esc(c.priority):''}${c.due?` · <span>Due ${esc(fmtDay(c.due))}</span>`:''}${c.status==='waiting'&&c.waiting?` · <span dir="auto">Waiting on ${esc(c.waiting)}</span>`:''}</span></a></li>`;
   const secs=[['Overdue','late'],['Due today','today'],['In progress','doing'],['Waiting on others','waiting'],['Due in the next 7 days','soon']].filter(([,k])=>g[k].length);
@@ -291,7 +308,7 @@ function wireYourWork(){
 }
 
 /* ---------- search: cards and comments on every board you can see ---------- */
-const COLN={sort:'To sort',todo:'Not started',doing:'In progress',waiting:'Pending / waiting',hold:'On hold',done:'Completed',dropped:'Dropped'};
+const COLN={todo:'To do',doing:'In progress',waiting:'Waiting',done:'Done',dropped:'Dropped',sort:'To sort',hold:'On hold'};
 // The server marks the matching words with \u0001 … \u0002; escape first, then highlight.
 const hiSnip=s=>esc(s).replace(/\u0001/g,'<mark>').replace(/\u0002/g,'</mark>');
 function wireSearch(){
@@ -334,7 +351,7 @@ async function home(){
   const tz=myTz();if(tz&&ME.tz!==tz)api('PATCH','/api/me',{tz}).then(()=>{ME.tz=tz}).catch(()=>{});
   document.title=CFG.appName;
   const one=data.workspaces.length===1;
-  $('app').innerHTML=`<header class="top"><div class="topin"><a class="logo" href="/" style="text-decoration:none;color:#fff">${LOGO}${esc(CFG.appName)}</a>
+  $('app').innerHTML=`<header class="top"><div class="topin"><a class="logo" href="/" style="text-decoration:none;color:inherit">${LOGO}${esc(CFG.appName)}</a>
     <div style="display:flex;gap:8px;align-items:center">${data.serverAdmin?'<button class="btn line" id="shealth">Server health</button>':''}<button class="btn line" id="acct" translate="no">${esc(ME.name)}</button><button class="btn line" id="out">Sign out</button></div></div></header>
   <main class="wrap"><div class="hsearch" role="search"><label for="hs" class="vh">Search cards on all boards</label><input class="fld" type="search" id="hs" placeholder="Search cards on all boards" autocomplete="off"><div id="hsr" aria-live="polite"></div></div>${yourWorkHtml(work.items||[],fy)}${data.workspaces.length?data.workspaces.map(w=>wsHtml(w,one)).join(''):'<h1>You\'re not in a workspace yet</h1><p class="note">Ask a teammate for an invite link.</p>'}</main>`;
   wireYourWork();
@@ -563,7 +580,7 @@ async function connections(b){
   <div class="invrow"><input class="fld" id="hurl" placeholder="https://…" aria-label="Webhook address"><select class="fld" id="hev" style="flex:0 1 220px" aria-label="Which updates"><option value="all">Every change</option><option value="major">New and finished cards only</option></select><button type="button" class="btn line" id="hadd">Add</button></div>
   <div id="hsec"></div>
   <h3 class="dh">Add cards from email or other apps</h3>
-  <p class="note">A private address that turns messages into cards in To sort. Use it with Power Automate or Zapier (for example, flagged Outlook emails), or with an inbound email service so forwarded emails become cards. Cards from a teammate's email address are given to them.</p>
+  <p class="note">A private address that turns messages into cards in To do. Use it with Power Automate or Zapier (for example, flagged Outlook emails), or with an inbound email service so forwarded emails become cards. Cards from a teammate's email address are given to them.</p>
   <div id="inbx">${info.inbox?'<p class="note">An address is active.</p><div class="invrow"><button type="button" class="btn line" id="inew">Make a new address</button><button type="button" class="btn ghost" id="ioff">Turn off</button></div>':'<button type="button" class="btn line" id="inew">Create an address</button>'}</div>
   <p class="note" id="cmsg" role="status"></p>`;
   const msg=t=>{$('cmsg').textContent=t};

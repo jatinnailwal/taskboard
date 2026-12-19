@@ -36,7 +36,7 @@ test('Trello: lists, labels, people, dates, checklists and comments come across'
   assert.equal(lp.due, '2026-12-20');
   assert.deepEqual(lp.checklist, [{ t: 'Wireframe', d: true }, { t: 'Visuals', d: false }]);
   assert.match(lp.note, /Hero and pricing/);
-  assert.equal(byTitle['Write launch email'].status, 'sort');
+  assert.equal(byTitle['Write launch email'].status, 'todo');
   assert.equal(byTitle['Write launch email'].assignee, '');
   assert.match(byTitle['Write launch email'].note, /Trello members: Guest Person/);
   assert.equal(byTitle['Pick a date'].status, 'done');

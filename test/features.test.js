@@ -138,7 +138,7 @@ test('the example board uses only areas and columns the board has', () => {
   const { cards, moves } = exampleDocs('u1');
   const ids = new Set(cards.map((c) => c.id));
   for (const c of cards) {
-    assert.ok(['sort', 'todo', 'doing', 'waiting', 'hold', 'done', 'dropped'].includes(c.data.status), c.id);
+    assert.ok(['todo', 'doing', 'waiting', 'done', 'dropped'].includes(c.data.status), c.id);
     assert.equal(c.data.source, 'example');
     if (c.data.parent) assert.ok(ids.has(c.data.parent), c.id);
   }
@@ -181,4 +181,14 @@ test('changing your password signs out your other devices, not this one', async 
   assert.equal(r.status, 200);
   assert.equal((await ana('GET', '/api/me')).status, 200);
   assert.equal((await other('GET', '/api/me')).status, 401);
+});
+
+test('cards saved with the old column names land in the merged columns', async () => {
+  assert.equal((await ana('PUT', `/api/boards/${boardId}/docs/cards/old1`, { title: 'From an old page', status: 'sort' })).status, 200);
+  assert.equal((await ana('PUT', `/api/boards/${boardId}/docs/cards/old2`, { title: 'Paused for now', status: 'hold' })).status, 200);
+  const imp = await ana('POST', `/api/boards/${boardId}/import`, { docs: { cards: [{ id: 'old3', data: { title: 'Imported, paused', status: 'hold' } }] } });
+  assert.equal(imp.status, 200);
+  const docs = (await ana('GET', `/api/boards/${boardId}/docs`)).data.cards;
+  const st = (id) => docs.find((c) => c.id === id).data.status;
+  assert.deepEqual([st('old1'), st('old2'), st('old3')], ['todo', 'waiting', 'waiting']);
 });

@@ -7,9 +7,13 @@ import https from 'node:https';
 import { createHmac, randomBytes } from 'node:crypto';
 
 export const STATUS_NAMES = {
-  sort: 'To sort', todo: 'Not started', doing: 'In progress', waiting: 'Pending / waiting',
-  hold: 'On hold', done: 'Completed', dropped: 'Dropped',
+  todo: 'To do', doing: 'In progress', waiting: 'Waiting', done: 'Done', dropped: 'Dropped',
+  // Older history records still name the two columns that were merged in.
+  sort: 'To sort', hold: 'On hold',
 };
+// "To sort" became To do and "On hold" became Waiting (December 2026). Anything still sending the old names
+// (an old page, an export, another app) is moved to the new column.
+export const normStatus = (s) => (s === 'sort' ? 'todo' : s === 'hold' ? 'waiting' : s);
 export const publicUrl = () => (process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
 
 /* ---------------- email ---------------- */
@@ -186,7 +190,7 @@ export async function postHook(url, { text, link, event }, { secret = '', id = '
   if (res.status < 200 || res.status > 299) throw new Error(`Webhook answered ${res.status}`);
 }
 
-// One line describing a history record, e.g. Sara moved "Payroll file" from Not started to In progress.
+// One line describing a history record, e.g. Sara moved "Payroll file" from To do to In progress.
 export function describeMove(m, who) {
   const t = `“${String(m.title || 'a card').slice(0, 120)}”`;
   const say = (s) => s + (m.comment ? `: ${String(m.comment).slice(0, 300)}` : '');

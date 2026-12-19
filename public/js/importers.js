@@ -18,10 +18,9 @@ export function mapStatus(name) {
   const n = String(name || '').toLowerCase();
   if (/\b(done|complete|completed|closed|finished|shipped|released|resolved)\b/.test(n)) return 'done';
   if (/(won'?t do|cancel|dropped|rejected|abandon)/.test(n)) return 'dropped';
-  if (/(block|wait|pending|review|approval|feedback|\bqa\b|testing)/.test(n)) return 'waiting';
-  if (/(hold|paused|parked|later|someday|icebox)/.test(n)) return 'hold';
+  // Paused lists go to Waiting too: a card there with nobody to wait on shows as on hold.
+  if (/(block|wait|pending|review|approval|feedback|\bqa\b|testing|hold|paused|parked|later|someday|icebox)/.test(n)) return 'waiting';
   if (/(doing|progress|\bwip\b|working|active|current|this week|today|develop)/.test(n)) return 'doing';
-  if (/(inbox|backlog|\bideas?\b|triage|\bnew\b|unsorted|parking)/.test(n)) return 'sort';
   return 'todo';
 }
 

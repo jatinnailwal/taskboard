@@ -1,6 +1,6 @@
 // Lets the app install on a phone or desktop and open while offline (showing the last copy of each page).
 // Data always comes live from the server; /api is never cached.
-const CACHE = 'tb-shell-v2';
+const CACHE = 'tb-shell-v3';
 const SHELL = ['/', '/app.html', '/js/store.js', '/js/importers.js', '/js/i18n.js', '/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

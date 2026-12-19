@@ -52,9 +52,9 @@
     note('c4', -1, 'Leadership asked for this by end of day.', 'u1');
     add('c5', -8, { title: 'Hiring plan for two analysts', status: 'todo', area: 'people', assignee: 'u1', priority: 'P2', due: day(8), touched: -2 });
     add('c6', -7, { title: 'Customer churn deep dive', status: 'todo', area: 'delivery', assignee: 'u3', priority: 'P1', due: day(5), parent: 'e1', touched: -2 }, 'u3');
-    add('c7', -20, { title: 'Data quality checks for the hotel feed', status: 'sort', area: 'ops', touched: -20 });
-    add('c8', -2, { title: 'Review the BI tool licences', status: 'sort', area: 'admin', assignee: 'u2', touched: -2 }, 'u2');
-    add('c9', -15, { title: 'Team offsite agenda', status: 'hold', area: 'people', assignee: 'u1', priority: 'P3', touched: -6 });
+    add('c7', -20, { title: 'Data quality checks for the hotel feed', status: 'todo', area: 'ops', touched: -20 });
+    add('c8', -2, { title: 'Review the BI tool licences', status: 'todo', area: 'admin', assignee: 'u2', touched: -2 }, 'u2');
+    add('c9', -15, { title: 'Team offsite agenda', status: 'waiting', area: 'people', assignee: 'u1', priority: 'P3', touched: -6 });
     add('c10', -14, { title: 'Close November reporting', status: 'done', area: 'delivery', assignee: 'u2', touched: -3 }, 'u2');
     mv('c10', 'doing', 'done', -3, 'Sent to the leadership team', 'u2');
     add('c11', -13, { title: 'Refresh the weekly bookings report', status: 'done', area: 'delivery', assignee: 'u1', touched: -6 });

@@ -28,11 +28,26 @@ In the AWS console, open **EC2 → Launch instance**:
   - HTTP, port 80: Anywhere (Caddy needs it to get the certificate, then sends everyone to HTTPS)
   - HTTPS, port 443: Anywhere
   - Do **not** open port 3000.
+- [ ] **Advanced details → Metadata** (protects the server's AWS keys):
+  - **Metadata accessible:** Enabled
+  - **Metadata version:** V2 only (token required)
+  - **Metadata response hop limit:** `1`
+
+  Every EC2 server has a metadata service at `169.254.169.254` that hands out the server's AWS keys. "V2 only" means a request needs a token first, which stops the common tricks that make a server fetch an address for an attacker. A hop limit of `1` means the token can't travel past the server itself into the Docker container, so the app can't reach the metadata service at all. The app doesn't need it; the server itself still can (for the S3 copy in step 8).
 
 Then:
 
 - [ ] **Elastic IP:** EC2 → Elastic IPs → Allocate, then Associate it with the server. Without it, the address changes when the server restarts.
 - [ ] **DNS:** add an **A record** for `tasks.yourcompany.com` pointing to the Elastic IP.
+
+**Already have a server?** Set the same metadata options on it: EC2 → the instance → **Actions → Instance settings → Modify instance metadata options**, then choose **V2 only (token required)** and hop limit `1`. Or, from a computer with the AWS command-line tool:
+
+```bash
+aws ec2 modify-instance-metadata-options --instance-id i-0123456789abcdef0 \
+  --http-endpoint enabled --http-tokens required --http-put-response-hop-limit 1
+```
+
+It takes effect at once; no restart needed.
 
 ## 2. Install Docker and Caddy
 
@@ -107,6 +122,13 @@ sudo docker run -d --name taskboard --restart unless-stopped \
 - `--restart unless-stopped` starts it again after a crash or a server restart.
 - `127.0.0.1:3000` means only Caddy, on the same server, can reach the app.
 - Check it: `curl http://127.0.0.1:3000/readyz` should answer, and `sudo docker logs taskboard` should show it running.
+- Check the metadata service is closed to the app (step 1). This should print `blocked (good)` after a few seconds:
+
+  ```bash
+  sudo docker exec taskboard node -e "fetch('http://169.254.169.254/latest/api/token',{method:'PUT',headers:{'x-aws-ec2-metadata-token-ttl-seconds':'60'},signal:AbortSignal.timeout(3000)}).then(r=>console.log('reachable: fix the hop limit',r.status),()=>console.log('blocked (good)'))"
+  ```
+
+  On the server itself, `curl -s -o /dev/null -w '%{http_code}\n' http://169.254.169.254/latest/meta-data/` should print `401` (a token is required).
 
 ## 6. Turn on HTTPS with Caddy
 
@@ -175,6 +197,7 @@ sudo docker exec taskboard node --disable-warning=ExperimentalWarning server/adm
 
 ## Keep in mind
 
+- Keep the metadata settings from step 1 (V2 only, hop limit `1`) if you ever rebuild the server or make it from a saved image. The app also refuses webhook addresses that point inside your network, including `169.254.169.254` however it's written, but the metadata settings are the second lock.
 - Run **one** copy of the app. Live updates live inside that one process, so don't put it behind an auto-scaling group.
 - Don't turn on Caddy's response buffering or put a caching CDN in front without checking live updates still work.
 - Your AWS bill: a `t3.small` with 20 GB is roughly $20 to $25 a month, plus a little for snapshots and S3.

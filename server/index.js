@@ -819,8 +819,13 @@ on('card.saved', ({ board: b, id, card, before, user }) => {
   const title = `“${String(card.title || 'a card').slice(0, 120)}”`;
   const who = user.name || nameOf(user.id);
   if (now && (!was || was.by !== now.by)) {
+    // Say what there is to check, so the approver knows before opening the card.
+    const steps = Array.isArray(card.checklist) ? card.checklist.filter((s) => s && typeof s === 'object') : [];
+    const files = Array.isArray(card.files) ? card.files.filter((f) => f && !f.old).length : 0;
+    const bits = [steps.length ? `${steps.filter((s) => s.d).length} of ${steps.length} steps done` : '', files ? (files === 1 ? '1 file' : `${files} files`) : ''].filter(Boolean);
+    const what = bits.length ? ` (${bits.join(', ')})` : '';
     for (const m of membersOf(b.workspace_id)) {
-      if (m.id !== user.id && ROLES[m.role] >= ROLES.admin) notify(b, m.id, id, 'approval', who, `${who} asked you to approve completing ${title}`);
+      if (m.id !== user.id && ROLES[m.role] >= ROLES.admin) notify(b, m.id, id, 'approval', who, `${who} asked you to approve completing ${title}${what}`);
     }
   } else if (was && !now && was.by !== user.id && roleIn(b.workspace_id, was.by)) {
     notify(b, was.by, id, 'approval', who, card.status === 'done' ? `${who} approved ${title}. It is complete.` : `${who} sent ${title} back. It is not complete yet.`);
@@ -1029,6 +1034,28 @@ function localParts(now, tz) {
 }
 const addDays = (day, n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const LIVE = ['sort', 'todo', 'doing', 'waiting', 'hold'];
+
+// The bell: when a card's due time passes, its owner hears about it, once per due date and time.
+// Only cards with a due time: a card due on a day turns late at midnight, and the morning email covers those.
+export function runDueAlerts(now = new Date()) {
+  let sent = 0;
+  const rows = db.prepare(`SELECT d.board_id AS bid, d.id, d.data FROM docs d JOIN boards b ON b.id=d.board_id
+    WHERE b.archived=0 AND d.col='cards' AND json_extract(d.data,'$.dueTime') GLOB '[0-2][0-9]:[0-5][0-9]'
+      AND COALESCE(json_extract(d.data,'$.assignee'),'')<>'' AND json_extract(d.data,'$.status') NOT IN ('done','dropped')`).all();
+  for (const r of rows) {
+    const c = JSON.parse(r.data);
+    const u = userRow.get(String(c.assignee));
+    if (!u) continue;
+    const t = localParts(now, validTz(u.tz) ? u.tz : process.env.DEFAULT_TZ || 'UTC');
+    if (c.due !== t.day || c.dueTime > t.hm) continue;
+    const b = q.board.get(r.bid);
+    if (!b || !roleIn(b.workspace_id, u.id)) continue;
+    if (!db.prepare('INSERT OR IGNORE INTO due_alerts(board_id,card_id,due) VALUES(?,?,?)').run(r.bid, r.id, `${c.due} ${c.dueTime}`).changes) continue;
+    notify(b, u.id, r.id, 'overdue', APP_NAME, `“${String(c.title || 'A card').slice(0, 120)}” is overdue: it was due at ${c.dueTime} today.`);
+    sent++;
+  }
+  return sent;
+}
 
 export function buildDigest(u, day) {
   const rows = db.prepare(`SELECT d.id, d.data, b.id AS board_id, b.name AS board FROM docs d JOIN boards b ON b.id=d.board_id JOIN members m ON m.workspace_id=b.workspace_id AND m.user_id=?
@@ -1629,7 +1656,7 @@ export const server = http.createServer(async (req, res) => {
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  setInterval(() => runDigests().catch(logErr), 60_000).unref();
+  setInterval(() => { runDigests().catch(logErr); try { runDueAlerts(); } catch (e) { logErr(e); } }, 60_000).unref();
   queue.start();
   const every = Number(process.env.BACKUP_EVERY_HOURS ?? 24);
   if (every > 0 && backupDir()) {

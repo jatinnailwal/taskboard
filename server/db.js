@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS scim_users (
   PRIMARY KEY (workspace_id, user_id)
 );
 CREATE TABLE IF NOT EXISTS digests (user_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (user_id, day));
+CREATE TABLE IF NOT EXISTS due_alerts (board_id TEXT NOT NULL, card_id TEXT NOT NULL, due TEXT NOT NULL, PRIMARY KEY (board_id, card_id, due));
 CREATE TABLE IF NOT EXISTS ai_usage (workspace_id TEXT NOT NULL, month TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (workspace_id, month));
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

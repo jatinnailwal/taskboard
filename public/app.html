@@ -485,11 +485,14 @@ table.tb{border-collapse:collapse;width:100%;min-width:1680px;font-size:14px;tab
 .tbar{position:absolute;top:7px;height:26px;border-radius:6px;border:0;padding:0 8px;font-size:13px;font-weight:600;color:#fff;text-align:start;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .p-P0{background:#d92d20}.p-P1{background:#e8590c}.p-P2{background:#f2b705;color:#1f1a00}.p-P3{background:#64748b}.p-n{background:#5b7fd6}
 .tbar.open{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 6px,transparent 6px 12px)}
-.tbar.late{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #d92d20}
+.tbar.late,.ms.late{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #d92d20}
 .tbar.eb{background:var(--epic);color:var(--epict)}
 .tbar.eb .pf{position:absolute;left:0;bottom:0;height:4px;background:#2fbf71}
 .ms{position:absolute;top:13px;width:15px;height:15px;transform:translateX(-7px) rotate(45deg);border:0;border-radius:3px;padding:0}
 @media (max-width:700px){.tlg{--lab:150px;min-width:720px}.tlr .lab{font-size:13px}}
+.tlnt{position:absolute;top:11px;inset-inline-start:8px;font-size:13px}
+.tltm{position:absolute;top:10px;margin-left:14px;font-size:12px;color:var(--mute);white-space:nowrap}
+.tltm.late{color:var(--rtx);font-weight:600}
 .tdl{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);pointer-events:none;z-index:0}
 .tbar,.ms{z-index:1}
 .uns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -532,7 +535,7 @@ table.tb{border-collapse:collapse;width:100%;min-width:1680px;font-size:14px;tab
 </style>
 <section id="v-timeline" hidden><div class="wrap vw">
   <h2 id="tlh"></h2>
-  <p class="lead">Each bar runs from a card's start date to its due date. A diamond means a due date without a start. Striped bars have a start but no due date. The top row counts cards scheduled in each week, so busy weeks stand out.</p>
+  <p class="lead" id="tll">Each bar runs from a card's start date to its due date. A diamond means a due date without a start. Striped bars have a start but no due date. The top row counts cards scheduled in each week, so busy weeks stand out.</p>
   <div class="tlc" id="tlc"></div>
   <div class="scroll"><div class="tlg" id="tl"></div></div>
   <div id="uns"></div>
@@ -1075,7 +1078,10 @@ $("tgp").addEventListener("change",e=>{T.group=e.target.value;saveT();renderTabl
 $("tfin").addEventListener("click",()=>{T.fin=!T.fin;saveT();renderTable()});
 
 /* ================= timeline ================= */
+const TL_LEAD=$("tll").textContent;
 function renderTimeline(){
+  if(TL.weeks===1)return renderDay();
+  $("tll").textContent=TL_LEAD;
   const t=today(),ws=weekStart(plus(t,-7)),N=TL.weeks,span=N*7,we=pd(plus(ws,span));
   const pct=d=>days(ws,d)/span*100;
   const live=cards.filter(c=>LIVE.includes(c.status)&&visible(c));
@@ -1108,7 +1114,7 @@ function renderTimeline(){
   const load=weeks.map(w=>{const e2=pd(plus(w,7));return scheduled.filter(r=>r.sp.a<e2&&r.sp.b>=w).length});
   const mx=Math.max(1,...load);
   $("tlh").textContent=scheduled.length?`${scheduled.length} scheduled card${scheduled.length>1?"s":""} in the next ${N-1} weeks`:"Nothing scheduled yet";
-  $("tlc").innerHTML=[4,8,13].map(n=>`<button class="tg" data-tlw="${n}" aria-pressed="${N===n}">${n===13?"Quarter":n+" weeks"}</button>`).join("")+
+  $("tlc").innerHTML=tlButtons(N)+
     `<div class="leg">${PRI.map(p=>`<span><i style="background:${p.c}"></i>${p.k}</span>`).join("")}<span><i style="background:#5b7fd6"></i>No priority</span><span><i style="background:var(--epic)"></i>Epic</span><span><i style="background:var(--acc);width:3px"></i>Today</span></div>`;
   const bar=r=>{
     const c=r.c,sp=r.sp,E=isEpic(c);
@@ -1127,6 +1133,30 @@ function renderTimeline(){
   if(!rows.length)$("tl").insertAdjacentHTML("beforeend",'<p class="w" style="padding:16px 0">No cards have dates in this window. Give cards a start or due date and they appear here.</p>');
   const uns=live.filter(c=>!isEpic(c)&&!c.start&&!c.due&&ACTIVE.includes(c.status)).sort(byPri);
   $("uns").innerHTML=uns.length?`<h3 class="gh">Not scheduled <span class="w">${uns.length} active card${uns.length>1?"s":""} with no dates</span></h3><div class="uns">${uns.map(c=>`<button data-open="${esc(c.id)}" data-f="f-start">${c.priority?esc(c.priority)+" · ":""}${esc(c.title)}</button>`).join("")}</div>`:"";
+  renderAgenda();
+}
+function tlButtons(N){return [1,4,8,13].map(n=>`<button class="tg" data-tlw="${n}" aria-pressed="${N===n}">${n===1?"Today":n===13?"Quarter":n+" weeks"}</button>`).join("")}
+// Today by the hour: cards due today, placed at their due time, so a one-day project can be followed through the day.
+function renderDay(){
+  const ts=toStr(today()),now=new Date(),nowH=now.getHours()+now.getMinutes()/60;
+  const tod=cards.filter(c=>LIVE.includes(c.status)&&!isEpic(c)&&visible(c)&&c.due===ts);
+  const hm=c=>{const m=dueTime(c);return m?+m.slice(0,2)+(+m.slice(3))/60:null};
+  const timed=tod.filter(c=>hm(c)!==null).sort((a,b)=>hm(a)-hm(b)||byPri(a,b)),untimed=tod.filter(c=>hm(c)===null).sort(byPri);
+  const hs=timed.map(hm),h0=Math.max(0,Math.floor(Math.min(8,nowH,...hs))),h1=Math.min(24,Math.max(18,Math.floor(nowH)+1,...hs.map(h=>Math.floor(h)+1)));
+  const N=h1-h0,pct=h=>(h-h0)/N*100,hours=[...Array(N)].map((_,i)=>h0+i),hh=h=>String(h).padStart(2,"0")+":00";
+  const load=hours.map(h=>timed.filter(c=>Math.floor(hm(c))===h).length),mx=Math.max(1,...load);
+  $("tll").textContent="Cards due today, placed at their due time. Give a card a due time to place it here. A red ring means the time has passed.";
+  $("tlh").textContent=tod.length?(tod.length===1?"1 card due today":`${tod.length} cards due today`):"Nothing due today";
+  $("tlc").innerHTML=tlButtons(1)+`<div class="leg">${PRI.map(p=>`<span><i style="background:${p.c}"></i>${p.k}</span>`).join("")}<span><i style="background:#5b7fd6"></i>No priority</span><span><i style="background:var(--acc);width:3px"></i>Now</span></div>`;
+  const tp=nowH>=h0&&nowH<=h1?`<i class="tdl" style="left:${pct(nowH)}%"></i>`:"";
+  const row=c=>{const h=hm(c),du=dueInfo(c),tip=esc(c.title)+" · "+(h===null?"due today, no time set":"due "+dueTime(c));
+    return `<div class="tlr"><div class="lab">${pill(c.priority)}<button data-open="${esc(c.id)}" data-f="f-due" title="${esc(c.title)}" translate="no" dir="auto">${esc(c.title)}</button></div><div class="trk">${tp}${h===null?'<span class="w tlnt">No time set</span>':`<button class="ms p-${c.priority||"n"}${du&&du.n<0?" late":""}" style="left:${pct(h)}%" data-open="${esc(c.id)}" data-f="f-dtime" title="${tip}" aria-label="${tip}"></button><span class="tltm${du&&du.n<0?" late":""}" style="left:${pct(h)}%">${esc(dueTime(c))}</span>`}</div></div>`};
+  $("tl").style.setProperty("--n",N);
+  $("tl").innerHTML=`<div class="tlh"><div class="lab">Time</div><div class="trk">${hours.map(h=>`<span>${hh(h)}</span>`).join("")}</div></div>
+    <div class="tlh"><div class="lab">Cards due</div><div class="trk">${load.map(n=>`<span class="ld" style="--a:${n/mx}" title="${n} card${n===1?"":"s"} due that hour">${n||""}</span>`).join("")}</div></div>
+    ${timed.map(row).join("")}${untimed.map(row).join("")}`;
+  if(!tod.length)$("tl").insertAdjacentHTML("beforeend",'<p class="w" style="padding:16px 0">No cards are due today. Cards with today\'s due date appear here, at their due time if they have one.</p>');
+  $("uns").innerHTML="";
   renderAgenda();
 }
 $("tlc").addEventListener("click",e=>{const b=e.target.closest("[data-tlw]");if(!b)return;TL.weeks=+b.dataset.tlw;saveT();renderTimeline()});

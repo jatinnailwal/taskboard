@@ -5,8 +5,8 @@
 
 import { STATUS_NAMES } from './notify.js';
 
-const ORDER = ['sort', 'todo', 'doing', 'waiting', 'hold', 'done', 'dropped'];
-const OPEN = new Set(['sort', 'todo', 'doing', 'waiting', 'hold']);
+const ORDER = ['todo', 'doing', 'waiting', 'done', 'dropped'];
+const OPEN = new Set(['todo', 'doing', 'waiting']);
 
 // Text written by the team goes inside <board> … </board>; take out anything that could close it early.
 const clean = (s, max) => {

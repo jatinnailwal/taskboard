@@ -145,10 +145,10 @@ async function seed() {
   // Puts something in Omar's "For you" bell: a comment on his card that mentions him.
   await comment(team, 'churn', 'Customer churn deep dive', 'todo', -1, '@Omar the retention export is in the shared folder. Can you start with the enterprise accounts?', 'sara');
   await card(team, 'training', -6, { title: 'Train sales leads on the new dashboards', status: 'todo', area: 'people', assignee: 'sara', parent: 'epic-analytics', start: day(14), due: day(20), touched: -2 }, 'sara');
-  await card(team, 'data-quality', -20, { title: 'Data quality checks for the hotel feed', status: 'sort', area: 'ops', touched: -20 });
-  await card(team, 'licences', -2, { title: 'Review the BI tool licences', status: 'sort', area: 'admin', assignee: 'sara', touched: -2 }, 'sara');
-  await card(team, 'offsite', -15, { title: 'Team offsite agenda', status: 'hold', created: 'todo', area: 'people', assignee: 'sam', priority: 'P3', touched: -6 });
-  await move(team, 'offsite', 'Team offsite agenda', 'todo', 'hold', -6, 'Paused until the budget is agreed');
+  await card(team, 'data-quality', -20, { title: 'Data quality checks for the hotel feed', status: 'todo', area: 'ops', touched: -20 });
+  await card(team, 'licences', -2, { title: 'Review the BI tool licences', status: 'todo', area: 'admin', assignee: 'sara', touched: -2 }, 'sara');
+  await card(team, 'offsite', -15, { title: 'Team offsite agenda', status: 'waiting', created: 'todo', area: 'people', assignee: 'sam', priority: 'P3', touched: -6 });
+  await move(team, 'offsite', 'Team offsite agenda', 'todo', 'waiting', -6, 'Paused until the budget is agreed');
   await card(team, 'november', -14, { title: 'Close November reporting', status: 'done', created: 'doing', area: 'delivery', assignee: 'sara', touched: -3 }, 'sara');
   await move(team, 'november', 'Close November reporting', 'doing', 'done', -3, 'Sent to the leadership team', 'sara');
   await card(team, 'bookings', -13, { title: 'Refresh the weekly bookings report', status: 'done', created: 'doing', area: 'delivery', assignee: 'sam', touched: -6 });
@@ -187,7 +187,7 @@ async function seed() {
   await card(web, 'launch-day', -4, { title: 'Launch day checklist', status: 'todo', area: 'launch', assignee: 'sam', priority: 'P1', due: day(14), checklist: [{ t: 'Freeze changes the day before', d: false }, { t: 'Check redirects', d: false }, { t: 'Post on social channels', d: false }], touched: -4 });
   await card(web, 'hosting', -18, { title: 'Pick the hosting provider', status: 'done', created: 'doing', area: 'build', assignee: 'sam', touched: -12 });
   await move(web, 'hosting', 'Pick the hosting provider', 'doing', 'done', -12, 'Chose the managed plan');
-  await card(web, 'social', -1, { title: 'Ideas for launch social posts', status: 'sort', area: 'content', touched: -1 }, 'sara');
+  await card(web, 'social', -1, { title: 'Ideas for launch social posts', status: 'todo', area: 'content', touched: -1 }, 'sara');
 
   return { workspace: ws.id, boards: { team, web }, people: ids };
 }

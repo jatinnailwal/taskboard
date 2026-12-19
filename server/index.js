@@ -19,7 +19,7 @@ import { createReadStream } from 'node:fs';
 import { ssoConfig, startUrl as ssoStart, finish as ssoFinish } from './sso.js';
 import { existsSync, readdirSync, unlinkSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { emailEnabled, sendEmail, emailLayout, checkHookUrl, hookKind, postHook, newHookSecret, describeMove, isMajor, publicUrl, STATUS_NAMES } from './notify.js';
+import { emailEnabled, sendEmail, emailLayout, checkHookUrl, hookKind, postHook, newHookSecret, describeMove, isMajor, publicUrl, STATUS_NAMES, normStatus } from './notify.js';
 import { exampleDocs } from './example.js';
 import { slackEnabled, sendSlack } from './slack.js';
 import { on, emit } from './events.js';
@@ -672,6 +672,7 @@ function saveDoc(b, col, id, data, user, src) {
   const before = q.doc.get(b.id, col, id);
   const was = before ? JSON.parse(before.data) : null;
   let changed = false;
+  if (col === 'cards' && (data.status === 'sort' || data.status === 'hold')) data.status = normStatus(data.status);
   if (col === 'cards') { const sent = JSON.stringify(data.approval ?? null); checkRules(b, data, was, user); changed = JSON.stringify(data.approval ?? null) !== sent; }
   const json = JSON.stringify(data);
   if (json.length > (MAX_DOC[col] || MAX_DOC.default)) fail(413, 'That is too large to save.');
@@ -771,6 +772,7 @@ route('POST', '/api/boards/:id/import', ({ req, user, params, body }) => {
     for (const col of COLS) {
       for (const item of Array.isArray(body.docs[col]) ? body.docs[col] : []) {
         if (!item || !ID_RE.test(String(item.id)) || !isObj(item.data)) continue;
+        if (col === 'cards' && (item.data.status === 'sort' || item.data.status === 'hold')) item.data.status = normStatus(item.data.status);
         if (col === 'cards' && Array.isArray(item.data.files)) item.data.files = item.data.files.filter((f) => f && db.prepare('SELECT 1 FROM files WHERE id=? AND board_id=?').get(String(f.id), b.id));
         const json = JSON.stringify({ ...item.data, _by: user.id });
         if (json.length > (MAX_DOC[col] || MAX_DOC.default)) continue;
@@ -1033,7 +1035,7 @@ function localParts(now, tz) {
   return { day: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour}:${p.minute}`, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) };
 }
 const addDays = (day, n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const LIVE = ['sort', 'todo', 'doing', 'waiting', 'hold'];
+const LIVE = ['todo', 'doing', 'waiting'];
 
 // The bell: when a card's due time passes, its owner hears about it, once per due date and time.
 // Only cards with a due time: a card due on a day turns late at midnight, and the morning email covers those.
@@ -1128,7 +1130,7 @@ route('POST', '/api/in/:token', ({ params, body }) => {
   const area = areas.find((a) => a.k === pick('area')) ? pick('area') : areas[0].k;
   const now = new Date().toISOString();
   const card = {
-    title: title.slice(0, 200), area, assignee: owner ? owner.id : '', status: 'sort', priority, due, start: '', remind: '', repeat: '',
+    title: title.slice(0, 200), area, assignee: owner ? owner.id : '', status: 'todo', priority, due, start: '', remind: '', repeat: '',
     type: 'task', parent: '', next: '', waiting: '', checklist: [], note: text.slice(0, 8000), asOf: '', order: -Date.now(),
     createdAt: now, updatedAt: now, source: from ? 'email' : 'webhook', idea: '',
   };
@@ -1136,7 +1138,7 @@ route('POST', '/api/in/:token', ({ params, body }) => {
   const board = { ...b, areas };
   const id = newId();
   saveDoc(board, 'cards', id, card, writer, '');
-  saveDoc(board, 'moves', newId(), { card: id, title: card.title, from: '', to: 'sort', pTo: priority, comment: '', changes: from ? `Added by email from ${from}` : 'Added from another app', at: now, kind: 'created' }, writer, '');
+  saveDoc(board, 'moves', newId(), { card: id, title: card.title, from: '', to: 'todo', pTo: priority, comment: '', changes: from ? `Added by email from ${from}` : 'Added from another app', at: now, kind: 'created' }, writer, '');
   return { status: 201, body: { ok: true, id } };
 }, { public: true, anyBody: true, limit: 2_000_000 });
 
@@ -1229,7 +1231,7 @@ route('POST', '/api/ai', async ({ req, user, body }) => {
   if (!build) fail(400, 'Unknown AI task.');
   const input = body.input && typeof body.input === 'object' ? body.input : {};
   const images = (Array.isArray(body.images) ? body.images : []).slice(0, 1);
-  const live = new Set(['sort', 'todo', 'doing', 'waiting', 'hold']);
+  const live = new Set(['todo', 'doing', 'waiting']);
   const ctx = {
     areas: (Array.isArray(b.areas) ? b.areas : []).map((a) => ({ k: clipStr(a.k, 40), n: clipStr(a.n, 60) })),
     members: membersOf(b.workspace_id).map((m) => clipStr(m.name, 60)),

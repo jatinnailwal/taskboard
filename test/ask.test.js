@@ -65,13 +65,13 @@ test('the board text lists cards with their details and the history with who did
   });
   assert.match(text, /^Board: Launch\nToday: Tuesday 2026-12-15/);
   assert.match(text, /People: Sara Khan \(can edit\); Omar Ali \(can only view\)/);
-  assert.match(text, /\[c1\] Send the contract \| status: Not started \| owner: Sara Khan \| priority: P1 \| due: 2026-12-10 \(overdue\) \| waiting on: Legal \| next step: Chase Legal \| checklist: 1\/2 done/);
-  assert.match(text, /\[c2\] Old finished work \| status: Completed \| owner: nobody \| due: 2026-12-01 \|/, 'completed cards are never overdue');
+  assert.match(text, /\[c1\] Send the contract \| status: To do \| owner: Sara Khan \| priority: P1 \| due: 2026-12-10 \(overdue\) \| waiting on: Legal \| next step: Chase Legal \| checklist: 1\/2 done/);
+  assert.match(text, /\[c2\] Old finished work \| status: Done \| owner: nobody \| due: 2026-12-01 \|/, 'completed cards are never overdue');
   assert.doesNotMatch(text.split('\n').find((l) => l.startsWith('[c2]')), /overdue/);
   assert.ok(text.indexOf('[c3]') < text.indexOf('[c2]'), 'open cards come before completed ones');
   assert.doesNotMatch(text, /<\/board>/, 'card text cannot close the board block');
   assert.match(text, /description: line one \/ line two/);
-  assert.match(text, /2026-12-11 09:30 · Sara Khan · \[c1\] Send the contract · moved it from Not started to In progress/);
+  assert.match(text, /2026-12-11 09:30 · Sara Khan · \[c1\] Send the contract · moved it from To do to In progress/);
   assert.match(text, /Someone who has left · \[c1\] Send the contract · commented: “@Omar can you check clause 4\?”/);
 });
 

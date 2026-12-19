@@ -71,9 +71,11 @@ def counts(page, keys):
 def in_col(page, col, cid):
     return page.locator(f'.col[data-col="{col}"] .card[data-id="{cid}"]')
 
-STATUSES = ['sort', 'todo', 'doing', 'waiting', 'hold', 'done', 'dropped']
-TEAM_START = {'sort': 3, 'todo': 5, 'doing': 4, 'waiting': 1, 'hold': 1, 'done': 2, 'dropped': 1}
-WEB_START = {'sort': 1, 'todo': 2, 'doing': 1, 'waiting': 1, 'hold': 0, 'done': 1, 'dropped': 0}
+# the board shows 4 columns; Done also holds dropped cards
+STATUSES = ['todo', 'doing', 'waiting', 'done']
+COL_OF = {'dropped': 'done'}
+TEAM_START = {'todo': 8, 'doing': 4, 'waiting': 2, 'done': 3}
+WEB_START = {'todo': 3, 'doing': 1, 'waiting': 1, 'done': 1}
 
 try:
     with sync_playwright() as pw:
@@ -97,7 +99,7 @@ try:
         def team_counts():
             got = counts(sam, STATUSES)
             assert got == TEAM_START, f'cards per column {got}, expected {TEAM_START}'
-            api = {k: sum(1 for c in docs(sam, TEAM)['cards'] if c['data']['status'] == k) for k in STATUSES}
+            api = {k: sum(1 for c in docs(sam, TEAM)['cards'] if COL_OF.get(c['data']['status'], c['data']['status']) == k) for k in STATUSES}
             assert got == api, f'screen {got} does not match saved data {api}'
             shot(sam, '02_team_board')
         step('Team board: 17 cards, each in its column, matching the saved data', team_counts)
@@ -120,7 +122,12 @@ try:
             expect(e.locator('.etag')).to_have_text('Epic')
             expect(e.locator('.eprog')).to_contain_text('0 of 3 done')
             expect(sam.locator('.card[data-id="churn"] .par')).to_have_text('Self-serve analytics for sales')
-            mail = sam.locator('.col[data-col="sort"] .card', has_text='Renew the office lease')
+            mail = sam.locator('.col[data-col="todo"] .card', has_text='Renew the office lease')
+            # a To do card with no owner and no priority is tagged "To sort"; one with an owner isn't
+            expect(sam.locator('.card[data-id="data-quality"] .ts')).to_have_text('To sort')
+            expect(sam.locator('.card[data-id="licences"] .ts')).to_have_count(0)
+            # a paused card (Waiting, nobody to wait on) says "On hold"
+            expect(sam.locator('.col[data-col="waiting"] .card[data-id="offsite"] .b', has_text='On hold')).to_be_visible()
             expect(mail.locator('.av')).to_have_text('OA')
             expect(mail.locator('.flag')).to_contain_text('P2')
             # the limit counts each person's cards: only Omar (2 in progress) is over 1 each, Sam isn't yet
@@ -150,7 +157,7 @@ try:
             moved = [m['data'] for m in docs(sam, TEAM)['moves'] if m['data'].get('card') == 'hiring' and m['data'].get('kind') == 'move']
             assert moved and moved[-1]['from'] == 'todo' and moved[-1]['to'] == 'doing' and 'hiring plan' in moved[-1]['comment'], f'history entry: {moved}'
             shot(sam, '04_after_drag')
-        step('Drag "Hiring plan" from Not started to In progress: moves, is saved with history, warns about the limit', drag_move)
+        step('Drag "Hiring plan" from To do to In progress: moves, is saved with history, warns about the limit', drag_move)
 
         step('Sara sees that move live, without reloading',
              lambda: expect(in_col(sara, 'doing', 'hiring')).to_be_visible(timeout=5000))
@@ -161,12 +168,12 @@ try:
         step('The move is still there after a reload', survives_reload)
 
         def cancel():
-            in_col(sam, 'sort', 'data-quality').drag_to(sam.locator('.col[data-col="hold"] .list'))
+            in_col(sam, 'todo', 'data-quality').drag_to(sam.locator('.col[data-col="waiting"] .list'))
             expect(sam.locator('#mx')).to_be_visible()
             sam.click('#mx')
-            expect(in_col(sam, 'sort', 'data-quality')).to_be_visible()
+            expect(in_col(sam, 'todo', 'data-quality')).to_be_visible()
             time.sleep(0.5)
-            assert card_status(sam, TEAM, 'data-quality') == 'sort', 'cancelled move was saved'
+            assert card_status(sam, TEAM, 'data-quality') == 'todo', 'cancelled move was saved'
         step('Cancelling a move leaves the card where it was', cancel)
 
         def waiting_move():
@@ -177,7 +184,7 @@ try:
             omar.click('#mo')
             expect(in_col(omar, 'waiting', 'budget').locator('.b', has_text='Waiting on Finance')).to_be_visible()
             expect(in_col(sam, 'waiting', 'budget').locator('.b', has_text='Waiting on Finance')).to_be_visible(timeout=5000)
-        step('Omar (can edit) drags "Budget 2027" to Pending / waiting, on Finance; Sam sees it live', waiting_move)
+        step('Omar (can edit) drags "Budget 2027" to Waiting, on Finance; Sam sees it live', waiting_move)
 
         def bell():
             expect(omar.locator('#bcount')).to_be_visible()
@@ -200,18 +207,18 @@ try:
             expect(in_col(sara, 'done', 'contract')).to_be_visible()
             expect(in_col(sam, 'done', 'contract')).to_be_visible(timeout=5000)
             expect(in_col(sam, 'done', 'contract').locator('.b', has_text='Waiting on')).to_have_count(0)
-        step('Sara completes "Supplier contract review" from the card itself; Sam sees it in Completed', drawer_move)
+        step('Sara completes "Supplier contract review" from the card itself; Sam sees it in Done', drawer_move)
 
         def history():
             sam.locator('.card[data-id="hiring"]').click()
             expect(sam.locator('#dwp')).to_contain_text('Starting the hiring plan this week')
-            expect(sam.locator('#dwp')).to_contain_text('Not started → In progress')
+            expect(sam.locator('#dwp')).to_contain_text('To do → In progress')
             shot(sam, '05_card_history')
             sam.keyboard.press('Escape')
         step('The card shows the move and its comment in its history', history)
 
         def end_counts():
-            want = dict(TEAM_START, todo=4, doing=4, waiting=1, done=3)  # hiring in, budget out, contract out, budget in
+            want = dict(TEAM_START, todo=7, doing=4, waiting=2, done=4)  # hiring in, budget out, contract out, budget in
             for who in (sam, sara, omar):
                 got = counts(who, STATUSES)
                 assert got == want, f'{got} expected {want}'

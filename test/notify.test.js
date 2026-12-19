@@ -81,7 +81,7 @@ test('board activity goes to a webhook; only admins manage webhooks', async () =
   assert.equal((await ben('POST', `/api/boards/${boardId}/hooks`, { url: hookBase + '/hook' })).status, 403);
   assert.equal((await ana('POST', `/api/boards/${boardId}/hooks`, { url: hookBase + '/hook', events: 'all' })).status, 200);
   await ben('PUT', `/api/boards/${boardId}/docs/moves/m1`, { card: 'c1', title: 'Payroll file', from: 'doing', to: 'done', comment: 'Sent to finance', kind: 'move', at: new Date().toISOString() });
-  assert.ok(await until(() => received.some((r) => /Ben Mate moved “Payroll file” from In progress to Completed: Sent to finance/.test(r.text))));
+  assert.ok(await until(() => received.some((r) => /Ben Mate moved “Payroll file” from In progress to Done: Sent to finance/.test(r.text))));
   const list = await ana('GET', `/api/boards/${boardId}/integrations`);
   assert.equal(list.data.hooks.length, 1);
   assert.equal(list.data.hooks[0].last, 'ok');
@@ -150,7 +150,7 @@ test('cards can be added by email or from another app through the board address'
   assert.ok(lease);
   assert.equal(lease.data.priority, 'P1');
   assert.equal(lease.data.assignee, benId);
-  assert.equal(lease.data.status, 'sort');
+  assert.equal(lease.data.status, 'todo');
   assert.equal(lease.data.note, 'Landlord wants an answer');
   const laptops = docs.cards.find((c) => c.data.title === 'Order new laptops');
   assert.equal(laptops.data.assignee, '');

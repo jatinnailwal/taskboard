@@ -190,6 +190,10 @@ export function openDb(file) {
     for (const [name, type] of Object.entries(cols)) if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
   db.exec(EXTRA);
+  // The columns were merged (December 2026): "To sort" cards go to To do and "On hold" cards to Waiting.
+  // An on-hold card keeps an empty "Waiting on", which is how the board tells the two apart.
+  db.exec(`UPDATE docs SET data=json_set(data,'$.status',CASE json_extract(data,'$.status') WHEN 'sort' THEN 'todo' ELSE 'waiting' END)
+    WHERE col='cards' AND json_extract(data,'$.status') IN ('sort','hold')`);
   db.exec(SEARCH);
   fillSearch(db);
   return db;

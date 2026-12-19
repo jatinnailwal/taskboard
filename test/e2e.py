@@ -70,7 +70,7 @@ try:
         expect(card.locator('.av')).to_have_text('AO')
         ana.fill('#qa', 'Book venue waiting on Facilities tomorrow')
         ana.press('#qa', 'Enter')
-        expect(ana.locator('.card', has_text='Book venue').locator('.b.amb', has_text='Waiting on Facilities')).to_be_visible()
+        expect(ana.locator('.card', has_text='Book venue').locator('.b.wt', has_text='Waiting on Facilities')).to_be_visible()
 
         # paste notes -> cards (mock AI)
         ana.click('#more')
@@ -128,11 +128,28 @@ try:
 
         # Ana reloads (to see Ben in the member list) and filters to Ben's cards
         ana.reload()
+        ana.click('#fbtn')
         expect(ana.locator('#fw')).to_be_visible()
         ana.select_option('#fw', 'me')
         expect(ana.locator('.card', has_text='Review the dashboard draft')).to_be_visible()
         shot(ana, '10_board_desktop')
         ana.select_option('#fw', 'all')
+        ana.keyboard.press('Escape')
+        expect(ana.locator('#fw')).to_be_hidden()
+        # "My cards" shows only cards given to Ana
+        ana.click('#fmine')
+        expect(ana.locator('.card', has_text='Review the dashboard draft')).to_be_visible()
+        expect(ana.locator('.card', has_text='Draft the hiring plan')).to_have_count(0)
+        ana.click('#fmine')
+        expect(ana.locator('.card', has_text='Draft the hiring plan')).to_be_visible()
+        # the boards list on the left can be hidden, stays hidden after a reload, and comes back
+        expect(ana.locator('#side')).to_be_visible()
+        ana.click('#sclose')
+        expect(ana.locator('#side')).to_be_hidden()
+        ana.reload()
+        expect(ana.locator('#side')).to_be_hidden()
+        ana.click('#sopen')
+        expect(ana.locator('#side')).to_be_visible()
 
         # Ask about this board: a suggested question, a question of her own, a card link that opens the card
         ana.click('#askb')

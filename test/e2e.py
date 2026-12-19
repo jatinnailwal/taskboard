@@ -252,6 +252,16 @@ try:
         ana.locator('.dwp button', has_text='Save').first.click()
         late = ana.locator('.card', has_text='Chase Legal on the contract').first
         expect(late.locator('.b', has_text='Overdue since 00:01')).to_be_visible(timeout=5000)
+        # Timeline, Today: the card sits at its due time, marked late
+        ana.locator('[data-v="timeline"]').first.click()
+        ana.click('#tlc [data-tlw="1"]')
+        expect(ana.locator('#tlh')).to_contain_text('due today')
+        expect(ana.locator('#tl .ms.late')).to_have_count(1)
+        expect(ana.locator('#tl .tltm', has_text='00:01')).to_be_visible()
+        ana.wait_for_timeout(200)
+        shot(ana, '26_timeline_today')
+        ana.click('#tlc [data-tlw="8"]')
+        ana.locator('[data-v="board"]').first.click()
         ana.fill('#q', 'signed page')
         expect(ana.locator('#bd .card')).to_have_count(1)
         ana.fill('#q', '')

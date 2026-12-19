@@ -6,7 +6,7 @@ process.env.DB_FILE = ':memory:';
 process.env.EMAIL_PROVIDER = 'log';
 process.env.NODE_ENV = 'test';
 process.env.AI_MOCK = '1';
-const { server } = await import('../server/index.js');
+const { server, runDueAlerts } = await import('../server/index.js');
 
 let base;
 before(async () => {
@@ -82,7 +82,7 @@ test('with approvals on, members ask; an admin approves and the asker is told', 
   assert.equal((await card(ana, 'c1')).approval.by, ids.ben);
   const asked = (await bell(ana))[0];
   assert.equal(asked.kind, 'approval');
-  assert.equal(asked.text, 'Ben Mate asked you to approve completing “Write the report”');
+  assert.equal(asked.text, 'Ben Mate asked you to approve completing “Write the report” (1 of 1 steps done)', 'says what there is to check');
   assert.equal((await bell(ben)).filter((n) => n.kind === 'approval').length, 0, 'the asker is not told about their own request');
 
   // Another member can't withdraw Ben's request or complete the card.
@@ -130,4 +130,20 @@ test('no request for approval with open steps; unticking a step takes the reques
 test('with the rules off, members complete cards again', async () => {
   await ana('PUT', `/api/boards/${boardId}/rules`, {});
   assert.equal((await patch(ben, 'c2', { status: 'done' })).status, 200);
+});
+
+test('the owner hears in the bell when a due time passes, once', async () => {
+  assert.equal((await ana('PUT', `/api/boards/${boardId}/docs/cards/c5`, { title: 'Send the slides', status: 'todo', assignee: ids.ben, due: '2027-01-05', dueTime: '15:00' })).status, 200);
+  assert.equal(runDueAlerts(new Date('2027-01-05T14:59:00Z')), 0, 'not before the time');
+  assert.equal(runDueAlerts(new Date('2027-01-05T15:00:30Z')), 1);
+  assert.equal(runDueAlerts(new Date('2027-01-05T15:10:00Z')), 0, 'only once');
+  assert.equal(runDueAlerts(new Date('2027-01-06T09:00:00Z')), 0, 'not on a later day');
+  const late = (await bell(ben)).find((n) => n.kind === 'overdue');
+  assert.equal(late.text, '“Send the slides” is overdue: it was due at 15:00 today.');
+  assert.equal((await bell(ana)).filter((n) => n.kind === 'overdue').length, 0, 'only the owner');
+  // A new due time can be late again; a completed card is left alone.
+  assert.equal((await patch(ana, 'c5', { dueTime: '16:00' })).status, 200);
+  assert.equal(runDueAlerts(new Date('2027-01-05T16:01:00Z')), 1);
+  assert.equal((await patch(ana, 'c5', { dueTime: '17:00', status: 'dropped' })).status, 200);
+  assert.equal(runDueAlerts(new Date('2027-01-05T17:01:00Z')), 0);
 });

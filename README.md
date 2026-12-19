@@ -3,7 +3,7 @@
 A team task board in the spirit of Jira and Trello. It's built to be easy to start, easy to keep current, and easy to run on your own servers, in English or Arabic.
 
 **Working on cards**
-- Board, Table, Timeline, Focus, Ideas and Insights views, with drag and drop, epics and sub-tasks, P0–P3 priorities, start and due dates, repeating tasks, checklists, comments and simple automation rules.
+- Board, Table, Timeline, Focus, Ideas and Insights views, with drag and drop, epics and sub-tasks, P0–P3 priorities, start and due dates with an optional due time, repeating tasks, checklists, comments and simple automation rules. The Timeline has a **Today** view by the hour, for work due the same day.
 - A ⋯ menu on every card to mark it done, move it, assign it, or set its due date or priority without opening it. Card details show the work on the left, properties on the right, and comments as a conversation.
 - Quick add in plain English or Arabic: `chase Legal on the contract fri p1 @sara #ops`, or `مراجعة العقد غدا p2 @me`.
 - Paste notes: paste a list (or, with AI on, meeting notes, an email or a photo of handwritten notes) and pick which cards to keep.
@@ -20,12 +20,12 @@ A team task board in the spirit of Jira and Trello. It's built to be easy to sta
 - Card owners and a "My cards" filter.
 - Search across all your boards from the home page (press `/`). It looks in titles, notes, next actions, checklists and comments, puts title matches first, and highlights the words it found.
 - "My cards" on the home page: your open cards from every board, grouped into overdue, due today, in progress, waiting on others and due this week.
-- @mentions in comments: type `@` and pick a teammate. The bell (and "For you" on the home page) shows when someone gives you a card, comments on or moves one of your cards, or mentions you.
+- @mentions in comments: type `@` and pick a teammate. The bell (and "For you" on the home page) shows when someone gives you a card, comments on or moves one of your cards, or mentions you. It also tells you when one of your cards passes its due time.
 - "Since you were last here": after a few hours away, a board shows a short summary of what your teammates changed.
 - Getting started: new workspaces see three first steps and can add an example board whose cards show how everything works.
 - Live updates: everyone with the board open sees changes as they happen.
 - Who's here: the faces of teammates who have the board open sit in the header, and a card shows who else has it open, so two people don't change it at once.
-- Board rules everyone must follow, set by workspace admins and checked by the server for every save: finish the checklist before completing, give started work an owner, and approval before a card is completed. With approvals on, members ask; admins see **Waiting for approval** and approve the card or send it back, and the person who asked hears the answer in their bell. Asking needs a finished checklist too, and unticking a step takes the request back.
+- Board rules everyone must follow, set by workspace admins and checked by the server for every save: finish the checklist before completing, give started work an owner, and approval before a card is completed. With approvals on, members ask; admins hear about each request in their bell, with how many steps are done and how many files are attached, see **Waiting for approval**, and approve the card or send it back, and the person who asked hears the answer in their bell. Asking needs a finished checklist too, and unticking a step takes the request back.
 - Replies: answer a comment on a card and the reply sits under it. The person who wrote the comment, and others who replied, hear about it in their bell.
 
 **Moving from Trello or Jira**
